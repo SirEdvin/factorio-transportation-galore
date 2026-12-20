@@ -1,14 +1,1 @@
 schema: spec-driven
-
-context: |
-  Transportation Galore is one Factorio 2.1 mod. Keep the base game playable without Space Age.
-  When asked for the next transport, choose one distinct way to move items, fluids or players.
-  Check existing methods first. Prefer native Factorio mechanics over custom simulation.
-
-rules:
-  proposal:
-    - Explain the factory problem, the trade-off against existing transport and any exception to the project principles.
-  specs:
-    - Describe a successful trip and what happens if the destination becomes unavailable. Prevent lost or duplicated cargo and stranded players.
-  tasks:
-    - Verify the trip and its failure case in Factorio. Test save and reload if a trip stores state.
