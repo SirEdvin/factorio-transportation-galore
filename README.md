@@ -418,6 +418,74 @@ That's the [design target](openspec/changes/add-magnetic-freight-rails/design.md
 for 44 four-item robots with two dedicated ports and identical handling,
 not a guarantee of sustained rate or savings on a shared grid.
 
+## Quantum exchange chambers
+
+[Watch the two workshops exchange plates](docs/quantum.gif)
+
+After researching logistic robotics, processing units and accumulators,
+research **Quantum exchange** with red, green and blue science.
+Each 3×3 chamber is an ordinary inserter-accessible inventory with **eight slots
+and a 1,000 kg limit**. The rings swap everything, not just the requested item.
+Use filtered unloading so the return load doesn't go back into the supply line.
+
+### Trade across a canal
+
+1. Put two normal chambers **nine tiles apart, center to center**. Supply
+   1 MW to each. The two grids needn't connect. Open each chamber, enter
+   **0427**, set **Minimum kg** to **40**, leave the item and signal blank/off,
+   and click **Apply settings**. No wiring is needed.
+2. Load **40 iron plates** on the left and **40 copper plates** on the right.
+   Each side needs 3.6 MJ. The cyan bar shows its 10 MJ capacitor. Once both
+   can pay, the rings accelerate for three seconds. To interrupt, mark one
+   chamber for deconstruction **away from construction robots**. The rings
+   stop without a flash or debit. Cancel the mark to start a fresh spin.
+3. On the flash, the left has 40 copper and the right has 40 iron. Nothing
+   bounces back. Unload the copper, wait at least 18 ticks, then put in the
+   next 40 iron. Do the reverse at the other end. Each request must go false
+   and then true; the low periods don't need to overlap.
+
+Frequency **0000** is untuned. Exactly two built chambers on one surface and
+force can use a frequency. On **!**, check the coordinates in the panel and
+retune the extra member. Blueprints and settings paste copy the controls,
+not energy, cargo or an exchange in progress. Ghosts don't count until built.
+Incoming changes and spoilage still apply during the spin: the **actual**
+loads must qualify at delivery. An interruption never buys a rearm.
+
+**Balance and power.** Both loads must have positive mass and the lighter
+must be at least 90% of the heavier. The pair pays 10 kJ per tile per combined
+kg at perfect balance. The multiplier rises to 1.25× at 97.5%, 1.5× at 95%,
+2× at 92.5% and 3× at 90%, interpolating between those points. Each end pays
+half, less 5% per building quality level (up to 25%); better chambers also
+charge faster. Stored power works in a blackout. For expensive trips the
+chambers bank excess locally for this pair only. Interference pauses that
+credit; losing or retuning a partner forfeits the excess, not the charge in
+the surviving capacitor. For one-way deliveries, robots avoid paying for a
+return load. See the [40-tile estimate](openspec/changes/add-quantum-exchange-chambers/design.md),
+not a measured comparison.
+
+**Controls.** Enabled checks are ANDed: item quantity across qualities,
+minimum mass and a positive letter signal (sum of red and green). With none
+selected, any nonempty load requests a trade. For permanent ballast, leave
+nine 10 kg counterweights at each end. Set both gates to **G > 0**, add ten
+iron plates on one side and raise G at both ends. That's 100 kg against 90 kg;
+all 190 kg are billed. Lower G at each end after delivery, remove the plates,
+load the next batch and raise G again. Hold changes through a sample (every
+18 ticks). Mass alone won't reset while enough ballast remains.
+
+* **Red** reports **L/P** local/partner grams, **D** local minus partner grams,
+  **E** equilibrium in hundredths of a percent, **F** local funding percent,
+  **A/B** local/partner armed requests, **I** interference and **S** success
+  for one tick. Enable local contents here if needed.
+* **Green** can report partner items by quality. Enable this in the exchange
+  panel, not the chest's vanilla readout. Reverse the two outputs with the
+  last checkbox. An unavailable partner clears remote readings at the next
+  sample. Neither end forwards arbitrary wire inputs.
+
+Back up before changing startup settings. Disabling **Quantum exchange chambers**
+stops exchanges, power draw and outputs. Remove cargo and mine existing chambers
+normally. After re-enabling, let each request go low before loading again.
+Restore the pre-upgrade save rather than uninstalling or downgrading in place.
+
 ## Local testing
 
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
@@ -470,6 +538,14 @@ full receiver, then reconciles the ore, copper and returning shell. Add
 `--demo` for the continuous base client replay. Rebuild the art with
 `blender -b -t 3 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
 and `python3 -B art/magnetic/pack.py "$frames"` in an empty frame directory.
+
+Run `python3 -B tools/smoke.py tests/quantum.lua` for the canal trade in both
+profiles. The fixture also wires readouts, marks and restores the partner,
+restarts mid-spin, checks one swap and both pulses, then staggers the resets
+using the same plates. Add `--demo` for the continuous base client replay.
+Regenerate the art in an empty frame directory with
+`blender -b -t 3 --python-exit-code 1 -P art/quantum/model.py -- "$frames"`
+and `python3 -B art/quantum/pack.py "$frames"`.
 
 The editable [Blender source](art/brigade/model.py) is outside the mod. To
 regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:
