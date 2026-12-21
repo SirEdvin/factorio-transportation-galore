@@ -73,10 +73,18 @@ local wreck={type='container',name=prefix..'salvage',icon=icon('crate'),icon_siz
   flags={'placeable-player','player-creation','not-blueprintable','no-automated-item-insertion'},
   picture={filename=art..'crate.png',size=128,scale=.5}}
 data:extend{motor,float,wreck}
-for _,role in ipairs{'bed','rim','channel-mark','sluice-mark','sluice-vertical','entrance','exit','crate'} do
+for _,role in ipairs{'bed','rim','channel-mark','sluice-mark','sluice-vertical','crate'} do
   data:extend{{type='sprite',name=prefix..role,filename=art..role..'.png',size=128,scale=.5}}
 end
-for _,role in ipairs{'water','pump','loader','collector','sluice'} do
-  data:extend{{type='animation',name=prefix..role,filename=art..role..'.png',size=128,scale=.5,
-    frame_count=8,line_length=8,allow_reducing_frames=false}}
+data:extend{{type='animation',name=prefix..'water',filename=art..'water.png',size=128,scale=.5,
+  frame_count=24,line_length=24,allow_reducing_frames=false}}
+for _,role in ipairs{'entrance','exit','pump','loader','collector','sluice'} do
+  for i=0,3 do
+    local name=i==0 and role or role..'-'..i
+    local part={type='sprite',name=prefix..name,filename=art..name..'.png',size=128,scale=.5}
+    if role~='entrance' and role~='exit' then
+      part.type,part.frame_count,part.line_length,part.allow_reducing_frames='animation',8,8,false
+    end
+    data:extend{part}
+  end
 end

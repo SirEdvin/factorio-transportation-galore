@@ -279,7 +279,9 @@ home. For a short one-way trip, a belt saves water, power and space.
 
 Each symbol is one tile. Use channels for arrows. Point **P** (pump), **L**
 (loader), **S** (sluice) and **C** (collector) east. At the bottom junction
-use a west-facing channel, not another sluice. Rotate with **R**.
+use a west-facing channel, not another sluice. Rotate with **R**. Toggle
+**Alt** to check flow arrows, the sluice’s **+** and **−** exits, and labels
+for full collectors or blocked exits. Hover over a section for its status.
 
 ```text
   pipe

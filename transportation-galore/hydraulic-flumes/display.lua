@@ -11,8 +11,13 @@ function view.status(n)
   if n.span or n.role=='exit' then label=text('reach',label,n.length or 0) end
   n.entity.custom_status={label=label,diode=reason=='flow' and diode.green or n.fault and diode.red or diode.yellow}
   if n.note then n.note.destroy(); n.note=nil end
+  if n.warning then n.warning.destroy(); n.warning=nil end
+  if reason=='refused' or n.role=='pump' and n.fault and reason~='off' then
+    n.warning=rendering.draw_sprite{sprite='utility/warning_icon',surface=n.surface,
+      target={entity=n.entity,offset={0,-.55}},x_scale=.29,y_scale=.29,render_layer='entity-info-icon'}
+  end
   if reason=='full' or reason=='gate' or reason=='refused' or n.role=='pump' and n.fault then
-    n.note=rendering.draw_text{text=label,surface=n.surface,target={entity=n.entity,offset={0,-.8}},
+    n.note=rendering.draw_text{text=label,surface=n.surface,only_in_alt_mode=true,target={entity=n.entity,offset={0,-1}},
       color={1,.84,.42},alignment='center',scale=.82,scale_with_zoom=true}
   end
 end
@@ -20,6 +25,8 @@ function view.clear(n)
   for _,o in pairs(n.art) do if o.valid then o.destroy() end end
   n.art={}
   if n.note and n.note.valid then n.note.destroy() end
+  if n.warning and n.warning.valid then n.warning.destroy() end
+  n.warning=nil
   n.note,n.reason,n.machine,n.water=nil,nil,nil,nil
 end
 local function draw(n,name,layer,speed,angle)
@@ -48,7 +55,10 @@ function view.section(n)
   view.clear(n)
   draw(n,'bed','cargo-hatch',nil,0)
   if n.fill>0 then
-    n.water=draw(n,'water','higher-object-under',not n.fault and .35 or 0)
+    n.water=draw(n,'water','higher-object-under',not n.fault and 8/15 or 0)
+    -- Sample adjacent windows of the same three-tile current.
+    local along=math.floor(n.dir%2==0 and n.y or n.x)
+    n.water.animation_frame=(along*((n.dir==0 or n.dir==3) and 8 or -8))%24
     if n.fault then n.water.color={.55,.68,.73,1} end
   end
   local open={[n.dir]=true}
@@ -58,15 +68,16 @@ function view.section(n)
   for side=0,3 do
     if not open[side] then draw(n,'rim','higher-object-above',nil,((side+1)%4)/4) end
   end
+  local part=n.dir==0 and n.role or n.role..'-'..n.dir
   if n.role=='entrance' or n.role=='exit' then
-    local hood=draw(n,n.role,'higher-object-above')
+    local hood=draw(n,part,'higher-object-above',nil,0)
     if not n.length then hood.color={1,.4,.32,1} end
   elseif n.role~='channel' then
-    n.machine=draw(n,n.role,'train-stop-top',n.role=='pump' and not n.fault and .35 or 0)
+    n.machine=draw(n,part,'train-stop-top',n.role=='pump' and not n.fault and .35 or 0,0)
     if n.role=='sluice' then view.gate(n,n.selected or 1,true) end
   end
   local mark=n.dir%2==1 and 'sluice-vertical' or 'sluice-mark'
-  draw(n,n.role=='sluice' and mark or 'channel-mark','item-in-inserter-hand')
+  draw(n,n.role=='sluice' and mark or 'channel-mark','air-entity-info-icon').only_in_alt_mode=true
   view.status(n)
 end
 function view.lift(n)
@@ -106,8 +117,8 @@ function view.boat(n,recheck)
     if b.goods then b.goods.destroy(); b.goods=nil end
     b.item=item
     if item then
-      b.goods=rendering.draw_sprite{sprite='item/'..item,surface=n.surface,target={entity=b.box,offset={0,-.21}},
-        x_scale=.49,y_scale=.49,render_layer='air-object'}
+      b.goods=rendering.draw_sprite{sprite='item/'..item,surface=n.surface,target={entity=b.box,offset={0,-.26}},
+        x_scale=.58,y_scale=.58,render_layer='air-object'}
     end
   end
   if b.goods then b.goods.visible=b.hull.visible end
