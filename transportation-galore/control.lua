@@ -1,6 +1,7 @@
 local methods = {
   require('mechanical-bucket-brigade.control'),
   require('railway-postal-service.control'),
+  require('clockwork-couriers.control'),
 }
 
 local function configure()

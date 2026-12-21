@@ -1,0 +1,458 @@
+local cfg=require('clockwork-couriers.settings')
+local display=require('clockwork-couriers.display')
+local net=require('clockwork-couriers.network')
+local cargo=require('clockwork-couriers.cargo')
+local drive=require('clockwork-couriers.drive')
+local traffic={}
+local delta=display.delta
+local function key(x,y) return x*2097152+y end
+local function ahead(x,y,d)
+  local v=delta[d+1]
+  return x+v[1],y+v[2]
+end
+local function live(n) return n and n.entity.valid and not n.entity.to_be_deconstructed() end
+local function instruction(b,k)
+  local n=b.grid.plates[k]
+  if live(n) and n.entity.force==b.entity.force then return n end
+end
+local function state(b,value,wait)
+  if b.state==value and b.wait==wait then return end
+  net.count(b,value)
+  b.wait=wait
+  display.beetle(b)
+end
+local function poll(b,yes)
+  local c=storage.couriers
+  c.slow[b.id%5+1][b.id]=yes and b or nil
+end
+local function wake(b)
+  if b.blocker then b.blocker.followers[b.id]=nil; b.blocker=nil end
+  poll(b,false)
+  storage.couriers.active[b.id]=b
+end
+local function release(b,k)
+  if b.grid.owners[k]~=b then return end
+  b.grid.owners[k]=nil
+  for _,f in pairs(b.followers) do wake(f) end
+end
+local function stop(b,reason,blocker)
+  if b.blocker then b.blocker.followers[b.id]=nil; b.blocker=nil end
+  storage.couriers.active[b.id]=nil
+  if blocker then
+    poll(b,false)
+    blocker.followers[b.id]=b
+    b.blocker=blocker
+  else poll(b,true) end
+  state(b,'waiting',reason)
+end
+local function cancel_crossing(b)
+  if b.after and b.after~=b.key and b.after~=b.to then release(b,b.after) end
+  b.after,b.ticket,b.leaving=nil,nil,nil
+end
+local function collapse(b,cause)
+  cancel_crossing(b)
+  if b.to and b.progress==0 then release(b,b.to); b.to,b.progress=nil,nil end
+  b.cause,b.pose,b.ready=cause,0,nil
+  wake(b)
+  state(b,'collapsed')
+  if not storage.couriers.enabled then return end
+  display.alert(b)
+  b.entity.surface.play_sound{path='tg-beetle-fold',position=b.entity.position}
+end
+local function ready(b)
+  b.action,b.timer,b.engaged,b.service=nil,nil,nil,nil
+  if b.joules<5000 then collapse(b,'exhausted'); return end
+  b.ready=true
+  wake(b)
+  state(b,'waiting','depart')
+end
+local function leave(b)
+  local n=b.service
+  if n and n.entity.valid then
+    b.dir=n.entity.direction/4
+    display.tool(n)
+    net.update(n)
+  end
+  ready(b)
+end
+
+-- A visitor remains visible to the station until it actually departs.
+local function undock(b)
+  if not b.dock then return end
+  local n=b.dock
+  b.dock,n.visitor=nil,nil
+  if n.entity.valid then
+    display.tool(n)
+    if not n.winder then display.dock_status(n) end
+    net.update(n)
+  end
+end
+
+local function service(b,elapsed)
+  local n=b.service
+  if not live(n) or n.entity.force~=b.entity.force then undock(b); ready(b); return end
+  local pass=n.cfg.pass
+  if n.winder and cfg.mode(n)=='collect' and not b.slot.valid_for_read then
+    b.timer,b.action=nil,nil
+    display.tool(n)
+    if drive.collect(n,b) then
+      traffic.remove(b)
+      b.entity.destroy()
+    else stop(b,'reserve-full') end
+    return
+  end
+  if n.winder then
+    local missing=320000-b.joules
+    if missing<=0 then leave(b); return end
+    local available=drive.energy(n)
+    if not b.timer then
+      if available<1 then
+        if pass then leave(b) else stop(b,'power') end
+        return
+      end
+      b.timer,b.allowance,b.action=0,pass and math.min(missing,available) or missing,'wind'
+      state(b,'working')
+      return
+    end
+    if not elapsed then return end
+    local want=pass and math.min(b.allowance,missing) or missing
+    local amount=math.min(available,math.floor(want/(120-b.timer)))
+    if b.timer==119 then amount=math.min(want,available) end
+    if available<=0 then
+      if pass then leave(b) else stop(b,'power') end
+      return
+    end
+    state(b,'working')
+    drive.pay(n,amount)
+    b.joules,b.allowance=b.joules+amount,want-amount
+    if n.cfg.spring or n.cfg.flywheel then net.update(n) end
+    b.timer=b.timer+1
+    display.tool(n,b.timer/120)
+    if b.timer==120 then
+      if b.joules>=320000 or pass then
+        leave(b)
+      else b.timer=119; stop(b,'power') end
+    end
+  else
+    if b.timer then
+      if not elapsed then return end
+      b.timer=b.timer+1
+      display.tool(n,b.timer/60)
+      if b.timer<60 then return end
+      b.timer,b.engaged=nil,true
+      display.tool(n)
+    end
+    local before=cargo.count(b.slot)
+    local result=cargo.visit(n,b.slot,b.engaged)
+    if before~=cargo.count(b.slot) then
+      display.beetle(b)
+      if n.cfg.cargo then net.update(n) end
+    end
+    if result==nil or (not result and pass) then leave(b)
+    elseif not result then stop(b,n.role=='loader' and 'stock' or 'full')
+    else
+      b.timer,b.action=0,n.role
+      state(b,'working')
+    end
+  end
+end
+
+local function dock(b,n)
+  wake(b)
+  n.visitor,b.dock,b.service=b,n,n
+  if n.winder then poll(n,true); n.launch=nil end
+  b.dir=n.entity.direction/4
+  service(b,false)
+  if n.entity.valid then net.update(n) end
+end
+
+-- Check the swept footprint, including new obstacles during a leg. Native
+-- car collision layers include ground trains and players but not belts.
+local function clear(b,x,y)
+  local e=b.entity
+  local s,p=e.surface,e.position
+  local l,r=math.min(x,p.x)-.29,math.max(x,p.x)+.29
+  local t,u=math.min(y,p.y)-.29,math.max(y,p.y)+.29
+  for tx=math.floor(l),math.floor(r) do for ty=math.floor(t),math.floor(u) do
+    if s.get_tile(tx,ty).collides_with('player') then return false end
+  end end
+  for _,other in pairs(s.find_entities_filtered{area={{l,t},{r,u}},collision_mask={'player','train','car'}}) do
+    if other~=e and other.type~='entity-ghost' then return false end
+  end
+  return true
+end
+local function open(e,x,y)
+  return e.surface.can_place_entity{name='tg-beetle',position={x+.5,y+.5},force=e.force,
+    build_check_type=defines.build_check_type.manual}
+end
+
+local function admit(b,x,y,ticket)
+  undock(b)
+  b.ready,b.to,b.progress=nil,key(x,y),0
+  b.interrupted=b.dir
+  b.grid.owners[b.to]=b
+  b.leaving,b.ticket=b.ticket,ticket
+  b.after=ticket and ticket.exit
+  if b.after then b.grid.owners[b.after]=b end
+  b.entity.orientation=b.dir/4
+  wake(b)
+  state(b,'moving')
+end
+
+-- Inspect four adjacent approach tiles, not a global fleet or route graph.
+local function crossing(n)
+  local grid=n.grid
+  for turn=1,4 do
+    local d=(n.last+turn)%4
+    local x,y=ahead(n.x,n.y,(d+2)%4)
+    local b=grid.owners[key(x,y)]
+    if b and (not grid.owners[n.key] or grid.owners[n.key]==b) and b.x==x and b.y==y
+        and b.ready and live(b) and b.dir==d and b.entity.force==n.entity.force then
+      local out,group=cfg.select(n,b)
+      if not out then
+        if group=='unmatched' then collapse(b,group) else stop(b,'gate') end
+      else
+        local ex,ey=ahead(n.x,n.y,out)
+        local exit=key(ex,ey)
+        local owner=grid.owners[exit]
+        if owner==b or (not owner and open(n.entity,ex,ey)) then
+          admit(b,n.x,n.y,{plate=n,dir=out,incoming=d,group=group,exit=exit})
+          return
+        end
+        stop(b,'exit')
+      end
+    end
+  end
+end
+
+local function depart(b)
+  local x,y=ahead(b.x,b.y,b.dir)
+  local k=key(x,y)
+  local owner=b.grid.owners[k]
+  if owner and owner~=b then
+    if owner.ready and owner.key==k and owner.dir==(b.dir+2)%4 and live(owner) then
+      collapse(owner,'head-on'); collapse(b,'head-on')
+    else stop(b,'traffic',owner) end
+    return
+  end
+  local n=instruction(b,k)
+  if n and n.role=='junction' then
+    crossing(n)
+    local winner=b.grid.owners[k]
+    if b.ready and winner and winner~=b then stop(b,'traffic',winner) end
+  elseif not open(b.entity,x,y) then collapse(b,'blocked')
+  else admit(b,x,y) end
+end
+
+local function arrive(b,x,y)
+  local previous=b.key
+  b.x,b.y,b.key,b.progress,b.to=x,y,b.to,nil,nil
+  if previous~=b.after then release(b,previous) end
+  b.joules=b.joules-5000
+  local ticket=b.leaving
+  if ticket and ticket.plate.entity.valid then
+    local n=ticket.plate
+    n.last=ticket.incoming
+    if ticket.group then n.turns[ticket.group]=ticket.dir end
+  end
+  b.leaving=nil
+  local n=instruction(b,b.key)
+  if b.ticket then b.dir=b.ticket.dir
+  elseif n and n.role=='arrow' then b.dir=n.entity.direction/4
+  elseif n and n.inv then dock(b,n); return end
+  if b.joules<5000 then collapse(b,'exhausted'); return end
+  b.ready=true
+  display.beetle(b)
+end
+
+local function step(b)
+  local x,y=ahead(b.x,b.y,b.dir)
+  local t=b.progress+1
+  local px,py=b.x+.5+(x-b.x)*t/20,b.y+.5+(y-b.y)*t/20
+  if not clear(b,px,py) or not b.entity.teleport({px,py},nil,false,false) then
+    collapse(b,'blocked'); return
+  end
+  assert(b.box.teleport(b.entity.position,nil,false,false))
+  b.progress=t
+  if t==20 then arrive(b,x,y) end
+end
+
+function traffic.turn(b)
+  if b.state=='moving' or b.action or b.service then return end
+  cancel_crossing(b)
+  b.dir=(b.dir+1)%4
+  if b.ready then wake(b) end
+  b.entity.orientation=b.dir/4
+  display.beetle(b)
+end
+function traffic.wind(b)
+  if b.service and b.wait=='power' then
+    display.tool(b.service)
+    b.action,b.service=nil,nil
+  end
+  if b.state=='moving' or b.action or b.service then return end
+  display.alert(b,true)
+  b.rising,b.cause,b.ready,b.action,b.timer=b.cause~=nil,nil,nil,'hand',0
+  wake(b)
+  state(b,'working')
+end
+
+local function crank(b)
+  b.timer=b.timer+1
+  if b.rising and b.timer%4==0 then
+    b.pose=math.max(0,b.pose-1)
+    b.rising=b.pose>0
+    display.beetle(b)
+  end
+  -- A blocked partial leg never paid for a tile. Retrace it before a new heading.
+  if b.to then
+    local v=delta[b.interrupted+1]
+    b.progress=math.max(0,b.progress-1)
+    local x,y=b.x+.5+v[1]*b.progress/20,b.y+.5+v[2]*b.progress/20
+    if not clear(b,x,y) or not b.entity.teleport({x,y},nil,false,false) then
+      b.progress=b.progress+1; b.action=nil; collapse(b,'blocked'); return
+    end
+    assert(b.box.teleport(b.entity.position,nil,false,false))
+    if b.progress==0 then release(b,b.to); b.to,b.progress,b.interrupted=nil,nil,nil end
+  end
+  if b.timer>=180 then
+    b.joules=320000
+    if b.dock then net.update(b.dock) end
+    ready(b)
+  end
+end
+
+function traffic.tick()
+  local c=storage.couriers
+  -- Two phases: select against the same set of waiting approaches, then move.
+  for _,b in pairs(c.active) do
+    if live(b) and b.ready then depart(b) end
+  end
+  for _,b in pairs(c.active) do
+    if not live(b) then c.active[b.id]=nil
+    elseif b.cause then
+      b.pose=math.min(7,b.pose+.25)
+      b.art.body.animation_frame=b.pose
+      if b.pose==7 then c.active[b.id]=nil end
+    elseif b.action=='hand' then crank(b)
+    elseif b.to then step(b)
+    elseif b.service then service(b,true) end
+  end
+  net.flush()
+end
+
+function traffic.free(b) return not b.grid.owners[key(b.x,b.y)] end
+
+function traffic.resume(b)
+  if not live(b) then
+    storage.couriers.active[b.id]=nil
+    poll(b,false)
+  elseif b.ready or b.service or b.action or (b.to and not b.cause) or (b.cause and b.pose<7) then
+    wake(b)
+  end
+end
+
+function traffic.relocate(b,locate,event)
+  local e=b.entity
+  local grid=storage.couriers.grids[e.surface.index]
+  local x,y=math.floor(e.position.x),math.floor(e.position.y)
+  local other=grid and grid.owners[key(x,y)]
+  if b.box.surface~=e.surface or other and other~=b then
+    assert(e.teleport(event.old_position,event.old_surface_index,false,false))
+    return
+  end
+  undock(b)
+  cancel_crossing(b)
+  release(b,b.key)
+  if b.to then release(b,b.to) end
+  local state=b.state
+  net.count(b,nil)
+  locate(b)
+  net.count(b,state)
+  b.key,b.to,b.progress,b.service,b.action=key(x,y),nil,nil,nil,nil
+  b.grid.owners[b.key]=b
+  assert(e.teleport({x+.5,y+.5},nil,false,false))
+  assert(b.box.teleport(e.position,nil,false,false))
+  if state~='parked' and not b.cause then collapse(b,'blocked') end
+end
+
+function traffic.add(b,launch)
+  local e=b.entity
+  e.speed,e.operable,e.rotatable=0,false,false
+  b.dir=math.floor(e.orientation*4+.5)%4
+  b.key,b.joules,b.followers=key(b.x,b.y),0,{}
+  b.grid.owners[b.key]=b
+  b.box=cargo.helper(e,'basket')
+  b.slot=b.box.get_inventory(defines.inventory.chest)[1]
+  state(b,'parked')
+  local n=instruction(b,b.key)
+  if launch then b.joules=320000; ready(b)
+  elseif n and n.winder and storage.couriers.enabled then dock(b,n) end
+end
+
+function traffic.remove(b)
+  local c=storage.couriers
+  undock(b)
+  cancel_crossing(b)
+  release(b,b.key)
+  if b.to then release(b,b.to) end
+  wake(b)
+  c.active[b.id],c.nodes[b.id],c.regs[b.reg]=nil,nil,nil
+  display.alert(b,true)
+  net.count(b,nil)
+  display.cancel_expiry(b)
+  display.clear(b)
+  if b.box.valid and not b.slot.valid_for_read then b.box.destroy() end
+end
+
+function traffic.plate(n)
+  n.key=key(n.x,n.y)
+  n.grid.plates[n.key]=n
+end
+function traffic.watch(n)
+  if n.winder then
+    local watch=drive.energy(n)<640000 or n.visitor or n.cfg.mode=='wire' or n.cfg.mode=='deploy' or n.cfg.reserve
+    poll(n,watch and live(n))
+  end
+end
+function traffic.detach(n)
+  local b=n.visitor
+  if b then
+    undock(b)
+    if b.service then ready(b) end
+  end
+  if n.grid.plates[n.key]==n then n.grid.plates[n.key]=nil end
+end
+
+function traffic.slow(t,build)
+  local c=storage.couriers
+  for _,n in pairs(c.slow[t%5+1]) do
+    if live(n) then
+      if n.slot then wake(n)
+      else
+        drive.charge(n)
+        local item=cfg.mode(n)=='deploy' and not n.grid.owners[n.key] and drive.energy(n)>=320000 and drive.reserve(n)
+        local x,y=ahead(n.x,n.y,n.entity.direction/4)
+        if item and not n.grid.owners[key(x,y)] and open(n.entity,x,y) and open(n.entity,n.x,n.y) then
+          n.launch=(n.launch or -15)+15
+          display.tool(n,n.launch/120)
+          if n.launch>=120 then
+            local e=n.entity.surface.create_entity{name='tg-beetle',position=n.entity.position,
+              force=n.entity.force,quality=item.quality.name,orientation=n.entity.direction/16}
+            if e and build(e,true) then
+              e.health=e.max_health*item.health
+              item.count=item.count-1
+              drive.pay(n,320000)
+            end
+            n.launch=nil
+            display.tool(n)
+          end
+        elseif n.launch then n.launch=nil; display.tool(n)
+        end
+        if n.cfg.flywheel or n.cfg.reserve then net.update(n) end
+        traffic.watch(n)
+      end
+    end
+  end
+end
+return traffic

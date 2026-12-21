@@ -110,6 +110,85 @@ Turn off **Railway postal service** in startup settings to stop crafting,
 catches and alerts. Freight, manual retrieval and mining remain available.
 Re-enable to resume service. Back up the save before removing the mod itself.
 
+## Clockwork couriers
+
+[Watch a beetle cross a belt and wait for room](docs/couriers.gif)
+
+Before electricity, handcraft a beetle, a burner winder, a loader, an
+unloader, two arrows and a junction. The beetle walks straight until it
+hits an instruction. You only need to mark the turns. Try the loop in the
+clip (coordinates in tiles, east is right, south is down):
+
+```text
+(-5,-1) →            Loader →   Crossing +     Belt ↓    (4,-1) ↓
+                     (-2,-1)     (0,-1)          x=2
+
+Winder ↑                                                 (4,2) ← Unloader
+(-5,2)
+```
+
+1. Rotate each piece before placement. Leave the junction in **Protected
+   crossing** mode. Keep both lanes clear except for the belt. Stay out of
+   the beetle's way: you count as an obstacle too.
+2. Put one coal in the winder, wait for at least 320 kJ and place the beetle
+   **on** the winder. Feed the loader 12 iron plates. The beetle walks north,
+   turns east, loads and crosses the junction and belt without riding the belt.
+3. For a jam, fill the unloader with eight stacks of copper before arrival.
+   The beetle waits upright with all 12 plates. Take out one stack. The iron
+   goes into that slot and the beetle heads west to wind again. Use inserters
+   at the chests for repeat trips. The basket isn't an inserter target.
+
+**Controls.** Open a station or hover over it or a junction and press
+**Ctrl+Shift+G**. Choose the exit and settings, then **Apply**. A stop loader
+waits for its minimum (default 12, capped by stack size) and takes up to a
+full basket of one item and quality. An unloader feeds openings until empty;
+its stock target is unlimited at zero. Pass-through takes or gives what fits
+once, then leaves with the balance. Incompatible loads follow the exit without
+service. A supplied load or unload takes one second, winding takes two.
+
+**Recovery.** Away from a winder a new beetle is parked. Hover over it and
+use **Ctrl+Shift+R** to turn clockwise and **Ctrl+Shift+W** to wind by hand.
+These also work in remote view, without moving any cargo remotely. Each wind
+buys 64 tiles at three tiles/s. A wall, empty spring, head-on pair or missing
+sort rule folds the affected beetles and raises a map alert. Fix the route,
+turn if needed, then wind each fallen beetle. Followers wait on their own.
+Trains can destroy beetles; look for the spilled cargo, not a wreck. Clear
+space at the marked location if a spill has to retry.
+
+**Sorting.** Crossings reserve the exit before entry and take turns between
+clear approaches. Tick **Route by cargo** to sort instead. Try east = **Match
+item** (iron plate), south = **Otherwise**, with a second unloader to the
+south. After circuit network research, wire a positive **A** to the plate
+and check **Gate** on east with A and **> 0** unticked. Iron now goes south
+while A is positive. Gates read red plus green before ranking: exact quality,
+quality comparison, any quality of that item, any load or empty, then Otherwise.
+Equal choices alternate strictly. A blocked winner waits, as do closed gates;
+neither is a reason to take a detour.
+
+**Fleet.** Both winders store up to 640 kJ and charge at 80 kW from chemical
+fuel or, after electronics, the grid. The first slot is for spare beetles.
+Wind services visitors; Deploy spends a spare and 320 kJ at a clear exit;
+Collect stores empty visitors only. In **Circuit commands**, positive D deploys,
+positive C collects, both or neither wind. Visitors get priority. Station
+outputs are optional: inventory, visitor basket, occupancy O, tiles left S,
+stored kJ J and spares R. Fleet totals cover this force and surface: T =
+walking M + working W + waiting Q + parked P + collapsed C. Letters are
+configurable. Signals add on a wire; remap C if using C for collection.
+Blueprints copy the floor plan and settings, not beetles, energy or stock.
+
+**Cost example.** For a longer run use a loader facing east at (0,0), an
+unloader facing south at (24,0), arrows west at (24,2) and north at (0,2),
+and a westbound burner winder at (12,2). That costs 36 iron including the
+beetle, like 24 yellow belts, before shared feeders. The 52-tile lap costs
+260 kJ (0.065 coal) and takes 21⅓ seconds with full supply and no queues:
+0.5625 items/s by design, not a benchmark. Belts win on bulk throughput.
+The shorter clip adds a junction, for 40 iron in courier equipment.
+
+Back up your save before changing startup settings. Turning off **Clockwork
+couriers** stops the fleet and its drives. Empty the chests and mine equipment
+to recover the beetles and baskets. Re-enable to resume with what remains.
+Restore the backup before switching to a package without courier prototypes.
+
 ## Local testing
 
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
@@ -132,6 +211,14 @@ the partial magazine's remaining rounds and both wagons' ore through the
 return trip. Add `--demo` for the same scene in the base client. Regenerate
 the postal artwork with `blender -b --python-exit-code 1 -P art/postal/model.py -- "$frames"`
 and `python3 art/postal/pack.py "$frames"` using an empty temporary directory.
+
+For the beetle loop run `python3 -B tools/smoke.py tests/couriers.lua`.
+The same trip runs in both profiles. It saves halfway out of the junction,
+checks the basket after a cold restart, reads the blocked dock, frees one
+slot and checks all 12 plates and the empty beetle back at the winder.
+Use `--demo` for the continuous graphical replay. Regenerate the artwork with
+`blender -b --python-exit-code 1 -P art/couriers/model.py -- "$frames"` and
+`python3 art/couriers/pack.py "$frames"` in a fresh temporary frame directory.
 
 The editable [Blender source](art/brigade/model.py) is outside the mod. To
 regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:

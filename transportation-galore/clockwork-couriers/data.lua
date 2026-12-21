@@ -1,0 +1,87 @@
+local private = require('private-entity')
+local enabled = settings.startup['tg-enable-clockwork-couriers'].value
+local art = '__transportation-galore__/clockwork-couriers/art/'
+local basket = private('container','tg-beetle-basket')
+basket.inventory_size, basket.quality_affects_inventory_size = 1, false
+local beetle = {
+  type='car', name='tg-beetle', max_health=40, weight=40,
+  flags={'placeable-player','player-creation','not-blueprintable','no-copy-paste','hide-alt-info',
+    'no-automated-item-insertion','no-automated-item-removal','no-logistic-connection'},
+  allow_passengers=false, allow_remote_driving=false, has_belt_immunity=true, create_ghost_on_death=false,
+  collision_box={{-.29,-.29},{.29,.29}}, selection_box={{-.38,-.38},{.38,.38}},
+  energy_source={type='void'}, consumption='1W', effectivity=1, inventory_size=0,
+  rotation_speed=.01, rotation_snap_angle=.01, energy_per_hit_point=1,
+  braking_force=1, friction_force=.001,
+}
+local drive = private('electric-energy-interface','tg-beetle-drive')
+drive.energy_source = {type='electric',buffer_capacity='640kJ',input_flow_limit=enabled and '80kW' or '0W',
+  output_flow_limit='0W',usage_priority='secondary-input',drain='0W'}
+drive.energy_production, drive.energy_usage, drive.gui_mode = '0W','0W','none'
+local output = private('constant-combinator','tg-beetle-output')
+output.picture, output.draw_circuit_wires, output.circuit_wire_max_distance = nil,false,9
+local points = {wire={red={-.37,-.25},green={.37,-.25}},shadow={red={0,.25},green={.74,.25}}}
+output.circuit_wire_connection_points = {points,points,points,points}
+output.activity_led_light_offsets = {{0,0},{0,0},{0,0},{0,0}}
+local salvage = private('container','tg-beetle-salvage')
+salvage.inventory_size, salvage.quality_affects_inventory_size = 16,false
+data:extend{basket,drive,output,salvage}
+
+local function machine(role,plates,gears)
+  local name = role=='beetle' and 'tg-beetle' or 'tg-beetle-'..role
+  local electric = role=='electric'
+  local floor = role=='junction' or role=='arrow'
+  local body = role=='beetle' and beetle or {
+    type='container', name=name, max_health=160, flags={'placeable-player','player-creation','hide-alt-info'},
+    inventory_size=floor and 0 or 8, quality_affects_inventory_size=false, direction_count=4,
+    inventory_type=(electric or role=='burner') and 'with_filters_and_bar' or 'with_bar',
+    collision_mask={layers={object=true,water_tile=true}}, collision_box={{-.4,-.4},{.4,.4}},
+    selection_box={{-.5,-.5},{.5,.5}}, selection_priority=65,
+    picture={sheet={filename=art..role..'.png',size=128,scale=.5,frames=floor and 4 or 1}},
+  }
+  if role=='loader' or role=='unloader' then
+    body.picture={filename=art..'dock.png',size=128,scale=.5}
+  end
+  if body~=beetle and role~='arrow' then
+    local connector = {points=points}
+    body.circuit_connector={connector,connector,connector,connector}
+    body.circuit_wire_max_distance=9
+  end
+  if not enabled and body~=beetle then table.insert(body.flags,'no-automated-item-insertion') end
+  body.minable={mining_time=.25,result=name}
+  body.icon,body.icon_size=art..role..'-icon.png',64
+  if body==beetle then
+    body.radius_visualisation_specification={distance=.5,draw_in_cursor=true,draw_on_selection=false,
+      sprite={filename=body.icon,size=64,scale=.5}}
+  end
+  body.placeable_by={item=name,count=1}
+  local ingredients={{type='item',name=electric and 'tg-beetle-burner' or 'iron-plate',amount=plates}}
+  if gears then ingredients[2]={type='item',name=electric and 'electronic-circuit' or 'iron-gear-wheel',amount=gears} end
+  data:extend{body,{type='item',name=name,icon=body.icon,icon_size=64,subgroup='transport',
+    localised_name={'entity-name.'..name},order='z[clockwork]-'..role,stack_size=50,
+    hidden=not enabled,place_result=enabled and name or nil},
+    {type='recipe',name=name,enabled=enabled and not electric,hidden=not enabled,
+      ingredients=ingredients,results={{type='item',name=name,amount=1}}}}
+  if enabled and electric then table.insert(data.raw.technology.electronics.effects,{type='unlock-recipe',recipe=name}) end
+end
+machine('beetle',4,4)
+machine('arrow',1)
+machine('junction',2,1)
+machine('loader',2,2)
+machine('unloader',2,2)
+machine('burner',2,4)
+machine('electric',1,2)
+
+for _,name in ipairs{'walk0','walk1','walk2','walk3','fold0','fold1','fold2','fold3',
+    'loader','unloader','wheel','chuck'} do
+  data:extend{{type='animation',name='tg-beetle-'..name,filename=art..name..'.png',size=128,
+    scale=.5,frame_count=8,line_length=8,allow_reducing_frames=false}}
+end
+data:extend{{type='animation',name='tg-beetle-sort',filename=art..'sort.png',size=64,
+  scale=.5,frame_count=8,line_length=8,allow_reducing_frames=false}}
+for _,name in ipairs{'stop','pass'} do
+  data:extend{{type='sprite',name='tg-beetle-'..name,filename=art..name..'.png',size=64,scale=.5}}
+end
+data:extend{{type='sound',name='tg-beetle-fold',category='game-effect',filename=art..'fold.ogg',volume=.65}}
+for name,key in pairs{wind='W',turn='R',panel='G'} do
+  data:extend{{type='custom-input',name='tg-beetle-'..name,key_sequence='CONTROL + SHIFT + '..key}}
+end
