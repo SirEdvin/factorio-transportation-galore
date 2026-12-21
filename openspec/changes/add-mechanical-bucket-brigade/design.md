@@ -14,9 +14,11 @@ See `proposal.md` for the use case. At `9404205` the 2.1 mod declares only `base
 
 ### Layout instead of a routing editor
 
-Use one item per role: `tg-brigade-arm`, `tg-brigade-junction`, `tg-brigade-station`. Use the same footprint and grid alignment for all. The arrow shows forward. A loader sends forward, an unloader takes from behind. An arm sends forward and takes from a unique incoming arrow behind or to either side. Multiple incoming arrows leave that input inactive with a visible conflict rather than silently making a merge. Opposed outputs never connect.
+Use one item per role: `tg-brigade-arm`, `tg-brigade-junction`, `tg-brigade-station`. Use the same footprint and grid alignment for all. The fork faces forward, opposite the intake. A loader sends forward, an unloader takes from behind. An arm sends forward and takes one input from behind or either side. Multiple inputs stop acceptance and raise a native force alert. Renew only indexed conflicts and stop renewal after the last repair or removal. Opposed outputs never connect.
 
-Use a reversible T: a splitter takes from behind and feeds left/right; a merger takes from left/right and feeds forward. Rotate to orient; expose a single localized mode toggle on stations and junctions. Reject mode changes with a nonempty bucket or station inventory or during a stroke. Use placement art showing reach and port direction plus local connection markers, not a cursor scan across the factory. Check the four positions exactly six tiles away on the same surface and force. Only pedestals need buildable ground: intervening belts, pipes, ground rails, cliffs and narrow water gaps need no collision changes. No special elevated-rail integration.
+Use a reversible T: a splitter takes from behind and feeds left/right; a merger takes from left/right and feeds forward. Rotate to orient; expose a single localized mode toggle on stations and junctions. Reject mode changes with a nonempty bucket or station inventory or during a stroke. Show reach on placement or selection and actual links and roles in Alt-mode.
+
+Check each cardinal direction at six tiles, then at twelve only if the nearer socket has no real brigade pedestal. Require reciprocal neighbors on the same surface and force. Removing a midpoint can expose a longer link. Preserve stored six-tile neighbors on upgrade; rebuild one end to discover a previously unrelated distant peer. Only pedestals need buildable ground: intervening belts, pipes, ground rails, cliffs and narrow water gaps need no collision changes. No special elevated-rail integration.
 
 On build, rotate, removal or mode change, refresh only affected ports and immediate neighbors. Register filtered lifecycle events where supported; handle script-raised variants by name. Preserve orientation, mode and native wires on blueprint/revival, never copy a live bucket, energy credit, partner identity or schedule. Ghosts preview layout but never participate.
 
@@ -44,7 +46,7 @@ Use a native electric buffer per pedestal, with a non-producing electric-energy-
 
 Keep machine records, booked pairs, due ticks, reset state and junction cursors in method-local `storage`. Schedule start/end and midpoint work only while due; use a slower check (initially once per 120 ticks) for empty sources, space-starved sinks, unfunded pairs and closed circuit gates with pending work. A ready station stays on the beat while working. A blocked relay sleeps until a neighbor frees, topology changes or a native spoil deadline arrives. Wake the immediate upstream candidate on release, not the entire line. Retire empty work lists and unregister unused periodic handlers. Restore registrations on load from saved state without mutating it in `on_load`.
 
-Use original Blender-rendered directional extension, latch, return and reset clips. A heavy bolted pedestal, worn yellow wrist, double hook and swaying steel bucket make the exchange readable; give the T a turntable and the station a hopper. Distinguish full and empty by silhouette. Sync `rendering.draw_animation` playback to the booked tick with bounded lifetime, not Lua arm positions each frame. Trigger one local clank per successful pair and restrained hydraulic sounds; stop stale clips on cancellation. Native inserters expose a read-only hand position and no paired swap control in the bundled 2.1.25 API. Keep them at the stations instead.
+Use original Blender-rendered directional extension, latch, return and reset clips. A bolted pivot and worn yellow wrist carry an open steel bucket or a raised, banded load. Both reaches fold to the same pose before turning. Repeat the initial frame of each half-stroke to account for native playback advancing before display; do not loop at contact or retraction. Sync `rendering.draw_animation` playback to the booked tick with bounded lifetime, not Lua arm positions each frame. Trigger one local clank per successful pair and restrained hydraulic sounds; stop stale clips on cancellation. Native inserters expose a read-only hand position and no paired swap control in the bundled 2.1.25 API. Keep them at the stations instead.
 
 ### Research and worked balance
 
@@ -55,9 +57,10 @@ Compare 48 tiles between station centers at 60 ticks/s, no productivity or belt 
 | Route | Materials | Sustained useful throughput |
 | --- | --- | --- |
 | 48 yellow belts | 24 crafts of 1 plate + 1 gear = 72 iron | 15 items/s across both lanes |
-| 8 spans, 7 arms, 2 stations | 7 x 6 + 2 x 13 = 68 iron, plus 3 copper | 30 plates x 60 / (3 x 40) = 15 items/s |
+| 8 six-tile spans, 7 arms, 2 stations | 7 x 6 + 2 x 13 = 68 iron, plus 3 copper | 30 plates x 60 / (3 x 40) = 15 items/s |
+| 4 twelve-tile spans, 3 arms, 2 stations | 3 x 6 + 2 x 13 = 44 iron, plus 3 copper | 30 plates x 60 / (3 x 40) = 15 items/s |
 
-The empty return is part of each swap, not another delivery. Eight swaps cost 160 kJ per batch, averaging 80 kW for the route, versus no belt power. Stations amortize poorly over short runs. Smaller stacks, sparse feed and contention reduce throughput. These are tuning estimates; verify sustained output after warm-up, not a preloaded first burst. Recalculate materials and rate together if tuning changes.
+The empty return is part of each swap, not another delivery. Four swaps cost 80 kJ per batch (40 kW), eight cost 160 kJ (80 kW), versus no belt power. Stations amortize poorly over short runs. Smaller stacks, sparse feed and contention reduce throughput. These are tuning estimates; verify sustained output after warm-up, not a preloaded first burst. Recalculate materials and rate together if tuning changes.
 
 ## Risks / Trade-offs
 

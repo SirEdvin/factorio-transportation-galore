@@ -43,36 +43,42 @@ def sheet(images, columns):
 
 
 for role in ('arm', 'station', 'junction'):
-    body = shadow(read(role), 24, 11)
-    arrow = Image.new('RGBA', body.size)
-    draw = ImageDraw.Draw(arrow)
-    draw.polygon([(128, 48), (108, 66), (118, 66), (118, 76), (138, 76),
-                  (138, 66), (148, 66)], '#ffc246', '#28201a', width=3)
-    save(sheet([Image.alpha_composite(body, arrow.rotate(-90*i)) for i in range(4)], 4), role)
-    icon = read(role)
-    icon.alpha_composite(read('e5'), (-160, -144))
+    save(sheet([shadow(read(role+'-'+d), 24, 11) for d in 'nesw'], 4), role)
+    icon = read(role+'-e')
+    icon.alpha_composite(read('e4'), (-192, -176))
     save(icon.crop(icon.getbbox()).resize((64, 64), Image.Resampling.LANCZOS), role+'-icon')
 
-reach = Image.new('RGBA', (832, 832))
+reach = Image.new('RGBA', (1600, 1600))
 for i in range(4):
     draw = ImageDraw.Draw(reach)
-    draw.rounded_rectangle((386, 2, 446, 62), radius=8, outline='#ffcd4fe0', width=5)
-    for y in range(78, 340, 23):
-        draw.line((416, y, 416, y+12), fill='#ffcd4fbb', width=4)
+    for y in (32, 416):
+        draw.rounded_rectangle((770, y-30, 830, y+30), radius=8, outline='#ffcd4fe0', width=5)
+        for dash in range(y+46, min(y+340, 720), 23):
+            draw.line((800, dash, 800, dash+12), fill='#ffcd4fbb', width=4)
     reach = reach.rotate(90)
 save(reach, 'reach')
 
-for direction in sys.argv[2]:
+for direction in [prefix+d for prefix in ('', 'long-') for d in sys.argv[2]]:
     for full in (False, True):
         frames = []
         for f in [*range(19), 18, 18, 18, 17, 16, 15]:
-            key = ('back-' if len(frames) >= 20 else '')+direction+str(f)
+            key = direction[:-1]+('back-' if len(frames) >= 20 else '')+direction[-1]+str(f)
             image = read(key)
             if full:
                 image.alpha_composite(read('load-'+key))
-            frames.append(shadow(image, 41, 26))
+            frame = shadow(image, 44, 18)
+            pad = (frame.width-384)//2
+            if direction[-1] in 'ew':
+                frame = frame.crop((0, pad, frame.width, pad+384))
+            else:
+                frame = frame.crop((pad, 0, pad+384, frame.height))
+            x, y, right, bottom = frame.getbbox()
+            assert x and y and right < frame.width and bottom < frame.height, (key, frame.getbbox())
+            frames.append(frame)
         save(sheet(frames, 5), direction+('-full' if full else '-empty'))
 
+if '--audio' not in sys.argv:
+    sys.exit(0)
 rng = random.Random(12)
 for name in ('latch', 'lift'):
     pcm = bytearray()

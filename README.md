@@ -5,23 +5,28 @@ A Factorio 2.1 mod exploring new ways to move items, fluids and players.
 ## Mechanical bucket brigade
 
 Research **Mechanical bucket brigade** with red and green science. Put the 2×2
-pedestals on a powered grid, **six tiles from center to center** (four clear
-tiles between footprints). Only the feet need ground. Swing over a belt, pipe,
-ground railway, cliff or narrow stretch of water without moving it.
+pedestals on a powered grid, **12 or 6 tiles from center to center**. Only
+the feet need ground. Swing over a belt, pipe, ground railway, cliff or narrow
+stretch of water without moving it.
+
+A pedestal at 6 tiles blocks the longer reach, even if it faces the wrong
+way. Removing it can connect the two ends automatically. Existing six-tile
+lines keep working. To link previously separate machines 12 tiles apart in
+an older save, rebuild one end.
 
 ### Try a right-angle crossing
 
-[Watch the 11-second in-game crossing](docs/brigade.gif)
+[Watch four loads make a U-turn and the arms return to rest](docs/brigade.gif)
 
-Use the following centers relative to your first station. Point **all five
-arrows east**, even the one at the end. Rotate with **R**. Hover over the last
-station while it's empty and press **Ctrl+B** to change it to Unload. **Alt**
-shows the modes and connected spans.
+For a shorter example, use these centers relative to your first station.
+Point **all five forks east**, even the one at the end. Rotate with **R**.
+Hover over the last station while it's empty and press **Ctrl+B** to change
+it to Unload. **Alt** shows the modes and connected spans.
 
 ```text
-(0,0) Load →   (6,0) Arm →   (12,0) Split →
-                                    ↓ right branch
-                             (12,6) Arm →    (18,6) Unload →
+(0,0) Load →   (12,0) Arm →   (24,0) Split →
+                                     ↓ right branch
+                              (24,12) Arm →   (36,12) Unload →
 ```
 
 Feed the first chest with an inserter. Try 60 iron plates. The first 30 go
@@ -34,10 +39,11 @@ plates each; make room and both loads arrive without touching the arms.
   available stack, up to 30 compatible items and never above the item's stack
   size. Partial loads depart too. The chest is accessible; the bucket isn't.
 * An ordinary arm sends forward and takes **one** rear or side input. If two
-  arrows feed it, remove one or use a junction. Opposing arrows don't link.
+  outputs feed it, an alert appears and both wait. Remove one or use a
+  junction. Opposing outputs don't link.
 * **Ctrl+B** also reverses an empty, idle junction. Split takes from behind and
   alternates left/right; Merge takes from the sides and sends forward. Sides
-  are relative to the arrow. A positive virtual **L** or **R** (red + green)
+  are relative to the forward fork. A positive virtual **L** or **R** (red + green)
   closes that splitter exit for new strokes. Zero or negative opens it.
 * Each neighbor spends 10 kJ to start. A paid exchange finishes even if power
   fails. The empty bucket comes back at the same contact. No extra bucket item
@@ -51,13 +57,13 @@ plates each; make room and both loads arrive without touching the arms.
 
 ### A straight 48-tile line
 
-Place stations at 0 and 48 with seven arms at 6, 12, 18, 24, 30, 36 and 42.
-Face all nine forward; set the last to Unload. With full batches, existing
+Place stations at 0 and 48 with three arms at 12, 24 and 36.
+Face all five forward; set the last to Unload. With full batches, existing
 power coverage and continuous feed and extraction, the design rate is 30
 plates per three 40-tick beats (receive, send, reset): **15 plates/s** at 60
 ticks/s. That's one unstacked yellow belt, not a measured benchmark. The line
-costs 68 iron and 3 copper versus 72 iron for 48 belts. Eight exchanges use
-160 kJ per load, or 80 kW at that rate. Belts need no power and win on short
+costs 44 iron and 3 copper versus 72 iron for 48 belts. Four exchanges use
+80 kJ per load, or 40 kW at that rate. Belts need no power and win on short
 runs; smaller stacks, sparse feed or contention reduce brigade throughput.
 
 ## Railway postal service
@@ -491,7 +497,7 @@ Restore the pre-upgrade save rather than uninstalling or downgrading in place.
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
 test profile's `mods/` directory. Enable **Transportation Galore**.
 
-`python3 -B tools/smoke.py` builds the same ZIP and runs the crossing above
+`python3 -B tools/smoke.py` builds the same ZIP and runs the six-tile crossing
 in isolated base and Space Age directories with Factorio 2.1.25. It expects
 `~/.local/share/factorio-engines/2.1.25/headless/bin/x64/factorio` and its
 matching bundled data. Override the directory containing `headless/` with
@@ -500,6 +506,11 @@ a loopback-only server to save before contact, then opens the save in a new
 process, checks every bucket and releases the jam. No player saves are used.
 With a graphical installation under `base/`, add `--demo` to capture the
 same scene without the reload. Close the client after delivery.
+
+Use `python3 -B tools/smoke.py tests/brigade-midpoint.lua` to interrupt a
+12-tile handoff, restore it, then check six-tile priority. Run
+`python3 -B tools/smoke.py tests/brigade-conflict.lua` to check a saved
+input conflict and the native alert through repair and removal.
 
 For the postal shuttle run `python3 -B tools/smoke.py tests/postal.lua`.
 The fixture revives configured ghosts, seeds the slots, drives the mixed
@@ -547,12 +558,13 @@ Regenerate the art in an empty frame directory with
 `blender -b -t 3 --python-exit-code 1 -P art/quantum/model.py -- "$frames"`
 and `python3 -B art/quantum/pack.py "$frames"`.
 
-The editable [Blender source](art/brigade/model.py) is outside the mod. To
-regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:
+The brigade's [Blender source and editable scenes](art/brigade/) are outside
+the mod. Rebuild the sprites with Blender 4 and Pillow. To regenerate the
+sounds as well, install ffmpeg and append `--audio` to the last command.
 
 ```sh
 frames=$(mktemp -d)
-blender -b --python-exit-code 1 -P art/brigade/model.py -- "$frames" ewns
+blender -b -t 1 --python-exit-code 1 -P art/brigade/model.py -- "$frames" ewns
 python3 art/brigade/pack.py "$frames" ewns
 ```
 

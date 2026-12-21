@@ -18,7 +18,12 @@ The brigade SHALL be enabled by default through its own startup setting and unlo
 - **THEN** no brigade research, crafting or transport is available and unrelated logistics remain usable
 
 ### Requirement: Directed overhead connections
-Machines SHALL connect automatically through compatible cardinal ports exactly six tiles apart center to center, on the same surface and force. Placement SHALL indicate reach and direction. An ordinary arm SHALL take one incoming line straight through or around a right angle, never act as a merge.
+Machines SHALL connect automatically through compatible cardinal ports exactly six or twelve tiles apart center to center, on the same surface and force. The nearest real brigade pedestal at either spacing SHALL take precedence. Placement SHALL indicate reach and direction. An ordinary arm SHALL take one incoming line straight through or around a right angle, never act as a merge.
+
+#### Scenario: Interrupt a long reach
+- **WHEN** a real pedestal is built halfway along a twelve-tile link before contact
+- **THEN** the original pair cannot exchange through it, even if the nearer pedestal cannot receive
+- **AND** removing the middle pedestal restores the longer link if both ends remain compatible
 
 #### Scenario: Cross a busy corridor
 - **WHEN** compatible pedestals stand on valid ground with belts, pipes, ground rails, a cliff or a narrow water gap between them
@@ -30,7 +35,12 @@ Machines SHALL connect automatically through compatible cardinal ports exactly s
 
 #### Scenario: Correct a conflicting layout
 - **WHEN** two outputs point into one ordinary arm
-- **THEN** it indicates the conflict and accepts neither input until the ambiguity is removed, after which valid transfers resume automatically
+- **THEN** it raises a native alert and accepts neither input until the ambiguity is removed, after which the alert clears and valid transfers resume automatically
+
+#### Scenario: Read a line without overlays
+- **WHEN** a player watches an unselected line outside Alt-mode
+- **THEN** the forward fork, pivot and open or loaded bucket show orientation and cargo without permanent arrows or text
+- **AND** Alt-mode reveals connected spans and localized roles or faults
 
 ### Requirement: Inserter-served endpoints
 One station type SHALL support loading and unloading. Ordinary inserters SHALL access the station buffer but not a suspended bucket. Each departure SHALL carry at most one compatible stack within both the bucket and native stack limits. A loader SHALL dispatch a partial load at its next eligible service opportunity.
@@ -53,7 +63,7 @@ Each machine SHALL have one intrinsic bucket. A handoff SHALL exchange a loaded 
 #### Scenario: Follow a loaded bucket
 - **WHEN** a supplied chain runs through several free arms
 - **THEN** each relay receives, passes and resets in sequence, loads advance at most one span per beat and empty buckets return at the same contacts
-- **AND** articulated arms approach smoothly, visibly exchange distinguishable loaded and empty suspended buckets with a localized latch sound, and retract in a traveling wave
+- **AND** articulated arms approach smoothly, visibly exchange distinguishable loaded and empty suspended buckets with a localized latch sound, and retract in a traveling wave without wrapping to the opposite pose at contact or return
 
 #### Scenario: Compare sustained plate delivery
 - **WHEN** the powered 48-tile reference line is continuously supplied with stackable iron plates and drained after warm-up
@@ -105,7 +115,7 @@ Removing or invalidating a participant SHALL release its partner and prevent sta
 
 #### Scenario: Interrupt and rebuild
 - **WHEN** a machine is rotated out of alignment, marked for deconstruction or removed during motion
-- **THEN** the line stops at the gap without transferring through it and automatically resumes from current ownership after a valid reconnection or cancellation of deconstruction
+- **THEN** no stale handoff completes and transfers resume from current ownership only after a valid reconnection (including a newly exposed twelve-tile link) or cancellation of deconstruction
 
 #### Scenario: No safe salvage position
 - **WHEN** destruction leaves no safe place for the remaining items
