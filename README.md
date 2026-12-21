@@ -211,20 +211,24 @@ after agriculture as an alternative, not a requirement.
 2. Use the **Link colony buildings** shortcut. Select just the nest, then
    just the trough. Repeat for each adjacent pair. The links work both ways;
    repeat a pair to remove it. Shift-select one building to inspect its links.
-   Crossing routes do not connect. Leave ground access through walls or gates.
+   The large dot marks the building you inspected, smaller dots mark its
+   neighbors and an × marks a suspended link. Crossing routes do not connect.
+   Leave ground access through walls or gates.
 3. Open the unloader, choose **firearm magazine** (normal), set stock to **4**
-   and click **Apply**. Insert four magazines into the yellow loader and 12
-   normal pellets into the trough. Give the nest one armored saddle and two
+   and click **Apply**. Put four magazines in the loader under the open hoist
+   and 12 normal pellets in the trough. Give the nest one armored saddle and two
    normal pellets. With the default target of one it hatches a worker in
    three seconds. The animal eats at the trough before picking up its load.
-4. Pull ammunition from the teal unloader with an inserter. Feed the loader
+4. Pull ammunition from the ribbed steel unloader with an inserter. Feed the loader
    and trough from the north so the animal can keep supplying the wall. It
    can serve another connected loader before returning home. It sleeps with
    its remaining reserve when there is no work; consumption wakes it again.
 
-For the [recorded trip](docs/biters.gif), first fill the unloader with eight
-stacks of copper plates. The biter waits outside with the magazines still
-strapped on. Remove one stack and it unloads all four, then walks home.
+To reproduce the [Space Age demo](docs/biters.gif), fill the unloader with
+eight stacks of copper plates before the first trip. The hoist lowers a case
+onto the saddle. The biter waits at the full unloader with the magazine icon
+on the lid. Remove one stack of copper and the jaws pull the case onto the
+rollers in one motion. The biter walks home empty.
 
 ### Capacity, food and controls
 
@@ -521,8 +525,8 @@ For the colony run `python3 -B tools/smoke.py tests/biters.lua`. It revives
 five linked ghosts out of order, hatches and feeds one worker, then restarts
 with four magazines in flight. It checks the full unloader, opens one slot
 and reconciles cargo, copper and pellets after the worker returns. Add
-`--demo` for the continuous base client replay without a restart. To rebuild
-its art, use `blender -b -t 3 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
+`--demo` for a shorter base-game route without a restart. To rebuild the
+hardware and editable scenes, run `blender -b -t 1 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
 then `python3 -B art/biters/pack.py "$frames"` with an empty frame directory.
 
 For the flume loop run `python3 -B tools/smoke.py tests/flumes.lua`. This

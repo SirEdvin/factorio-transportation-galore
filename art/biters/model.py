@@ -1,120 +1,277 @@
-"""blender -b -t 3 --python-exit-code 1 -P art/biters/model.py -- OUT"""
+"""Blender hardware layers. The engine provides the living bodies and machines."""
 import sys
 from pathlib import Path
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'brigade'))
+from model import b, s, out, m, start, render, box, drum, pipe, worn, steel, black, iron, copper, yellow, red, green
 
-sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'brigade'))
-from model import b, box, drum, pipe, start, render, worn, m, iron, black, steel, copper, yellow, red, green, finish
-
-shell = worn('Plum chitin', (.44, .068, .16))
-ivory = worn('Horn', (1, .83, .51))
-mint = worn('Enamel', (.045, .78, .65))
-pod = worn('Chrysalis', (.84, .93, .12))
-
-
-def sac(x, y, z, w, d, h, mat):
-    b.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(x,y,z))
-    obj = finish(mat, 0)
-    obj.scale = w,d,h
+b.context.preferences.filepaths.save_version=0
+s.cycles.samples=10
+olive=worn('Enamel / lichen',(.38,.47,.088))
+bone=worn('Enamel / cream',(.91,.82,.55))
+raw=worn('Resin / honey',(.98,.34,.028))
+feed=worn('Press cake',(.66,.8,.084))
+strap=worn('Webbing',(.115,.055,.029))
 
 
-def saddle(z, broken=False):
-    box((0,-.08,z),(.68,.55,.09),iron)
+def joint(x,y,z,r):
+    drum(x,y,z-.045,.09,r,black)
+    drum(x,y,z+.045,.055,r*.83,steel)
+    drum(x,y,z+.1,.036,r*.42,iron,sides=6)
+
+
+def hose(points,r=.032,mat=black):
+    for a,c in zip(points,points[1:]):pipe(a,c,r,mat,10)
+
+
+def case(x,y,z):
+    box((x,y,z),(.68,.55,.31),raw)
+    box((x,y,z+.16),(.72,.58,.055),yellow)
     for i in (-1,1):
-        plate = box((i*.31,-.08,z-.045),(.18,.58,.23),mint, .5 if broken and i==1 else 0)
-        plate.rotation_euler.y = i*.45
-        for y in (-.26,.1):
-            drum(i*.3,y,z+.04,.07,.046,steel,sides=6)
-        pipe((i*.18,-.34,z),(i*.18,.18,z),.045,yellow)
+        box((x+i*.185,y,z+.012),(.087,.607,.392),strap)
+        box((x+i*.185,y-.185,z+.224),(.105,.103,.044),steel)
+    box((x,y,z+.199),(.35,.38,.025),bone)
 
 
-for pose in ('walk','haul','tired','spent'):
-    laden = pose in ('haul','spent')
-    low = pose in ('tired','spent')
-    for frame in range(8):
-        start(pose)
-        phase = frame*m.pi/4
-        z = (.14 if low else .24 if laden else .3)+.025*m.sin(phase*2)
-        for i in (-1,1):
-            for k in (-1,0,1):
-                t = phase+(k+i*.5)*m.pi
-                joint = (i*.48, k*.36+.09*m.sin(t), z+.12)
-                paw = (i*(.77 if low else .68), k*.48+.17*m.sin(t), .02+.13*max(0,m.cos(t)))
-                pipe((i*.14,k*.22,z),joint,.09,shell,8,top=.06)
-                pipe(joint,paw,.075,ivory,8,top=.012)
-                sac(*joint,.082,.08,.08,copper)
-            pipe((i*.15,.38,z),(i*.23,.61,z+.04),.084,copper,8,top=.053)
-            pipe((i*.23,.61,z+.04),(i*.05,.75,z),.061,ivory,8,top=.008)
-        sac(0,-.13,z,.34,.52,.21,shell)
-        for k in range(3):
-            sac(0,-.34-k*.12,z+.075,.32-k*.074,.16,.17,iron if k==1 else shell)
-        sac(0,.35,z,.29,.26,.18,shell)
-        for i in (-1,1):
-            sac(i*.15,.49,z+.126,.062,.047,.045,pod)
-        saddle(z+.21)
-        if laden:
-            box((0,-.08,z+.39),(.47,.45,.28),yellow)
-            for i in (-1,1):
-                box((i*.124,-.08,z+.4),(.062,.48,.31),black)
-        render(f'{pose}-{frame}', 3)
+def cinch(direction):
+    # Wrap the two bands down the flanks, under the swivelling tray.
+    a=direction*m.pi/8
+    def point(x,y,z):
+        return (x*m.cos(a)+y*m.sin(a),y*m.cos(a)-x*m.sin(a),z)
+    for side in (-1,1):
+        for y in (-.285,.285):
+            hose([point(x*side,y,z) for x,z in [(0,.02),(.23,-.025),(.38,-.24),(.42,-.57)]],.066,strap)
+            pipe(point(side*.38,y,-.24),point(side*.39,y,-.32),.077,steel,8)
+        pipe(point(side*.42,-.34,-.57),point(side*.42,.34,-.57),.071,olive,10)
+        for y in (-.285,.285):joint(*point(side*.42,y,-.56),.067)
+    drum(0,0,-.17,.21,.365,iron,sides=12,top=.41)
+    drum(0,0,.03,.067,.41,copper,sides=12)
 
-for role in ('saddle','broken','wreck','feed','vent','trough','loader','unloader','nest'):
-    for j in range(8 if role in ('nest','trough','loader','unloader') else 1):
+
+def tray(role,t):
+    loaded=role in ('haul','spent')
+    z=.025 if role in ('tired','spent') else .095
+    box((0,0,z),(.83,.64,.105),black)
+    box((0,0,z+.055),(.72,.55,.052),iron)
+    for side in (-1,1):
+        x=side*.39
+        box((x,0,z+.08),(.092,.69,.19),olive)
+        for y in (-.27,.27):joint(x,y,z+.13,.061)
+        # Spring plungers compress without moving the cargo or its label.
+        lift=.045*m.sin(t)*side
+        pipe((x,.16,z+.13),(x,-.06+lift,z+.13),.046,steel)
+        pipe((x,-.19,z+.13),(x,-.05+lift,z+.13),.056,yellow if loaded else copper)
+    if loaded:case(0,0,z+.237)
+
+
+def tack(role):
+    z=.04 if role=='wreck' else .14
+    for side in (-1,1):
+        x=side*.39
+        box((x,-.022,z),(.153,.73,.147),olive,.39 if role in ('broken','wreck') and side==1 else 0)
+        for y in (-.26,.21):
+            pipe((x,y,z),(0,y,z+.08),.049,strap,10)
+            joint(x,y,z+.07,.087)
+    if role=='wreck':
+        for i in range(4):box((-.32+i*.17,.03,.06),(.115,.89,.1),iron,.11*i)
+        box((.15,-.35,.15),(.37,.27,.15),yellow,-.53)
+
+
+def contacts(x):
+    for side,cap in ((-1,red),(1,green)):
+        a=x*side
+        drum(a,.48,0,.49,.088,iron)
+        for i in range(3):drum(a,.48,.43+i*.072,.044,.095,bone)
+        drum(a,.48,.62,.08,.063,cap)
+        pipe((a,.48,.27),(a*.76,.17,.11),.056,iron)
+
+
+def shutter(q):
+    # Split the incubation lock to expose the dark exit between the respirators.
+    box((0,-1.126,.18),(.94,.58,.31),black)
+    for side in (-1,1):
+        x=side*(.21+.34*q)
+        box((x,-1.143,.38),(.4,.55,.12),olive,side*.08)
+        for j in range(3):box((x,-1.34+.182*j,.46),(.39,.045,.055),steel)
+        box((side*.44,-1.436,.16),(.16,.104,.23),yellow)
+        hose([(side*.41,-1.32,.29),(side*.84,-1.12,.33),(side*1.04,-.83,.34),(side*1.16,-.48,.57)],.058,iron)
+        joint(side*1.04,-.83,.34,.1)
+
+
+def trough(q):
+    y=-.69
+    for side in (-1,1):
+        pipe((side*.39,-.27,.14),(side*.39,y-.23,.14),.08,steel)
+        box((side*.57,y,.2),(.16,.56,.27),olive)
+        joint(side*.57,y,.34,.081)
+    box((0,y,.19),(1.06,.53,.2),iron)
+    box((0,y-.247,.28),(1.08,.087,.134),bone)
+    for j in range(8):
+        drum(-.36+.24*(j%4),y-.069+.176*(j//4),.26,.165+.068*m.sin(j*3+q*7),.12,feed,sides=7,top=.086)
+    # The pump lowers a curved dosing nozzle into the hopper.
+    end=(.28,-.43-.47*q,.75-.31*q)
+    pipe((-.1,-.13,.77),end,.097,copper,10,top=.077)
+    drum(*end,.12,.135,olive,top=.1)
+    if q>.3:
+        for i in range(3):
+            drum(.23+.07*i,-.88-.117*i*q,.3+.11*m.cos(i+q*7),.134,.08,feed,sides=7)
+
+
+def loading_bay():
+    # Open gantry over the outbound skids; leave the cross-slide clear.
+    box((0,0,.1),(1.68,1.58,.18),black)
+    box((0,.41,.42),(1.31,.84,.59),iron)
+    for i in range(-3,4):box((.174*i,.43,.74),(.095,.77,.07),steel)
+    for y in (.04,.81):box((0,y,.76),(1.32,.081,.083),steel)
+    for i in range(6):
+        y=-.12-i*.14
+        pipe((-.59,y,.265),(.59,y,.265),.074,iron if i%2 else steel)
+    for side in (-1,1):
+        x=side*.685
+        box((x,-.4,.34),(.27,.98,.44),iron)
+        box((x,-.81,.49),(.213,.19,.22),yellow)
+        box((x,-.23,.97),(.244,.29,1.54),iron)
+        pipe((x,-.401,.55),(x,-.401,1.69),.056,steel)
+        pipe((x,-.401,.57),(x,-.401,1.02),.088,copper)
+        pipe((x,.6,.22),(x,-.17,1.42),.074,steel)
+        joint(x,-.75,.6,.074)
+    box((0,-.208,1.695),(1.74,.35,.226),iron)
+    for y in (-.36,-.06):box((0,y,1.813),(1.76,.062,.1),steel)
+    for x in (-.72,.72):joint(x,-.2,1.82,.121)
+    pipe((-.41,-.22,1.88),(.41,-.22,1.88),.17,yellow)
+    for x in (-.42,-.22,.22,.42):pipe((x-.036,-.22,1.88),(x+.036,-.22,1.88),.193,iron)
+    hose([(.46,-.22,1.87),(.89,-.27,1.77),(.94,-.53,.81),(.77,-.59,.48)],.049,black)
+
+
+def boom(q):
+    # Sliding shoe, twin lift chains and spreader descend together to the swivel.
+    x,y,z=.27*(1-q),.65*(1-q),.627+.31*(1-q)+.13*m.sin(m.pi*q)
+    for side in (-1,1):
+        a=x+side*.32
+        pipe((a,.78,1.013),(a,y,1.013),.052,steel)
+        pipe((a,y,1.014),(a,y,z),.033,black)
+        box((a,y,1.014),(.14,.164,.11),iron)
+        joint(a,y,1.035,.066)
+        pipe((a,y,z),(x+side*.393,y,z-.04),.064,yellow)
+        box((x+side*.393,y,z-.197),(.087,.15,.34),steel)
+    box((x,y,z),(.68,.114,.076),yellow)
+    case(x,y,z-.295)
+
+
+def receiving_bay():
+    # Ribbed freight locker over an open roller bed. Leave the grab's throat dark.
+    box((0,0,.1),(1.68,1.58,.18),black)
+    box((0,.365,.55),(1.32,.93,.91),iron)
+    box((0,-.115,.58),(1.17,.085,.67),black)
+    box((0,.355,1.02),(1.36,.98,.08),iron)
+    for i in range(-3,4):
+        box((i*.178,.35,1.075),(.095,.88,.064),steel)
+    for y in (-.12,.805):
+        box((0,y,1.07),(1.35,.076,.1),steel)
+        for x in (-.59,.59):drum(x,y,1.115,.03,.044,black,sides=6)
+    box((0,-.18,.915),(.29,.089,.2),iron)
+    box((0,-.227,.96),(.195,.036,.055),bone)
+    for i in range(6):
+        y=-.26-i*.121
+        pipe((-.57,y,.265),(.57,y,.265),.066,steel if i%2 else iron)
+    for side in (-1,1):
+        x=side*.69
+        box((x,-.45,.31),(.26,.9,.42),iron,side*.095)
+        box((x,-.55,.535),(.105,.69,.08),steel,side*.095)
+        box((side*.745,-.821,.395),(.21,.132,.24),yellow,side*.095)
+        box((x,.056,.55),(.19,.42,.89),iron)
+        box((x,-.17,.655),(.163,.088,.61),copper)
+        joint(x,-.193,.48,.137)
+        joint(side*.725,-.74,.56,.075)
+        pipe((x,.12,.87),(side*.873,-.36,.31),.058,steel)
+    # Offset winch motor, cooling fins and a flexible lead into its bearing block.
+    pipe((.847,.28,.46),(.847,-.14,.46),.152,olive)
+    for y in (.22,.12,.02,-.08):pipe((.847,y,.46),(.847,y-.042,.46),.158,iron)
+    hose([(.83,.27,.46),(.93,.34,.36),(.923,.57,.27),(.65,.62,.27)],.041,black)
+    pipe((-.89,.285,.44),(-.89,-.28,.44),.081,copper)
+    pipe((-.89,-.28,.44),(-.71,-.39,.38),.068,iron)
+
+
+def intake(frame):
+    # Only a confirmed transfer starts this single reach, clamp and draw.
+    travel=.64*(1-m.cos(m.pi*max(0,frame-4)/23))
+    grip=min(1,max(0,(frame-2)/2))
+    case(0,travel,.332)
+    for side in (-1,1):
+        x=side*.55
+        y=travel-.05+.79*max(0,1-frame/3)
+        toe=side*(.54-.225*grip)
+        pipe((x,.98,.46),(x,y,.46),.08,steel)
+        pipe((x,y,.46),(toe,y-.185,.46),.076,yellow)
+        box((toe,y-.185,.445),(.135,.14,.21),yellow)
+        joint(x,y,.46,.104)
+
+
+def roller():
+    # Foreground lip: the carriage and load pass underneath this drum.
+    pipe((-.62,.76,.35),(.62,.76,.35),.11,iron)
+    for side in (-1,1):
+        pipe((side*.38,.76,.35),(side*.53,.76,.35),.119,copper)
+        joint(side*.568,.76,.345,.116)
+
+
+def vent():
+    drum(0,0,.04,.16,.365,iron,sides=10)
+    for j in range(3):
+        a=2*m.pi*j/3
+        x,y=.159*m.cos(a),.159*m.sin(a)
+        h=.31+.135*j
+        drum(x,y,.13,h,.105,olive,top=.14)
+        drum(x,y,h+.12,.08,.151,copper)
+        drum(x,y,h+.194,.025,.104,black)
+    hose([(.33,.05,.1),(.29,-.24,.15),(.01,-.31,.27),(-.17,-.16,.41)],.038,steel)
+
+
+def save(role,size):
+    s.camera.data.ortho_scale=size
+    s.render.resolution_x=s.render.resolution_y=size*64
+    b.ops.wm.save_as_mainfile(filepath=str(out/(role+'.blend')),compress=True)
+
+
+for direction in range(16):
+    start('cinch')
+    cinch(direction)
+    if not direction:save('cinch',3)
+    render(f'cinch-{direction}',3)
+
+for role in ('walk','haul','tired','spent','saddle','broken','wreck','feed','vent'):
+    for frame in range(8 if role in ('walk','haul','tired','spent') else 1):
         start(role)
-        h = .5-.5*m.cos(j*m.pi/4)
-        size = 3
-        if role in ('saddle','broken','wreck'):
-            if role=='wreck':
-                box((0,0,.1),(.89,.8,.2),black,.24)
-                for i in (-1,1): box((i*.22,0,.24),(.2,.8,.12),yellow,.24)
-            saddle(.4,role!='saddle')
-            if role!='saddle': pipe((-.13,.15,.46),(.35,-.28,.6),.065,red)
+        if role=='vent':vent()
         elif role=='feed':
-            for x,y,z in ((-.21,.06,.12),(.18,.12,.1),(0,-.16,.19)):
-                drum(x,y,z,.22,.21,pod,sides=7)
-        elif role=='vent':
-            drum(0,0,0,.22,.47,iron,sides=8)
-            drum(0,0,.16,.7,.21,copper,top=.32)
-            for k in range(4): drum(0,0,.37+.17*k,.085,.29+.022*k,mint)
-            drum(0,0,.94,.06,.25,black)
-            drum(0,0,1,.04,.16,pod)
-        else:
-            nest = role=='nest'
-            size = 5 if nest else 4
-            r = 1.24 if nest else .78
-            drum(0,0,.02,.28,r+.13,iron,sides=8)
-            for i in (-1,1):
-                box((i*r,0,.19),(.24,2*r,.33),steel)
-                for k in (-1,1):
-                    drum(i*r,k*(r-.1),.31,.1,.091,black,sides=6)
-                drum(i*r,.32,.37,.45,.084,iron)
-                drum(i*r,.32,.82,.1,.096,red if i<0 else green)
-            if nest:
-                for z,rad,mat in ((.22,1.22,copper),(.36,1.17,iron),(.55,1.06,steel),(.65,1,black)):
-                    drum(0,0,z,.17,rad,mat,sides=16)
-                for x,y,k in ((-.33,.26,1),(.39,.2,.85),(.04,-.36,.74)):
-                    sac(x,y,.8,.43*k,.44*k,.55*k+.2*h,pod)
-                for i in range(8):
-                    a=i*m.pi/4
-                    pipe((1.24*m.cos(a),1.24*m.sin(a),.3),(.91*m.cos(a),.91*m.sin(a),1),.102,mint)
-                box((0,-1.07,.26),(1.32,.56,.58),iron)
-                box((0,-1.28,.28),(.99,.31,.43),black)
-                for i in (-1,1): box((i*.54,-1.32,.32),(.11,.2,.59),yellow)
-            elif role=='trough':
-                box((0,0,.42),(1.46,1.55,.29),copper)
-                box((0,0,.57),(1.23,1.28,.1),black)
-                for i in range(12):
-                    drum(.35*(i%3-1),.29*(i//3-1.5),.61,.14+.1*h,.14,pod,sides=7)
-                for i in (-1,1): pipe((i*r,-.6,.24),(i*r,.14,.79),.094,mint)
-            else:
-                paint = yellow if role=='loader' else mint
-                for i in range(7):
-                    pipe((-.49,-.65+i*.21,.38),(.49,-.65+i*.21,.38),.093,steel)
-                for i in (-1,1):
-                    x=i*(.55-.25*h)
-                    pipe((i*.68,-.21,.36),(x,-.21,.84),.102,copper)
-                    box((x,-.19,.88),(.22,.91,.26),paint)
-                    drum(x,-.2,1.01,.04,.071,iron)
-                    for k in (-1,1): box((x-.08*i,-.19+.38*k,.83),(.29,.12,.31),steel)
-                for i in (-1,1): box((i*.14,-.78,.52),(.13,.49,.09),paint,i*(.8 if role=='loader' else -.8))
-        render(f'{role}-{j}',size)
+            for i in range(9):
+                drum(-.22+.22*(i%3),-.22+.22*(i//3),0,.23+.08*m.cos(i*3),.122,feed,sides=7,top=.097)
+        elif role in ('walk','haul','tired','spent'):tray(role,frame*m.pi/4)
+        else:tack(role)
+        if not frame:save(role,3)
+        render(f'{role}-{frame}',3)
+
+for role in ('nest','trough','loader','unloader'):
+    size=5 if role=='nest' else 4
+    for frame in range(1 if role=='unloader' else 17):
+        start(role)
+        q=m.sin(m.pi*max(0,frame-1)/15)**2
+        if not frame or role in ('nest','trough'):contacts(1.24 if role=='nest' else .78)
+        if role=='nest':shutter(q)
+        if role=='trough':trough(q)
+        if role=='loader':
+            if frame:boom(.5-.5*m.cos(m.pi*(frame-1)/15))
+            else:loading_bay()
+        if role=='unloader':receiving_bay()
+        if frame==(0 if role in ('loader','unloader') else 8):save(role,size)
+        if role=='loader' and frame==8:save('hoist',size)
+        render(f'{role}-{frame}',size)
+
+start('roller')
+roller()
+render('roller',4)
+for frame in range(28):
+    start('pull')
+    intake(frame)
+    if frame==6:save('pull',4)
+    render(f'pull-{frame}',4)
