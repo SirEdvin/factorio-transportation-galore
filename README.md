@@ -189,6 +189,83 @@ couriers** stops the fleet and its drives. Empty the chests and mine equipment
 to recover the beetles and baskets. Re-enable to resume with what remains.
 Restore the backup before switching to a package without courier prototypes.
 
+## Domesticated cargo biters
+
+Research **Domesticated cargo biters** with red and green science after oil
+processing, batteries, steel and advanced circuits. No wild nest or robot
+research is needed. A chemical plant turns one coal, 20 petroleum gas and
+40 water into five stable pellets. Space Age adds **Pellet fermentation**
+after agriculture as an alternative, not a requirement.
+
+### Supply a wall without wires
+
+1. Place these buildings in a row, with the **south edges aligned**. Leave a
+   tile between each pair and keep the path immediately south of them clear.
+   The dispenser is optional; use it to guide traffic around obstacles.
+
+   ```text
+   Culture nest → Feeding trough → Colony loader → Dispenser → Colony unloader
+       3×3             2×2             2×2           1×1             2×2
+   ```
+
+2. Use the **Link colony buildings** shortcut. Select just the nest, then
+   just the trough. Repeat for each adjacent pair. The links work both ways;
+   repeat a pair to remove it. Shift-select one building to inspect its links.
+   Crossing routes do not connect. Leave ground access through walls or gates.
+3. Open the unloader, choose **firearm magazine** (normal), set stock to **4**
+   and click **Apply**. Insert four magazines into the yellow loader and 12
+   normal pellets into the trough. Give the nest one armored saddle and two
+   normal pellets. With the default target of one it hatches a worker in
+   three seconds. The animal eats at the trough before picking up its load.
+4. Pull ammunition from the teal unloader with an inserter. Feed the loader
+   and trough from the north so the animal can keep supplying the wall. It
+   can serve another connected loader before returning home. It sleeps with
+   its remaining reserve when there is no work; consumption wakes it again.
+
+For the [recorded trip](docs/biters.gif), first fill the unloader with eight
+stacks of copper plates. The biter waits outside with the magazines still
+strapped on. Remove one stack and it unloads all four, then walks home.
+
+### Capacity, food and controls
+
+- A saddle carries one item type and quality, up to 12 items and 40 kg.
+  **Reinforced panniers** raises the rating to 80 kg. One heavier item can
+  ride alone, at a speed and feed penalty. Items whose spoilage triggers
+  world effects (including in nested storage) stay in the loader with an alert.
+- Four magazines fill the original saddle. Nominal speed falls from 3 to 2
+  tiles/s at rated weight. Each pellet stores 3,200 kJ of travel credit;
+  empty and rated legs cost 40 and 60 kJ per straight-line tile respectively.
+  Detours cost time. Allow a second at each transfer and 1.5 seconds per meal.
+  These are tuning values, not measured throughput. Robots can fly over water
+  and machinery; a colony trades that freedom for an earlier start.
+- Put pellets in a linked loader to replenish troughs below four back to 16.
+  Keep a stocked trough within reach. If the colony runs dry, feed one
+  directly. Workers never eat their shipments. A nest houses eight, including
+  paid hatches. Reducing the target does not kill surplus animals.
+- The loader waits up to 10 seconds by default for a full load, unless a
+  smaller batch meets the remaining request. **Rush on positive E** skips
+  that wait only. **Require positive G** gates new hatches, offers or requests
+  at that building. Each enabled condition uses the sum on both wires.
+  Gates do not cancel paid hatches or loaded trips. Troughs expose contents.
+
+### Recovery
+
+A blocked link diverts traffic. After repeated failures, one crossing can
+retry after 5, 20 and 80 seconds, then automatic trials stop. Two casualties
+on a link within a minute stop automatic trials immediately. Clear or defend
+the route, open either endpoint and choose **Test link**. A missing destination
+sends goods back if possible. Within reach, hover a stopped worker and press
+**Ctrl+Shift+B** to collect it and its load. Insert the worker into a nest
+with a free berth. Recover a wreck by hand, inserter or deconstruction; a
+damaged saddle can be repaired, but does not replace the animal. If a wreck
+cannot fit, clear space and use the same key over the marked cache.
+
+Back up the save first. Turning off **Domesticated cargo biters** in startup
+settings stops work and packs workers, cargo and paid inputs for local
+recovery. Empty remaining station inventories normally. Re-enable to use the
+remaining assets. Restore your backup before removing the mod or downgrading
+past this feature.
+
 ## Local testing
 
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
@@ -219,6 +296,14 @@ slot and checks all 12 plates and the empty beetle back at the winder.
 Use `--demo` for the continuous graphical replay. Regenerate the artwork with
 `blender -b --python-exit-code 1 -P art/couriers/model.py -- "$frames"` and
 `python3 art/couriers/pack.py "$frames"` in a fresh temporary frame directory.
+
+For the colony run `python3 -B tools/smoke.py tests/biters.lua`. It revives
+five linked ghosts out of order, hatches and feeds one worker, then restarts
+with four magazines in flight. It checks the full unloader, opens one slot
+and reconciles cargo, copper and pellets after the worker returns. Add
+`--demo` for the continuous base client replay without a restart. To rebuild
+its art, use `blender -b -t 3 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
+then `python3 -B art/biters/pack.py "$frames"` with an empty frame directory.
 
 The editable [Blender source](art/brigade/model.py) is outside the mod. To
 regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:
