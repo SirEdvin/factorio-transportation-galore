@@ -4,7 +4,7 @@
 
 Run the shared railway fixture in isolated Factorio 2.1.25 base and Space Age profiles throughout. Include elevated rails without the rest of Space Age where installed. Stop for design review rather than dropping a required geometry or weakening custody if a feasibility check fails.
 
-- [ ] 1.1 Add or reuse a headless harness outside the mod, with separate mod lists, saves and write paths. Document the invocation and verify fresh and cold runs report engine, loaded mods, phase assertions and successful exits, including a base run without expansion content.
+- [x] 1.1 Add or reuse a headless harness outside the mod, with separate mod lists, saves and write paths. Document the invocation and verify fresh and cold runs report engine, loaded mods, phase assertions and successful exits, including a base run without expansion content.
 - [ ] 1.2 Instrument a real moving wagon on both axes at crawl and maximum supported speeds in both directions. Vary sampling phase and adjacent signals; compare crossings with independent passage counts and prove exact-line, skipped-coordinate, stop, reverse and clear/re-enter cases without polling trains globally.
 - [ ] 1.3 Prove wagon-specific rail identity on adjacent, stacked and crossing lines including a consist spanning both layers. Log the selected rail per passage and require no missed eligible or wrong-layer catches.
 - [ ] 1.4 Exercise a single real stack swap between a one-slot station and an isolated four-slot inventory, forcing refusal then retry. Compare unique stacks, ammunition, durability, tags, nested contents, available qualities and spoilage against native freight through cold reload. Verify safe recovery on owner destruction and blocked drops before adopting that store.
@@ -38,3 +38,20 @@ Run the shared railway fixture in isolated Factorio 2.1.25 base and Space Age pr
 - [ ] 5.3 Build the versioned player ZIP from `info.json` with the root `LICENSE` inside the mod directory. Check its inventory excludes test drivers and editable assets. Record its hash and repeat end-to-end delivery, unavailable receiver, cold reload and startup-switch checks against the packaged mod in base and Space Age.
 - [ ] 5.4 Benchmark the same factory and traffic with postal service disabled, enabled but absent, built idle and actively delivering with two arms and one postal wagon. Repeat matched windows, include long occupied blocks and extra remote traffic, and report engine, unit counts, update times, variation, local work and successful catches. Reject missed work or material idle overhead.
 - [ ] 5.5 Record a short real-client demonstration of a moving pickup, skipped blocked receiver and eventual delivery alongside ordinary freight. Attach the clip and verification results to the implementation PR and confirm the attachment plays.
+
+## Smoke-only implementation handoff
+
+The requested verification scope is one mixed train trip, not the full QA plan.
+Run `python3 -B tools/smoke.py tests/postal.lua` for both profiles; add `--demo`
+for the base client. The fixture checks pickup, an occupied receiver, a cold
+reload with mail still aboard, reverse delivery, ammunition and freight counts.
+Unchecked rows include deferred verification even where the behavior is implemented.
+No benchmarks, expanded geometry or interruption matrix, startup-switch trials,
+multiplayer campaign or manual walkthrough are claimed. Keep the change open.
+
+One feasibility correction to the design: a script inventory transformed food
+but suppressed an egg hatch. A private four-slot native container preserved both
+on reload. It moves to the wagon at exchange, spoil deadlines and removal, not
+on every travel tick. A moving elevated wagon over ground track matched only
+the elevated train collision layer; check that per carriage as well as rail
+membership rather than inferring the layer from the entire train.

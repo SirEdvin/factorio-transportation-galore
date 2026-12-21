@@ -36,9 +36,6 @@ local function configure()
   end
   motion.listen()
 end
-script.on_init(configure)
-script.on_configuration_changed(configure)
-script.on_load(motion.listen)
 script.on_event(events.on_force_created, function(event) recipes(event.force) end)
 
 local function add(entity, mode)
@@ -160,19 +157,10 @@ script.on_event('tg-brigade-toggle', function(event)
   player.create_local_flying_text{text = {'tg-brigade.' .. message}, position = e.position}
 end)
 
-script.on_event(events.on_player_setup_blueprint, function(event)
-  local player = game.get_player(event.player_index)
-  local blueprint = event.record
-  if not blueprint then
-    local stack = event.stack or player.blueprint_to_setup
-    if not (stack and stack.valid_for_read) then stack = player.cursor_stack end
-    if stack and stack.valid_for_read and stack.is_blueprint then blueprint = stack end
-  end
-  if not blueprint or not blueprint.valid or not blueprint.is_blueprint_setup() then return end
-  for index, e in pairs(event.mapping.get()) do
-    if e.valid and modes[e.name] then
-      local n = storage.brigade.nodes[e.unit_number]
-      if n and reverse[n.mode] then blueprint.set_blueprint_entity_tag(index, 'tg_brigade_mode', n.mode) end
-    end
-  end
-end)
+local function blueprint(e, plan, index)
+  if not modes[e.name] then return end
+  local n = storage.brigade.nodes[e.unit_number]
+  if n and reverse[n.mode] then plan.set_blueprint_entity_tag(index, 'tg_brigade_mode', n.mode) end
+end
+
+return {configure = configure, load = motion.listen, blueprint = blueprint}
