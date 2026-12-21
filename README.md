@@ -435,12 +435,15 @@ Use filtered unloading so the return load doesn't go back into the supply line.
    **0427**, set **Minimum kg** to **40**, leave the item and signal blank/off,
    and click **Apply settings**. No wiring is needed.
 2. Load **40 iron plates** on the left and **40 copper plates** on the right.
-   Each side needs 3.6 MJ. The cyan bar shows its 10 MJ capacitor. Once both
-   can pay, the rings accelerate for three seconds. To interrupt, mark one
-   chamber for deconstruction **away from construction robots**. The rings
-   stop without a flash or debit. Cancel the mark to start a fresh spin.
-3. On the flash, the left has 40 copper and the right has 40 iron. Nothing
-   bounces back. Unload the copper, wait at least 18 ticks, then put in the
+   The shutters open to show one item from each load. Press **Alt** to see
+   the frequency, status symbol and charge bar for each 10 MJ capacitor.
+   Once both sides have 3.6 MJ, the rings accelerate for three seconds.
+   To interrupt, mark one chamber for deconstruction **away from construction
+   robots**. The rings stop without a flash or debit. Cancel the mark to
+   start a fresh spin.
+3. The shutters close, the rims flash, then the shutters open to reveal
+   40 copper on the left and 40 iron on the right. Nothing bounces back.
+   Unload the copper, wait at least 18 ticks, then put in the
    next 40 iron. Do the reverse at the other end. Each request must go false
    and then true; the low periods don't need to overlap.
 
@@ -543,9 +546,14 @@ Run `python3 -B tools/smoke.py tests/quantum.lua` for the canal trade in both
 profiles. The fixture also wires readouts, marks and restores the partner,
 restarts mid-spin, checks one swap and both pulses, then staggers the resets
 using the same plates. Add `--demo` for the continuous base client replay.
-Regenerate the art in an empty frame directory with
-`blender -b -t 3 --python-exit-code 1 -P art/quantum/model.py -- "$frames"`
-and `python3 -B art/quantum/pack.py "$frames"`.
+To regenerate the chamber art, including the shadow pass:
+
+```sh
+frames=$(mktemp -d)
+blender -b -t 1 --python-exit-code 1 -P art/quantum/model.py -- "$frames"
+blender -b "$frames/vault.blend" -t 1 --python-exit-code 1 -P art/quantum/shadow.py
+python3 -B art/quantum/pack.py "$frames"
+```
 
 The editable [Blender source](art/brigade/model.py) is outside the mod. To
 regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:

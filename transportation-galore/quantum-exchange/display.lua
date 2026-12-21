@@ -10,6 +10,8 @@ function display.clear(n)
 end
 function display.update(n,status,due)
   local e,r=n.entity,n.art
+  if r.rings and not r.shutters then display.clear(n); r=n.art end -- pre-shutter save
+  local previous=n.status
   if status~=n.status then
     local ok=status=='sync' or status=='success'
     local bad=status=='interference' or status=='fault' or status=='capacity'
@@ -18,13 +20,16 @@ function display.update(n,status,due)
   end
   if status=='off' then return end
   if not r.rings then
-    r.rings=rendering.draw_animation{animation='tg-quantum-rings',target=target(n,0,-.516),surface=e.surface,animation_speed=0}
+    r.rings=rendering.draw_animation{animation='tg-quantum-rings',target=target(n,0,-.5625),surface=e.surface,
+      render_layer='higher-object-under',animation_speed=0}
+    r.shutters=rendering.draw_animation{animation='tg-quantum-shutters',target=target(n,0,-.5625),surface=e.surface,
+      render_layer='higher-object-above',animation_speed=0,animation_frame=18}
     r.digits=rendering.draw_text{text=string.format('%04d',n.cfg.frequency),color={1,.66,.16},surface=e.surface,
-      target=target(n,0,.87),alignment='center',vertical_alignment='middle',scale=.82,scale_with_zoom=true,forces={e.force}}
-    r.symbol=rendering.draw_text{text='',target=target(n,0,-1.69),alignment='center',vertical_alignment='middle',
+      target=target(n,0,.88),alignment='center',vertical_alignment='middle',scale=1.18,scale_with_zoom=true,forces={e.force},only_in_alt_mode=true}
+    r.symbol=rendering.draw_text{text='',target=target(n,0,-1.99),alignment='center',vertical_alignment='middle',only_in_alt_mode=true,
       color={1,.94,.65},surface=e.surface,scale=.88,scale_with_zoom=true,forces={e.force}}
-    r.bar=rendering.draw_line{from=target(n,-.59,1.18),to=target(n,.59,1.18),width=4,color={.08,.1,.1},surface=e.surface}
-    r.fill=rendering.draw_line{from=target(n,-.59,1.18),to=target(n,.59,1.18),width=3,color={.25,.95,1},surface=e.surface}
+    r.bar=rendering.draw_line{from=target(n,-.59,1.18),to=target(n,.59,1.18),width=4,color={.08,.1,.1},surface=e.surface,only_in_alt_mode=true}
+    r.fill=rendering.draw_line{from=target(n,-.59,1.18),to=target(n,.59,1.18),width=3,color={.25,.95,1},surface=e.surface,only_in_alt_mode=true}
   end
   local glyph=symbols[status] or '…'
   if r.symbol.text~=glyph then r.symbol.text=glyph end
@@ -41,17 +46,31 @@ function display.update(n,status,due)
       if s.valid_for_read then name=s.name; if name~='tg-counterweight' then break end end
     end
   end
+  -- Close for the final 36 ticks and reveal the new load over one sample.
+  if due and due-game.tick==X.duration then
+    r.rings.animation_frame=0
+    r.shutters.animation_speed=0
+    r.shutters.animation_frame=0
+  elseif due and due-game.tick==36 then
+    r.shutters.animation_frame=0
+    r.shutters.animation_speed=.5
+  elseif status=='success' then
+    r.shutters.animation_frame=18
+    r.shutters.animation_speed=1
+  elseif previous~=status or (n.icon~=name and not due) then
+    r.shutters.animation_speed=0
+    r.shutters.animation_frame=name and 0 or 18
+  end
   if n.icon~=name then
     if r.item then r.item.destroy(); r.item=nil end
-    if name then r.item=rendering.draw_sprite{sprite='item/'..name,target=target(n,0,-.52),surface=e.surface,
-      x_scale=.85,y_scale=.85,forces={e.force}} end
+    if name then r.item=rendering.draw_sprite{sprite='item/'..name,target=target(n,0,-.5625),surface=e.surface,
+      render_layer='higher-object-under',x_scale=1.26,y_scale=1.26,forces={e.force}} end
     n.icon=name
   end
   local speed=due and .08+1.52*((game.tick+X.duration-due)/X.duration)^2 or math.max(0,(n.speed or 0)-.46)
   if speed~=n.speed then r.rings.animation_speed=speed; n.speed=speed end
   if status=='success' then
-    rendering.draw_circle{target=target(n,0,-.52),radius=1.09,filled=true,color={.73,1,1,.62},surface=e.surface,time_to_live=7}
-    rendering.draw_circle{target=target(n,0,-.52),radius=1.15,width=5,color={1,.9,.57},surface=e.surface,time_to_live=13}
+    rendering.draw_circle{target=target(n,0,-.5625),radius=.7,width=3,color={.72,1,1},surface=e.surface,time_to_live=10}
   end
 end
 return display
