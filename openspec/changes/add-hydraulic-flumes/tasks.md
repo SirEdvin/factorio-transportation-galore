@@ -34,3 +34,26 @@
 - [ ] 5.1 Build the versioned ZIP from `transportation-galore/info.json` with the root `LICENSE` inside the mod directory, excluding tests and source art. Inspect its contents and rerun the documented matrix against the exact package; require explicit successful scenario results in both editions.
 - [ ] 5.2 Benchmark matched copies of one factory per edition with flumes disabled, enabled but absent, built and idle, and a small active split loop. Repeat equal warm-up and timing windows with interleaved baselines. Report engine and package identity, counts, delivered items and update ms/tick with variation; investigate any repeatable idle regression before acceptance.
 - [ ] 5.3 Record a short real-client demonstration from the packaged example showing loading, gate selection, blocked delivery, recovery and empty return. Verify playback and include the clip and benchmark results with the implementation PR.
+
+## Implementation handoff — smoke only
+
+The implementation is in `transportation-galore/hydraulic-flumes/`. A short
+2.1.25 belt witness admitted an ordinary belt into a loop carrying a blueprint
+book. The shipped path instead uses private surface containers and one seat per
+travel tile. A native transfer witness moved 30 magazines, accepted 10 into a
+partial stack and retained 20 with three rounds in the open magazine.
+
+`python3 -B tools/smoke.py tests/flumes.lua` ran the README loop on Factorio
+2.1.25 build 88022 in base and Space Age. Each primed 31 tiles from 124 water,
+disconnected the pipe, loaded one crate and saved on the straight exit at tick
+139. The same crate resumed at 140, held 30 iron ore at a full collector from
+181 through 331, delivered 30 at 346 and returned empty through the pump to
+the loader at 691. The player ZIP includes LICENSE, not tests or Blender
+sources. `--demo` records the same trip without restarting the client.
+
+The requested smoke replaces the broader acceptance runs, not the behavior.
+Leave the original mixed and deferred rows open: no full harness or carrier
+matrix, progression or setting transitions, break/repair and recovery cases,
+aging/quality comparisons, multi-crate contention, wiring, covered crossing,
+robot/blueprint trials, full visual survey, throughput tuning or benchmarks.
+The sizing example is a calculation, not a measured result.

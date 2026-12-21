@@ -1,5 +1,28 @@
 # Tasks
 
+## Implementation handoff — smoke scope only
+
+The implementation is in `transportation-galore/domesticated-cargo-biters/`,
+with the playable example in `README.md`, Blender sources under `art/biters/`
+and the continuous base-client replay in `docs/biters.gif`. The requested
+acceptance is one short trip, not the full verification plan below. Each row
+includes checks beyond that trip, so none is marked fully verified.
+
+`python3 -B tools/smoke.py tests/biters.lua` passed with the packaged 0.1.0
+mod on Factorio 2.1.25 build 88022, both base only and Space Age. Five tagged
+ghosts were revived out of order. One animal hatched and ate four pellets,
+loaded four magazines (40 kg), saved at tick 733, resumed at 734 and walked
+via a dispenser. At 1035 the full unloader held 800 copper and the saddle
+still held four magazines. Opening one slot allowed a single receipt at 1135.
+The worker returned home at 1411: magazines 0 + 0 + 4, copper 700 + 100,
+eight pellets left at the trough. `--demo` records this trip without a restart.
+
+Deferred by request: the rest of the feasibility and lifecycle cases, including
+combat, congestion, unusual stacks and spoilage, recovery and startup changes,
+full progression, repeated and competing jobs, wired controls, player/robot
+blueprint gestures, alternate layouts, expanded client checks, balance and
+performance measurements. No hosted CI or multiplayer acceptance is claimed.
+
 ## 1. Prove native behavior before relying on it
 
 - [ ] 1.1 Add or reuse a repeatable headless harness outside the mod. Document one invocation running the colony cases below against isolated configs, mod lists, write directories and disposable saves for 2.1 base without expansions and Space Age. Confirm actual versions, active mods, clean exits and per-case pass markers; reject missing markers and exercise a separate-process reload.
