@@ -110,6 +110,382 @@ Turn off **Railway postal service** in startup settings to stop crafting,
 catches and alerts. Freight, manual retrieval and mining remain available.
 Re-enable to resume service. Back up the save before removing the mod itself.
 
+## Clockwork couriers
+
+[Watch a beetle cross a belt and wait for room](docs/couriers.gif)
+
+Before electricity, handcraft a beetle, a burner winder, a loader, an
+unloader, two arrows and a junction. The beetle walks straight until it
+hits an instruction. You only need to mark the turns. Try the loop in the
+clip (coordinates in tiles, east is right, south is down):
+
+```text
+(-5,-1) →            Loader →   Crossing +     Belt ↓    (4,-1) ↓
+                     (-2,-1)     (0,-1)          x=2
+
+Winder ↑                                                 (4,2) ← Unloader
+(-5,2)
+```
+
+1. Rotate each piece before placement. Leave the junction in **Protected
+   crossing** mode. Keep both lanes clear except for the belt. Stay out of
+   the beetle's way: you count as an obstacle too.
+2. Put one coal in the winder, wait for at least 320 kJ and place the beetle
+   **on** the winder. Feed the loader 12 iron plates. The beetle walks north,
+   turns east, loads and crosses the junction and belt without riding the belt.
+3. For a jam, fill the unloader with eight stacks of copper before arrival.
+   The beetle waits upright with all 12 plates. Take out one stack. The iron
+   goes into that slot and the beetle heads west to wind again. Use inserters
+   at the chests for repeat trips. The basket isn't an inserter target.
+
+**Controls.** Open a station or hover over it or a junction and press
+**Ctrl+Shift+G**. Choose the exit and settings, then **Apply**. A stop loader
+waits for its minimum (default 12, capped by stack size) and takes up to a
+full basket of one item and quality. An unloader feeds openings until empty;
+its stock target is unlimited at zero. Pass-through takes or gives what fits
+once, then leaves with the balance. Incompatible loads follow the exit without
+service. A supplied load or unload takes one second, winding takes two.
+
+**Recovery.** Away from a winder a new beetle is parked. Hover over it and
+use **Ctrl+Shift+R** to turn clockwise and **Ctrl+Shift+W** to wind by hand.
+These also work in remote view, without moving any cargo remotely. Each wind
+buys 64 tiles at three tiles/s. A wall, empty spring, head-on pair or missing
+sort rule folds the affected beetles and raises a map alert. Fix the route,
+turn if needed, then wind each fallen beetle. Followers wait on their own.
+Trains can destroy beetles; look for the spilled cargo, not a wreck. Clear
+space at the marked location if a spill has to retry.
+
+**Sorting.** Crossings reserve the exit before entry and take turns between
+clear approaches. Tick **Route by cargo** to sort instead. Try east = **Match
+item** (iron plate), south = **Otherwise**, with a second unloader to the
+south. After circuit network research, wire a positive **A** to the plate
+and check **Gate** on east with A and **> 0** unticked. Iron now goes south
+while A is positive. Gates read red plus green before ranking: exact quality,
+quality comparison, any quality of that item, any load or empty, then Otherwise.
+Equal choices alternate strictly. A blocked winner waits, as do closed gates;
+neither is a reason to take a detour.
+
+**Fleet.** Both winders store up to 640 kJ and charge at 80 kW from chemical
+fuel or, after electronics, the grid. The first slot is for spare beetles.
+Wind services visitors; Deploy spends a spare and 320 kJ at a clear exit;
+Collect stores empty visitors only. In **Circuit commands**, positive D deploys,
+positive C collects, both or neither wind. Visitors get priority. Station
+outputs are optional: inventory, visitor basket, occupancy O, tiles left S,
+stored kJ J and spares R. Fleet totals cover this force and surface: T =
+walking M + working W + waiting Q + parked P + collapsed C. Letters are
+configurable. Signals add on a wire; remap C if using C for collection.
+Blueprints copy the floor plan and settings, not beetles, energy or stock.
+
+**Cost example.** For a longer run use a loader facing east at (0,0), an
+unloader facing south at (24,0), arrows west at (24,2) and north at (0,2),
+and a westbound burner winder at (12,2). That costs 36 iron including the
+beetle, like 24 yellow belts, before shared feeders. The 52-tile lap costs
+260 kJ (0.065 coal) and takes 21⅓ seconds with full supply and no queues:
+0.5625 items/s by design, not a benchmark. Belts win on bulk throughput.
+The shorter clip adds a junction, for 40 iron in courier equipment.
+
+Back up your save before changing startup settings. Turning off **Clockwork
+couriers** stops the fleet and its drives. Empty the chests and mine equipment
+to recover the beetles and baskets. Re-enable to resume with what remains.
+Restore the backup before switching to a package without courier prototypes.
+
+## Domesticated cargo biters
+
+Research **Domesticated cargo biters** with red and green science after oil
+processing, batteries, steel and advanced circuits. No wild nest or robot
+research is needed. A chemical plant turns one coal, 20 petroleum gas and
+40 water into five stable pellets. Space Age adds **Pellet fermentation**
+after agriculture as an alternative, not a requirement.
+
+### Supply a wall without wires
+
+1. Place these buildings in a row, with the **south edges aligned**. Leave a
+   tile between each pair and keep the path immediately south of them clear.
+   The dispenser is optional; use it to guide traffic around obstacles.
+
+   ```text
+   Culture nest → Feeding trough → Colony loader → Dispenser → Colony unloader
+       3×3             2×2             2×2           1×1             2×2
+   ```
+
+2. Use the **Link colony buildings** shortcut. Select just the nest, then
+   just the trough. Repeat for each adjacent pair. The links work both ways;
+   repeat a pair to remove it. Shift-select one building to inspect its links.
+   Crossing routes do not connect. Leave ground access through walls or gates.
+3. Open the unloader, choose **firearm magazine** (normal), set stock to **4**
+   and click **Apply**. Insert four magazines into the yellow loader and 12
+   normal pellets into the trough. Give the nest one armored saddle and two
+   normal pellets. With the default target of one it hatches a worker in
+   three seconds. The animal eats at the trough before picking up its load.
+4. Pull ammunition from the teal unloader with an inserter. Feed the loader
+   and trough from the north so the animal can keep supplying the wall. It
+   can serve another connected loader before returning home. It sleeps with
+   its remaining reserve when there is no work; consumption wakes it again.
+
+For the [recorded trip](docs/biters.gif), first fill the unloader with eight
+stacks of copper plates. The biter waits outside with the magazines still
+strapped on. Remove one stack and it unloads all four, then walks home.
+
+### Capacity, food and controls
+
+- A saddle carries one item type and quality, up to 12 items and 40 kg.
+  **Reinforced panniers** raises the rating to 80 kg. One heavier item can
+  ride alone, at a speed and feed penalty. Items whose spoilage triggers
+  world effects (including in nested storage) stay in the loader with an alert.
+- Four magazines fill the original saddle. Nominal speed falls from 3 to 2
+  tiles/s at rated weight. Each pellet stores 3,200 kJ of travel credit;
+  empty and rated legs cost 40 and 60 kJ per straight-line tile respectively.
+  Detours cost time. Allow a second at each transfer and 1.5 seconds per meal.
+  These are tuning values, not measured throughput. Robots can fly over water
+  and machinery; a colony trades that freedom for an earlier start.
+- Put pellets in a linked loader to replenish troughs below four back to 16.
+  Keep a stocked trough within reach. If the colony runs dry, feed one
+  directly. Workers never eat their shipments. A nest houses eight, including
+  paid hatches. Reducing the target does not kill surplus animals.
+- The loader waits up to 10 seconds by default for a full load, unless a
+  smaller batch meets the remaining request. **Rush on positive E** skips
+  that wait only. **Require positive G** gates new hatches, offers or requests
+  at that building. Each enabled condition uses the sum on both wires.
+  Gates do not cancel paid hatches or loaded trips. Troughs expose contents.
+
+### Recovery
+
+A blocked link diverts traffic. After repeated failures, one crossing can
+retry after 5, 20 and 80 seconds, then automatic trials stop. Two casualties
+on a link within a minute stop automatic trials immediately. Clear or defend
+the route, open either endpoint and choose **Test link**. A missing destination
+sends goods back if possible. Within reach, hover a stopped worker and press
+**Ctrl+Shift+B** to collect it and its load. Insert the worker into a nest
+with a free berth. Recover a wreck by hand, inserter or deconstruction; a
+damaged saddle can be repaired, but does not replace the animal. If a wreck
+cannot fit, clear space and use the same key over the marked cache.
+
+Back up the save first. Turning off **Domesticated cargo biters** in startup
+settings stops work and packs workers, cargo and paid inputs for local
+recovery. Empty remaining station inventories normally. Re-enable to use the
+remaining assets. Restore your backup before removing the mod or downgrading
+past this feature.
+
+## Hydraulic flumes
+
+[Watch the full collector clear and the same crate return](docs/flumes.gif)
+
+Research **Hydraulic flumes** after Logistics and Fluid handling (50 red and
+green science). One electric pump drives both legs of a water circuit. Feed
+several smelter banks from the same fleet, or load something else on the way
+home. For a short one-way trip, a belt saves water, power and space.
+
+### A loop with a bypass
+
+Each symbol is one tile. Use channels for arrows. Point **P** (pump), **L**
+(loader), **S** (sluice) and **C** (collector) east. At the bottom junction
+use a west-facing channel, not another sluice. Rotate with **R**.
+
+```text
+  pipe
+   │
+ → P → L → S → → C → ↓
+ ↑         ↓         ↓
+ ↑         ↓         ↓
+ ↑         ↓         ↓
+ ↑ ← ← ← ← ← ← ← ← ← ←
+```
+
+1. Connect ordinary water to the **left** of the pump (north here) and
+   supply **60 kW**. Wait for both paths to flow. The 31 tiles cost 124
+   water once; disconnect the pipe if you like. Replacing a tile costs
+   another four water. A second pump on the same connected system stops it.
+2. Put 30 iron ore in L and fill C with 800 copper plates. Add one wooden
+   flume crate to L. Watch it go straight through S and wait at C while
+   water keeps moving. Remove one stack of copper. The ore lands in C and
+   the **same empty** returns around the bottom, through P and past L.
+3. Use inserters to feed L and drain C. The next automatic passage takes
+   the right branch, even for an empty. Replace the middle down arrow of
+   that branch with a south-facing collector to serve a second bank.
+
+Loaders take up to 30 items from one native stack, including partial loads.
+They prefer returning empties. Stored crates launch at most once a second
+when clear; a loaded crate passes through. Collectors take only what fits.
+The remainder stays aboard and queues can reach the fork. Cargo keeps its
+quality and ages normally. A stack that could spoil into more than a slot
+can hold stays at the loader.
+
+* **Sluices** accept from behind. Zero or disconnected virtual **S** alternates
+  available exits, straight first. Red plus green **S > 0** forces straight
+  (**+**); **S < 0** forces right (**−**). A forced crate waits rather than
+  diverting. Change S before it enters the exit, not after. Merging channels
+  take turns between waiting approaches. Only actual passages count.
+* **Covered flumes** need an entrance and aligned exit pointing the same way,
+  up to five tiles center to center. Each intervening tile takes the same
+  time, water and queue space as an open channel. Inspect the mouths for
+  reach and pairing. Surface traffic stays separate.
+* A cut return, missing water or power stops affected traffic. Inspect the
+  pump and sections for the reason. Repair the route and refill new sections.
+  Mine an occupied tile to recover its contents. Check for **Recovered flume
+  cargo** at the reported position after damage or a crossing change; open or
+  mine that crate. Blueprints copy the layout and wires, not the water or stock.
+* Turning off **Hydraulic flumes** in startup settings freezes trips and
+  disables crafting. Mine what you need; surviving crates resume only on
+  working paths after re-enabling. Back up first. Restore the backup rather
+  than opening a populated save with the mod removed.
+
+**Sizing estimate, not a benchmark:** at four tiles/s, 204 travel tiles
+take 51 seconds clear. Budget 52 crates for one 30-item batch/s plus a
+second of slack. With 201 channels, a pump, loader, collector, five pipes and
+an offshore pump, that's 273 iron, 9 copper and 26 wood including crates,
+versus 300 iron for two 100-tile yellow belts. Assume existing grid and equal
+handling; add 6 iron and 3 copper per sluice plus the branch and its station.
+Small batches, shared exits and slow inserters reduce useful throughput.
+
+## Magnetic freight rails
+
+Send an addressed shell down one lane and bring it back empty on another.
+Research **Magnetic freight rails** after Robotics and Electric energy
+accumulators with red, green and blue science. Use its own guideways, not
+train tracks. [Watch the shuttle brake at a full receiver](docs/magnetic.gif).
+
+### Build the 50-ore shuttle
+
+1. Put two 3×3 stations **16 tiles center to center** on a powered grid.
+   Face A east and B west. Looking out from either station, the left socket
+   sends and the right receives. Open A and set **Loader**, address **A**,
+   send to **B**. Set B to **Receiver**, address **B**. Apply each change.
+2. Fill the north and south rows of the gap as shown, leaving the middle
+   row empty. Each lane is 13 pieces long. Rotate **every** piece to point
+   along its lane. Power all four coils. Hover over each coil or address
+   switch and press **Ctrl+Shift+M** to set it. Leave other addresses unset.
+
+   ```text
+   A    Boost 12 → 5 straights → B: Straight → 5 straights → Brake 0    B
+   A    Brake 0  ← 5 straights ← A: Straight ← 5 straights ← Boost 18   B
+   ```
+
+3. Before loading, fill B with 800 copper plates. Give A **one magnetic
+   freight shell and 50 iron ore**. The shell launches after batching,
+   coasts through the switch and stops in B's free berth. The ore stays
+   aboard. Remove 100 copper to free a slot: B gets 50 ore and the same
+   empty shell heads back to A. Feed more ore at A and unload B with
+   ordinary inserters to repeat. No wires needed.
+
+The public chest has eight slots. Wire it to a feeding inserter to meter
+stock; it doesn't count the sealed shell or its four cargo slots. A loader
+dispatches when full or after two seconds from the first cargo, on its next
+service check. It needs charge, a booster at the exit and a route to the
+right address. The empty leg must reach the original loader, not a copy.
+Blueprint both lanes and stations with their inserters and wires, rotate
+the whole layout together, then supply power, a new shell and stock. Copies
+keep settings, not live trips. Empty a berth before changing role or address.
+
+### Plan for a stop
+
+* **Alt** shows addresses and coil targets. Reopen the loader after applying
+  settings. Choose an item and count or use the docked load. Compare **Loaded
+  run** and **Empty return**. Labels show speed, limit and how many full
+  brake tiles it takes to stop. The preview assumes full charge and clear
+  traffic unless you simulate denial at the first junction or berth. Warnings
+  do **not** prevent launch.
+* Switches route A–H straight or right. Merges accept traffic from behind
+  and the left; crossings keep both directions straight. Keep elbows and
+  turning switches at or below 30 tiles/s. For up to 75 tiles/s, use the
+  45° arcs to join diagonals at matching corners. Match arrows, force and
+  surface. A missing rule, gap or loop prevents departure; there is no detour.
+* This single-shell example needs no conflicting entry. **Before sharing a
+  line**, place enough consecutive brake coils immediately before each
+  conflict on every approach. Give them a nonzero through speed for clear
+  traffic; denial makes them aim for a stop. A waiting shell needs charge
+  to restart. Use zero at the station throat; a premature stop elsewhere
+  needs a retune to Boost. Free a blocked exit or collect a stopped shell
+  to break a circular queue.
+* Each launch costs 325 kJ. Coasting is passive. A coil can add up to 2.4 MJ
+  from 3 MJ charge or remove up to 2.4 MJ even without power. Brakes can
+  return a quarter of removed energy, limited by free space in a 600 kJ
+  bank. The station catch absorbs just 32 kJ. Heavier loads need more
+  braking at the same speed. Check both legs before raising speeds.
+* **Derailments can hurt friendly players and buildings.** Keep the runout
+  clear. On clear ground press **Ctrl+Shift+M** and select **Retire & collect**
+  for stopped shells or wrecks. No power needed. Cargo goes to your character
+  on that surface or the platform hub. Make space and retry for leftovers.
+  A destroyed shell is not refunded.
+* Back up before changing startup settings. Turning off **Magnetic freight
+  rails** retires trips for collection and leaves equipment mineable. Turning
+  it back on won't replay them. To uninstall or downgrade, restore a backup.
+
+**Sizing estimate, not a benchmark:** for two straight 60-tile lanes, use
+112 guideways, three boosts to 60 and three brakes to zero outbound, one
+of each on return, two stations and one shell. With 50 ore every 12.5 s
+and demand for all recovered power, `(12 + 0.65 − 2.4) MJ / 50 = 205 kJ/item`.
+That's the [design target](openspec/changes/add-magnetic-freight-rails/design.md)
+for 44 four-item robots with two dedicated ports and identical handling,
+not a guarantee of sustained rate or savings on a shared grid.
+
+## Quantum exchange chambers
+
+[Watch the two workshops exchange plates](docs/quantum.gif)
+
+After researching logistic robotics, processing units and accumulators,
+research **Quantum exchange** with red, green and blue science.
+Each 3×3 chamber is an ordinary inserter-accessible inventory with **eight slots
+and a 1,000 kg limit**. The rings swap everything, not just the requested item.
+Use filtered unloading so the return load doesn't go back into the supply line.
+
+### Trade across a canal
+
+1. Put two normal chambers **nine tiles apart, center to center**. Supply
+   1 MW to each. The two grids needn't connect. Open each chamber, enter
+   **0427**, set **Minimum kg** to **40**, leave the item and signal blank/off,
+   and click **Apply settings**. No wiring is needed.
+2. Load **40 iron plates** on the left and **40 copper plates** on the right.
+   Each side needs 3.6 MJ. The cyan bar shows its 10 MJ capacitor. Once both
+   can pay, the rings accelerate for three seconds. To interrupt, mark one
+   chamber for deconstruction **away from construction robots**. The rings
+   stop without a flash or debit. Cancel the mark to start a fresh spin.
+3. On the flash, the left has 40 copper and the right has 40 iron. Nothing
+   bounces back. Unload the copper, wait at least 18 ticks, then put in the
+   next 40 iron. Do the reverse at the other end. Each request must go false
+   and then true; the low periods don't need to overlap.
+
+Frequency **0000** is untuned. Exactly two built chambers on one surface and
+force can use a frequency. On **!**, check the coordinates in the panel and
+retune the extra member. Blueprints and settings paste copy the controls,
+not energy, cargo or an exchange in progress. Ghosts don't count until built.
+Incoming changes and spoilage still apply during the spin: the **actual**
+loads must qualify at delivery. An interruption never buys a rearm.
+
+**Balance and power.** Both loads must have positive mass and the lighter
+must be at least 90% of the heavier. The pair pays 10 kJ per tile per combined
+kg at perfect balance. The multiplier rises to 1.25× at 97.5%, 1.5× at 95%,
+2× at 92.5% and 3× at 90%, interpolating between those points. Each end pays
+half, less 5% per building quality level (up to 25%); better chambers also
+charge faster. Stored power works in a blackout. For expensive trips the
+chambers bank excess locally for this pair only. Interference pauses that
+credit; losing or retuning a partner forfeits the excess, not the charge in
+the surviving capacitor. For one-way deliveries, robots avoid paying for a
+return load. See the [40-tile estimate](openspec/changes/add-quantum-exchange-chambers/design.md),
+not a measured comparison.
+
+**Controls.** Enabled checks are ANDed: item quantity across qualities,
+minimum mass and a positive letter signal (sum of red and green). With none
+selected, any nonempty load requests a trade. For permanent ballast, leave
+nine 10 kg counterweights at each end. Set both gates to **G > 0**, add ten
+iron plates on one side and raise G at both ends. That's 100 kg against 90 kg;
+all 190 kg are billed. Lower G at each end after delivery, remove the plates,
+load the next batch and raise G again. Hold changes through a sample (every
+18 ticks). Mass alone won't reset while enough ballast remains.
+
+* **Red** reports **L/P** local/partner grams, **D** local minus partner grams,
+  **E** equilibrium in hundredths of a percent, **F** local funding percent,
+  **A/B** local/partner armed requests, **I** interference and **S** success
+  for one tick. Enable local contents here if needed.
+* **Green** can report partner items by quality. Enable this in the exchange
+  panel, not the chest's vanilla readout. Reverse the two outputs with the
+  last checkbox. An unavailable partner clears remote readings at the next
+  sample. Neither end forwards arbitrary wire inputs.
+
+Back up before changing startup settings. Disabling **Quantum exchange chambers**
+stops exchanges, power draw and outputs. Remove cargo and mine existing chambers
+normally. After re-enabling, let each request go low before loading again.
+Restore the pre-upgrade save rather than uninstalling or downgrading in place.
+
 ## Local testing
 
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
@@ -132,6 +508,44 @@ the partial magazine's remaining rounds and both wagons' ore through the
 return trip. Add `--demo` for the same scene in the base client. Regenerate
 the postal artwork with `blender -b --python-exit-code 1 -P art/postal/model.py -- "$frames"`
 and `python3 art/postal/pack.py "$frames"` using an empty temporary directory.
+
+For the beetle loop run `python3 -B tools/smoke.py tests/couriers.lua`.
+The same trip runs in both profiles. It saves halfway out of the junction,
+checks the basket after a cold restart, reads the blocked dock, frees one
+slot and checks all 12 plates and the empty beetle back at the winder.
+Use `--demo` for the continuous graphical replay. Regenerate the artwork with
+`blender -b --python-exit-code 1 -P art/couriers/model.py -- "$frames"` and
+`python3 art/couriers/pack.py "$frames"` in a fresh temporary frame directory.
+
+For the colony run `python3 -B tools/smoke.py tests/biters.lua`. It revives
+five linked ghosts out of order, hatches and feeds one worker, then restarts
+with four magazines in flight. It checks the full unloader, opens one slot
+and reconciles cargo, copper and pellets after the worker returns. Add
+`--demo` for the continuous base client replay without a restart. To rebuild
+its art, use `blender -b -t 3 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
+then `python3 -B art/biters/pack.py "$frames"` with an empty frame directory.
+
+For the flume loop run `python3 -B tools/smoke.py tests/flumes.lua`. This
+primes both paths, disconnects the pipe and saves just past the sluice.
+It checks the blocked collector, unload and empty return in a fresh process.
+Add `--demo` for the continuous graphical replay. Rebuild the art with
+`blender -b -t 3 --python-exit-code 1 -P art/flumes/model.py -- "$frames"`
+and `python3 -B art/flumes/pack.py "$frames"` in an empty frame directory.
+
+Run `python3 -B tools/smoke.py tests/magnetic.lua` for the shuttle above in
+both profiles. It restarts during the loaded coast, checks the brake and
+full receiver, then reconciles the ore, copper and returning shell. Add
+`--demo` for the continuous base client replay. Rebuild the art with
+`blender -b -t 3 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
+and `python3 -B art/magnetic/pack.py "$frames"` in an empty frame directory.
+
+Run `python3 -B tools/smoke.py tests/quantum.lua` for the canal trade in both
+profiles. The fixture also wires readouts, marks and restores the partner,
+restarts mid-spin, checks one swap and both pulses, then staggers the resets
+using the same plates. Add `--demo` for the continuous base client replay.
+Regenerate the art in an empty frame directory with
+`blender -b -t 3 --python-exit-code 1 -P art/quantum/model.py -- "$frames"`
+and `python3 -B art/quantum/pack.py "$frames"`.
 
 The editable [Blender source](art/brigade/model.py) is outside the mod. To
 regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:
