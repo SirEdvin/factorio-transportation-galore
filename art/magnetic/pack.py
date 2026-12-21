@@ -1,7 +1,7 @@
-"""Mark outputs with brass chevrons. Reverse the flash into the braking bank."""
+"""Pack orthographic Blender views and two directional induction sweeps."""
 from pathlib import Path
 import sys
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 out = Path(__file__).resolve().parents[2] / 'transportation-galore/magnetic-freight-rails/art'
 out.mkdir(parents=True, exist_ok=True)
@@ -15,46 +15,42 @@ def sheet(name, frames):
     strip.save(out / (name+'.png'))
 
 
-def mark(im, x, y, angle):
-    stamp = Image.new('RGBA',(32,32))
-    d = ImageDraw.Draw(stamp)
-    for width, color in [(9,'#17130e'),(4,'#ffec93')]:
-        d.line([(9,18),(16,11),(23,18)],fill=color,width=width,joint='curve')
-    im.alpha_composite(stamp.rotate(angle), (x-16,y-16))
+def frame(name, i):
+    p = Image.open(Path(sys.argv[1]) / f'{name}-{i}.png').convert('RGBA')
+    size = 320 if name=='station' else 128
+    assert p.size == (size*2,size*2)
+    # Reject low-alpha catcher noise beyond the cast shadow.
+    p.putalpha(p.getchannel('A').point(lambda a: 0 if a<28 else .71*a if a<232 else a))
+    x,y,r,b = p.getbbox()
+    assert min(x,y,p.width-r,p.height-b)>0,(name,i,p.getbbox())
+    return p.resize((size,size),Image.Resampling.LANCZOS)
 
 
-for path in sorted(Path(sys.argv[1]).glob('*.png')):
-    p = Image.open(path).convert('RGBA')
-    name = path.stem
-    assert p.width == p.height == (256 if name=='station' else 128)
-    assert min(p.getbbox()[:2])>0 and max(p.getbbox()[2:])<p.width
-    if name == 'station':
-        mark(p,64,43,0)
-        mark(p,192,43,180)
-    elif name!='shell':
-        if name in ('diagonal','arc-right','arc-left'):
-            sign = -1 if name=='arc-left' else 1
-            mark(p,64+sign*21,41,-45*sign)
-        elif name in ('left','right'):
-            sign = -1 if name=='left' else 1
-            mark(p,64+sign*22,60,-90*sign)
-        else:
-            mark(p,64,39,0)
-            if name in ('branch','crossing'):
-                mark(p,86,60,-90)
-    poses = [p.rotate(-90*i) for i in range(4)]
-    sheet(name, poses[:1] if name=='shell' else poses)
-    p.crop(p.getbbox()).resize((64,64),Image.Resampling.LANCZOS).save(out/(name+'-icon.png'))
+for name in 'station shell shoes coil rail diagonal left right arc-left arc-right join-left join-right crossing branch merge'.split():
+    poses = [frame(name,i) for i in range(1 if name in ('shell','shoes') else 4)]
+    sheet(name, poses)
+    if name!='shoes':
+        p = poses[0]
+        icon = p.crop(p.getchannel('A').point(lambda a: 255*(a>210)).getbbox())
+        icon.thumbnail((64,64),Image.Resampling.LANCZOS)
+        padded = Image.new('RGBA',(64,64))
+        padded.paste(icon,((64-icon.width)//2,(64-icon.height)//2))
+        padded.save(out/(name+'-icon.png'))
 
-for name, color in [('boost','#63ebff'),('regen','#ff9a43')]:
+for name, color in [('boost','#69edff'),('regen','#ff9d38')]:
     frames = []
     for i in range(8):
         p = Image.new('RGBA',(128,128))
         d = ImageDraw.Draw(p)
-        for x in (41,86):
-            y = 89-i*8 if name=='boost' else 33+i*8
-            d.ellipse((x-11,y-11,x+11,y+11),fill=color+'88')
-            d.rounded_rectangle((x-8,y-5,x+8,y+5),radius=4,fill=color)
-            d.line((x-6,y,x+6,y),fill='white',width=4)
-        frames.append(p)
+        for x in (42,86):
+            if name=='boost':
+                y = 84-i*7
+                d.rounded_rectangle((x-8,y-4,x+8,y+4),radius=3,fill=color)
+                d.line((x-6,y-1,x+6,y-1),fill='#e8ffff',width=3)
+            else:
+                y = 40+i*6
+                for dy in (-6,5):
+                    d.ellipse((x-8,y+dy-5,x+8,y+dy+5),fill='#ff781b',outline=color,width=2)
+                    d.line((x-5,y+dy,x+5,y+dy),fill='#fff2c2',width=4)
+        frames.append(Image.alpha_composite(p.filter(ImageFilter.GaussianBlur(5)),p))
     sheet(name,frames)

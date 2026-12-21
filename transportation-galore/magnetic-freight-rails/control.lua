@@ -54,7 +54,7 @@ local function remove(n,mined,moved)
   local g=storage.mag
   n.removed=true
   g.nodes[n.id],g.regs[n.reg]=nil,nil
-  if n.mark and n.mark.valid then n.mark.destroy() end
+  ui.clear_marks(n)
   for _,key in ipairs{'feed','bank'} do
     if n[key] and n[key].valid then n[key].destroy() end
   end
@@ -83,6 +83,7 @@ local function changed(event)
     n.rev,n.dir=n.rev+1,e.direction
   end
   path.edit(n)
+  ui.mark(n)
 end
 local function configure()
   storage.mag=storage.mag or {nodes={},regs={},ports={},watchers={},stations={[0]={},{},{}},count=0,
@@ -94,6 +95,8 @@ local function configure()
     for id,b in pairs(group) do
       if b.box.valid then
         b.force=b.box.force
+        if b.note and b.note.valid then b.note.only_in_alt_mode=true end
+        if b.on_deck==nil then C.draw(b) end
         if not enabled and group==g.shells then T.retire(b,'off',b.crushed) end
       else group[id],g.moving[id],g.parked[id],g.power[id]=nil,nil,nil,nil end
     end

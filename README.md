@@ -347,13 +347,15 @@ train tracks. [Watch the shuttle brake at a full receiver](docs/magnetic.gif).
 ### Build the 50-ore shuttle
 
 1. Put two 3×3 stations **16 tiles center to center** on a powered grid.
-   Face A east and B west. Looking out from either station, the left socket
-   sends and the right receives. Open A and set **Loader**, address **A**,
-   send to **B**. Set B to **Receiver**, address **B**. Apply each change.
+   Face A east and B west. Looking out from either station, the straight fork
+   on the left sends and the flared rollers on the right receive.
+   Set A to **Loader**, address **A**, send to **B**. Set B to **Receiver**,
+   address **B**. Apply each change.
 2. Fill the north and south rows of the gap as shown, leaving the middle
    row empty. Each lane is 13 pieces long. Rotate **every** piece to point
-   along its lane. Power all four coils. Hover over each coil or address
-   switch and press **Ctrl+Shift+M** to set it. Leave other addresses unset.
+   along its lane. Press **Alt** to check the arrows. Power all four coils.
+   Hover over each coil or address switch and press **Ctrl+Shift+M** to
+   set it. Leave other addresses unset.
 
    ```text
    A    Boost 12 → 5 straights → B: Straight → 5 straights → Brake 0    B
@@ -362,10 +364,12 @@ train tracks. [Watch the shuttle brake at a full receiver](docs/magnetic.gif).
 
 3. Before loading, fill B with 800 copper plates. Give A **one magnetic
    freight shell and 50 iron ore**. The shell launches after batching,
-   coasts through the switch and stops in B's free berth. The ore stays
-   aboard. Remove 100 copper to free a slot: B gets 50 ore and the same
-   empty shell heads back to A. Feed more ore at A and unload B with
-   ordinary inserters to repeat. No wires needed.
+   coasts through the switch and stops in B's free berth. Watch for a single
+   forward pulse at launch and paired lights sweeping back at the brake.
+   The **Receiver full** alert means the ore is still aboard. Remove 100
+   copper plates to free a slot: B gets 50 ore and the same empty shell
+   heads back to A. Feed more ore at A and unload B with ordinary inserters
+   to repeat. No wires needed.
 
 The public chest has eight slots. Wire it to a feeding inserter to meter
 stock; it doesn't count the sealed shell or its four cargo slots. A loader
@@ -378,12 +382,12 @@ keep settings, not live trips. Empty a berth before changing role or address.
 
 ### Plan for a stop
 
-* **Alt** shows addresses and coil targets. Reopen the loader after applying
-  settings. Choose an item and count or use the docked load. Compare **Loaded
-  run** and **Empty return**. Labels show speed, limit and how many full
-  brake tiles it takes to stop. The preview assumes full charge and clear
-  traffic unless you simulate denial at the first junction or berth. Warnings
-  do **not** prevent launch.
+* **Alt** shows addresses, coil targets (+ boost, − brake) and fault details.
+  Reopen the loader after applying settings. Choose an item and count or use
+  the docked load. Compare **Loaded run** and **Empty return**. Labels show
+  speed, limit and how many full brake tiles it takes to stop. The preview
+  assumes full charge and clear traffic unless you simulate denial at the
+  first junction or berth. Warnings do **not** prevent launch.
 * Switches route A–H straight or right. Merges accept traffic from behind
   and the left; crossings keep both directions straight. Keep elbows and
   turning switches at or below 30 tiles/s. For up to 75 tiles/s, use the
@@ -536,7 +540,7 @@ Run `python3 -B tools/smoke.py tests/magnetic.lua` for the shuttle above in
 both profiles. It restarts during the loaded coast, checks the brake and
 full receiver, then reconciles the ore, copper and returning shell. Add
 `--demo` for the continuous base client replay. Rebuild the art with
-`blender -b -t 3 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
+`blender -b -t 1 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
 and `python3 -B art/magnetic/pack.py "$frames"` in an empty frame directory.
 
 Run `python3 -B tools/smoke.py tests/quantum.lua` for the canal trade in both
