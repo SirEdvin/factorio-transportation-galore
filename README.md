@@ -337,6 +337,87 @@ versus 300 iron for two 100-tile yellow belts. Assume existing grid and equal
 handling; add 6 iron and 3 copper per sluice plus the branch and its station.
 Small batches, shared exits and slow inserters reduce useful throughput.
 
+## Magnetic freight rails
+
+Send an addressed shell down one lane and bring it back empty on another.
+Research **Magnetic freight rails** after Robotics and Electric energy
+accumulators with red, green and blue science. Use its own guideways, not
+train tracks. [Watch the shuttle brake at a full receiver](docs/magnetic.gif).
+
+### Build the 50-ore shuttle
+
+1. Put two 3×3 stations **16 tiles center to center** on a powered grid.
+   Face A east and B west. Looking out from either station, the left socket
+   sends and the right receives. Open A and set **Loader**, address **A**,
+   send to **B**. Set B to **Receiver**, address **B**. Apply each change.
+2. Fill the north and south rows of the gap as shown, leaving the middle
+   row empty. Each lane is 13 pieces long. Rotate **every** piece to point
+   along its lane. Power all four coils. Hover over each coil or address
+   switch and press **Ctrl+Shift+M** to set it. Leave other addresses unset.
+
+   ```text
+   A    Boost 12 → 5 straights → B: Straight → 5 straights → Brake 0    B
+   A    Brake 0  ← 5 straights ← A: Straight ← 5 straights ← Boost 18   B
+   ```
+
+3. Before loading, fill B with 800 copper plates. Give A **one magnetic
+   freight shell and 50 iron ore**. The shell launches after batching,
+   coasts through the switch and stops in B's free berth. The ore stays
+   aboard. Remove 100 copper to free a slot: B gets 50 ore and the same
+   empty shell heads back to A. Feed more ore at A and unload B with
+   ordinary inserters to repeat. No wires needed.
+
+The public chest has eight slots. Wire it to a feeding inserter to meter
+stock; it doesn't count the sealed shell or its four cargo slots. A loader
+dispatches when full or after two seconds from the first cargo, on its next
+service check. It needs charge, a booster at the exit and a route to the
+right address. The empty leg must reach the original loader, not a copy.
+Blueprint both lanes and stations with their inserters and wires, rotate
+the whole layout together, then supply power, a new shell and stock. Copies
+keep settings, not live trips. Empty a berth before changing role or address.
+
+### Plan for a stop
+
+* **Alt** shows addresses and coil targets. Reopen the loader after applying
+  settings. Choose an item and count or use the docked load. Compare **Loaded
+  run** and **Empty return**. Labels show speed, limit and how many full
+  brake tiles it takes to stop. The preview assumes full charge and clear
+  traffic unless you simulate denial at the first junction or berth. Warnings
+  do **not** prevent launch.
+* Switches route A–H straight or right. Merges accept traffic from behind
+  and the left; crossings keep both directions straight. Keep elbows and
+  turning switches at or below 30 tiles/s. For up to 75 tiles/s, use the
+  45° arcs to join diagonals at matching corners. Match arrows, force and
+  surface. A missing rule, gap or loop prevents departure; there is no detour.
+* This single-shell example needs no conflicting entry. **Before sharing a
+  line**, place enough consecutive brake coils immediately before each
+  conflict on every approach. Give them a nonzero through speed for clear
+  traffic; denial makes them aim for a stop. A waiting shell needs charge
+  to restart. Use zero at the station throat; a premature stop elsewhere
+  needs a retune to Boost. Free a blocked exit or collect a stopped shell
+  to break a circular queue.
+* Each launch costs 325 kJ. Coasting is passive. A coil can add up to 2.4 MJ
+  from 3 MJ charge or remove up to 2.4 MJ even without power. Brakes can
+  return a quarter of removed energy, limited by free space in a 600 kJ
+  bank. The station catch absorbs just 32 kJ. Heavier loads need more
+  braking at the same speed. Check both legs before raising speeds.
+* **Derailments can hurt friendly players and buildings.** Keep the runout
+  clear. On clear ground press **Ctrl+Shift+M** and select **Retire & collect**
+  for stopped shells or wrecks. No power needed. Cargo goes to your character
+  on that surface or the platform hub. Make space and retry for leftovers.
+  A destroyed shell is not refunded.
+* Back up before changing startup settings. Turning off **Magnetic freight
+  rails** retires trips for collection and leaves equipment mineable. Turning
+  it back on won't replay them. To uninstall or downgrade, restore a backup.
+
+**Sizing estimate, not a benchmark:** for two straight 60-tile lanes, use
+112 guideways, three boosts to 60 and three brakes to zero outbound, one
+of each on return, two stations and one shell. With 50 ore every 12.5 s
+and demand for all recovered power, `(12 + 0.65 − 2.4) MJ / 50 = 205 kJ/item`.
+That's the [design target](openspec/changes/add-magnetic-freight-rails/design.md)
+for 44 four-item robots with two dedicated ports and identical handling,
+not a guarantee of sustained rate or savings on a shared grid.
+
 ## Local testing
 
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
@@ -382,6 +463,13 @@ It checks the blocked collector, unload and empty return in a fresh process.
 Add `--demo` for the continuous graphical replay. Rebuild the art with
 `blender -b -t 3 --python-exit-code 1 -P art/flumes/model.py -- "$frames"`
 and `python3 -B art/flumes/pack.py "$frames"` in an empty frame directory.
+
+Run `python3 -B tools/smoke.py tests/magnetic.lua` for the shuttle above in
+both profiles. It restarts during the loaded coast, checks the brake and
+full receiver, then reconciles the ore, copper and returning shell. Add
+`--demo` for the continuous base client replay. Rebuild the art with
+`blender -b -t 3 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
+and `python3 -B art/magnetic/pack.py "$frames"` in an empty frame directory.
 
 The editable [Blender source](art/brigade/model.py) is outside the mod. To
 regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:
