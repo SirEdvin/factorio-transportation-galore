@@ -68,7 +68,9 @@ Supply a wall without adding a stop to your ore shuttle. Research **Railway
 postal service** after automated rail transportation (50 red and green packs).
 Upgrade a cargo wagon with two steel plates and two electronic circuits. Its
 normal freight space stays available to inserters and train wait conditions.
-The four dark pockets on the roof are for mail only.
+The four steel pockets on the roof are for mail only. Watch the sender's
+rollers lift a canvas sack onto the wagon and the receiver's open jaws pull
+it off. Press **Alt** to see which station sends and which receives.
 
 1. Use the **Postal routes and addresses** shortcut. On the shuttle's surface,
    type `Wall` and click **Add address**. Type `Perimeter`, click **Add route**,
