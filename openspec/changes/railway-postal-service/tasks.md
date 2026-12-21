@@ -37,7 +37,7 @@ Run the shared railway fixture in isolated Factorio 2.1.25 base and Space Age pr
 - [ ] 5.2 Run the 100-tile, eight-magazines-per-minute comparison over repeated trips after warm-up. Record actual recipes, delivered throughput, power and missed passes against a robot corridor that sustains the same rate. Separate existing rail costs and update the documented tuning without adding postage or fuel penalties.
 - [ ] 5.3 Build the versioned player ZIP from `info.json` with the root `LICENSE` inside the mod directory. Check its inventory excludes test drivers and editable assets. Record its hash and repeat end-to-end delivery, unavailable receiver, cold reload and startup-switch checks against the packaged mod in base and Space Age.
 - [ ] 5.4 Benchmark the same factory and traffic with postal service disabled, enabled but absent, built idle and actively delivering with two arms and one postal wagon. Repeat matched windows, include long occupied blocks and extra remote traffic, and report engine, unit counts, update times, variation, local work and successful catches. Reject missed work or material idle overhead.
-- [ ] 5.5 Record a short real-client demonstration of a moving pickup, skipped blocked receiver and eventual delivery alongside ordinary freight. Attach the clip and verification results to the implementation PR and confirm the attachment plays.
+- [x] 5.5 Record a short real-client demonstration of a moving pickup, skipped blocked receiver and eventual delivery alongside ordinary freight. Attach the clip and verification results to the implementation PR and confirm the attachment plays.
 
 ## Smoke-only implementation handoff
 
