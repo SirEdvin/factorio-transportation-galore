@@ -2,6 +2,10 @@ local methods = {
   require('mechanical-bucket-brigade.control'),
   require('railway-postal-service.control'),
   require('clockwork-couriers.control'),
+  require('domesticated-cargo-biters.control'),
+  require('hydraulic-flumes.control'),
+  require('magnetic-freight-rails.control'),
+  require('quantum-exchange.control'),
 }
 
 local function configure()
@@ -22,9 +26,13 @@ script.on_event(defines.events.on_player_setup_blueprint, function(event)
     if stack and stack.valid_for_read and stack.is_blueprint then plan = stack end
   end
   if not plan or not plan.valid or not plan.is_blueprint_setup() then return end
-  for index, e in pairs(event.mapping.get()) do
+  local mapping,indices=event.mapping.get(),{}
+  for index,e in pairs(mapping) do
+    if e.valid and e.unit_number then indices[e.unit_number]=index end
+  end
+  for index, e in pairs(mapping) do
     if e.valid then
-      for _, method in ipairs(methods) do method.blueprint(e, plan, index) end
+      for _, method in ipairs(methods) do method.blueprint(e, plan, index, indices) end
     end
   end
 end)
