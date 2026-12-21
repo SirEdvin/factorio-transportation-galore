@@ -112,28 +112,33 @@ Re-enable to resume service. Back up the save before removing the mod itself.
 
 ## Clockwork couriers
 
-[Watch a beetle cross a belt and wait for room](docs/couriers.gif)
+[Watch the winder, loading scoop and receiving crane in action](docs/couriers.gif)
 
 Before electricity, handcraft a beetle, a burner winder, a loader, an
 unloader, two arrows and a junction. The beetle walks straight until it
-hits an instruction. You only need to mark the turns. Try the loop in the
-clip (coordinates in tiles, east is right, south is down):
+hits an instruction. You only need to mark the turns. Press **Alt** to see
+the turn arrows, station exits and stopped beetles’ status. A solid bar
+marks a stop; a broken bar marks pass-through. Hover for cargo and range.
+Try this loop (coordinates in tiles, east is right, south is down):
 
 ```text
-(-5,-1) →            Loader →   Crossing +     Belt ↓    (4,-1) ↓
-                     (-2,-1)     (0,-1)          x=2
+(-7,-2) →            Loader →   Crossing +     Belt ↓    (7,-2) ↓
+                     (-4,-2)     (-2,-2)         x=3
 
-Winder ↑                                                 (4,2) ← Unloader
-(-5,2)
+Winder ↑                                                 (7,2) ← Unloader
+(-7,2)
 ```
 
 1. Rotate each piece before placement. Leave the junction in **Protected
    crossing** mode. Keep both lanes clear except for the belt. Stay out of
    the beetle's way: you count as an obstacle too.
-2. Put one coal in the winder, wait for at least 320 kJ and place the beetle
-   **on** the winder. Feed the loader 12 iron plates. The beetle walks north,
-   turns east, loads and crosses the junction and belt without riding the belt.
-3. For a jam, fill the unloader with eight stacks of copper before arrival.
+2. Set **Minimum load** to 3 and put three iron plates in the loader, as in
+   the clip, or leave the default and supply 12. Place the beetle **on**
+   the winder and feed it one coal. The beetle walks north, turns east and
+   takes the plates across the belt. The crane lifts them out of the basket.
+   The beetle returns to wind again and waits at the empty loader.
+3. For a jam, use the 12-plate batch and fill the unloader with eight stacks
+   of copper before arrival. Leave the output inserter off for this test.
    The beetle waits upright with all 12 plates. Take out one stack. The iron
    goes into that slot and the beetle heads west to wind again. Use inserters
    at the chests for repeat trips. The basket isn't an inserter target.
@@ -514,7 +519,7 @@ The same trip runs in both profiles. It saves halfway out of the junction,
 checks the basket after a cold restart, reads the blocked dock, frees one
 slot and checks all 12 plates and the empty beetle back at the winder.
 Use `--demo` for the continuous graphical replay. Regenerate the artwork with
-`blender -b --python-exit-code 1 -P art/couriers/model.py -- "$frames"` and
+`blender -b -t 1 --python-exit-code 1 -P art/couriers/model.py -- "$frames"` and
 `python3 art/couriers/pack.py "$frames"` in a fresh temporary frame directory.
 
 For the colony run `python3 -B tools/smoke.py tests/biters.lua`. It revives

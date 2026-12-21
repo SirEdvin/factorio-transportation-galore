@@ -21,6 +21,7 @@ end
 function display.clear(n)
   for _,obj in pairs(n.art) do if obj.valid then obj.destroy() end end
   n.art={}
+  n.scoop_index=nil
 end
 
 local function animation(n,name,speed,layer)
@@ -29,7 +30,8 @@ local function animation(n,name,speed,layer)
 end
 local function sprite(n,name,offset,scale,alt,rotation)
   return rendering.draw_sprite{sprite=name,surface=n.entity.surface,target={entity=n.entity,offset=offset},
-    x_scale=scale,y_scale=scale,orientation=rotation,only_in_alt_mode=alt,render_layer='air-object'}
+    x_scale=scale,y_scale=scale,orientation=rotation,only_in_alt_mode=alt,
+    render_layer=alt and 'air-entity-info-icon' or 'air-object'}
 end
 local function status(n,label,ok)
   n.entity.custom_status={label=label,diode=ok and defines.entity_status_diode.green or defines.entity_status_diode.yellow}
@@ -64,7 +66,7 @@ function display.beetle(b)
   local name=(folded and 'fold' or 'walk')..b.dir
   if not art.body then art.body=animation(b,name,0,'above-inserters') end
   if art.body.animation~=prefix..name then art.body.animation=prefix..name end
-  art.body.animation_speed=enabled and b.state=='moving' and .4 or 0
+  art.body.animation_speed=enabled and b.state=='moving' and .8 or 0
   if folded then art.body.animation_frame=b.pose or 7
   elseif b.state~='moving' then art.body.animation_frame=0 end
   local item=s.valid_for_read and s.name or nil
@@ -73,13 +75,13 @@ function display.beetle(b)
   end
   if item and not art.goods then
     local d=delta[b.dir+1]
-    art.goods=sprite(b,'item/'..s.name,{-.12*d[1],-.12*d[2]-(folded and .16 or .29)},.41)
+    art.goods=sprite(b,'item/'..s.name,{-.218*d[1],-.218*d[2]-(folded and .23 or .34)},.62)
     b.shown,b.facing,b.folded=item,b.dir,folded
   end
   if art.note then art.note.destroy(); art.note=nil end
   if b.state~='moving' then
     art.note=rendering.draw_text{surface=b.entity.surface,target={entity=b.entity,offset={0,.42}},
-      text=text(label),alignment='center',color={1,.95,.7},scale=.68,only_in_alt_mode=not b.cause}
+      text=text(label),alignment='center',color={1,.95,.7},scale=.68,only_in_alt_mode=true}
   end
 end
 
@@ -89,7 +91,7 @@ function display.energy(n)
   if n.kj~=level or not n.art.wheel then
     n.kj=level
     n.art.wheel=n.art.wheel or animation(n,'wheel',0)
-    n.art.wheel.animation_speed=storage.couriers.enabled and value/1600000 or 0
+    n.art.wheel.animation_speed=storage.couriers.enabled and value/1000000 or 0
     status(n,storage.couriers.enabled and text('energy',level) or text('off'),level>=320)
   end
 end
@@ -102,7 +104,10 @@ end
 function display.station(n)
   display.clear(n)
   local role,art,e,c=n.role,n.art,n.entity,n.cfg
-  if role=='arrow' then return end
+  if role=='arrow' then
+    art.exit=sprite(n,prefix..'turn',{0,0},1,true,e.direction/16)
+    return
+  end
   if role=='junction' then
     status(n,text(c.sort and 'sort' or 'cross'),true)
     if c.sort then
@@ -116,24 +121,64 @@ function display.station(n)
     end
     return
   end
-  art.exit=sprite(n,prefix..(c.pass and 'pass' or 'stop'),{0,0},1.22,false,e.direction/16)
+  art.exit=sprite(n,prefix..(c.pass and 'pass' or 'stop'),{0,0},1.22,true,e.direction/16)
+  art.tool=animation(n,n.winder and 'chuck' or role,0,'air-object')
   if n.winder then display.energy(n)
   else
-    art.tool=animation(n,role,0)
     display.dock_status(n)
     if c.filter then art.filter=sprite(n,'item/'..c.filter.name,{0,.2},.36,true) end
   end
 end
 
-function display.tool(n,progress)
-  local art=n.art
-  if n.winder then
-    if not progress then
-      if art.tool then art.tool.destroy(); art.tool=nil end
+local function ease(t)
+  t=math.max(0,math.min(1,t))
+  return t*t*(3-2*t)
+end
+
+function display.tool(n,progress,index)
+  if not n.art.tool then return end
+  local frames=n.winder and 48 or 24
+  local j=progress and math.min(frames-1,math.floor(progress*frames)) or 0
+  local same_pose=n.role=='loader' and n.art.tool.animation_frame==j
+  if not same_pose then n.art.tool.animation_frame=j end
+  if n.role=='loader' then
+    -- Preview the selected batch, never reserve or move the stack before commit.
+    if index then
+      n.scoop_index=index
+      n.art.load=sprite(n,'item/'..n.inv[index].name,{-.468,-.16},.43)
+      n.art.load.render_layer='air-entity-info-icon' -- above the opaque air-object scoop
+    end
+    local load=n.art.load
+    if not load then return end
+    local slot=progress and n.inv[n.scoop_index]
+    if not slot or not slot.valid_for_read or load.sprite~='item/'..slot.name or (j>=15 and n.visitor.art.goods) then
+      load.destroy(); n.art.load,n.scoop_index=nil,nil
       return
     end
-    art.tool=art.tool or animation(n,'chuck',0,'air-object')
+    if same_pose or j>15 then return end
+    -- Follow model.py's scoop until it tips, then settle into the facing basket.
+    local reach,drop=ease((j-2)/8),ease((j-9)/6)
+    local d=delta[n.visitor.dir+1]
+    local x=(.306*reach-.468)*(1-drop)-.218*d[1]*drop
+    local y=(-.16-.30*ease(j/6)-.126*reach)*(1-drop)-(.34+.218*d[2])*drop
+    load.target={entity=n.entity,offset={x,y}}
+    load.x_scale,load.y_scale=.43+.19*drop,.43+.19*drop
+    return
   end
-  if art.tool then art.tool.animation_frame=progress and math.min(7,math.floor(progress*8)) or 0 end
+  if n.role~='unloader' or j<8 then return end
+  local b=n.visitor
+  local goods=b and b.art.goods
+  if not goods then return end
+  -- Move the existing stack icon with the jaws. Cargo stays in the basket until commit.
+  if b.facing then
+    b.facing=nil -- restore the basket pose on the next refresh, including interrupted lifts
+    goods.render_layer='elevated-higher-object'
+    goods.x_scale,goods.y_scale=.43,.43
+  end
+  local d=delta[b.dir+1]
+  local rim=-.218*(1-ease((j-7)/3))
+  local x=rim*d[1]-.49*ease((j-13)/5)
+  local y=rim*d[2]-.34-.305*ease((j-10)/4)+.37*ease((j-17)/3)
+  goods.target={entity=b.entity,offset={x,y}}
 end
 return display

@@ -36,10 +36,10 @@ local function machine(role,plates,gears)
     inventory_type=(electric or role=='burner') and 'with_filters_and_bar' or 'with_bar',
     collision_mask={layers={object=true,water_tile=true}}, collision_box={{-.4,-.4},{.4,.4}},
     selection_box={{-.5,-.5},{.5,.5}}, selection_priority=65,
-    picture={sheet={filename=art..role..'.png',size=128,scale=.5,frames=floor and 4 or 1}},
+    picture={sheet={filename=art..role..'.png',size=128,scale=.5,frames=4}},
   }
   if role=='loader' or role=='unloader' then
-    body.picture={filename=art..'dock.png',size=128,scale=.5}
+    body.picture.sheet.filename=art..'dock.png'
   end
   if body~=beetle and role~='arrow' then
     local connector = {points=points}
@@ -73,12 +73,14 @@ machine('electric',1,2)
 
 for _,name in ipairs{'walk0','walk1','walk2','walk3','fold0','fold1','fold2','fold3',
     'loader','unloader','wheel','chuck'} do
-  data:extend{{type='animation',name='tg-beetle-'..name,filename=art..name..'.png',size=128,
-    scale=.5,frame_count=8,line_length=8,allow_reducing_frames=false}}
+  local frames=name:sub(1,4)=='walk' and 16 or name:sub(1,4)=='fold' and 8 or name=='chuck' and 48 or 24
+  data:extend{{type='animation',name='tg-beetle-'..name,filename=art..name..'.png',size=name=='unloader' and 192 or frames<=16 and 144 or 128,
+    shift=name=='unloader' and {0,-.25} or nil,
+    scale=.5,frame_count=frames,line_length=8,allow_reducing_frames=false}}
 end
 data:extend{{type='animation',name='tg-beetle-sort',filename=art..'sort.png',size=64,
   scale=.5,frame_count=8,line_length=8,allow_reducing_frames=false}}
-for _,name in ipairs{'stop','pass'} do
+for _,name in ipairs{'stop','pass','turn'} do
   data:extend{{type='sprite',name='tg-beetle-'..name,filename=art..name..'.png',size=64,scale=.5}}
 end
 data:extend{{type='sound',name='tg-beetle-fold',category='game-effect',filename=art..'fold.ogg',volume=.65}}

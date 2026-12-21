@@ -66,6 +66,19 @@ script.on_event(defines.events.on_tick,function(event)
   if t==385 then assert(x==-4.5 and y==2.5,'winding'); log('TG_WOUND '..t) end
   if t==445 then assert(x==-4.5 and y==-.5,'first arrow '..x..','..y) end
   if t==505 then assert(x==-1.5 and y==-.5 and a==12) end
+  if t==525 or t==565 or t==780 then
+    local plate
+    for _,obj in pairs(rendering.get_all_objects('transportation-galore')) do
+      if obj.type=='sprite' and obj.sprite=='item/iron-plate' then
+        assert(not plate,'duplicate cargo icon')
+        plate=obj
+      elseif obj.type=='text' or (obj.type=='sprite' and obj.sprite:match('^tg%-beetle%-')) then
+        assert(obj.only_in_alt_mode,'visible route or status overlay')
+      end
+    end
+    assert(plate and plate.target.entity==(t==525 and src or b),'missing or misplaced plate')
+    if t==525 then assert(a==12 and plate.render_layer=='air-entity-info-icon' and plate.target.offset[2]<-.54) end
+  end
   if t==565 then assert(x==-1.5 and y==-.5 and m==12); log('TG_LOADED '..t) end
   if t==605 then assert(x==.5 and y==-.5 and m==12); log('TG_CROSSING '..t) end
   if t==615 and game.is_multiplayer() then
