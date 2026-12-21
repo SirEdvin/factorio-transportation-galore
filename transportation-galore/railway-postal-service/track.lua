@@ -1,4 +1,5 @@
 local display = require('railway-postal-service.display')
+local on_tick = require('on-tick')
 local net = require('railway-postal-service.network')
 local cargo = require('railway-postal-service.cargo')
 local track = {}
@@ -219,7 +220,7 @@ function track.listen()
   local f = active or next(p.due)~=nil
   local s = p.enabled and (active or (p.wagons>0 and next(p.arms)~=nil))
   local u = next(p.alerts)~=nil or next(p.salvage)~=nil
-  if f~=fast then fast=f; script.on_event(defines.events.on_tick,f and tick or nil) end
+  if f~=fast then fast=f; on_tick('postal',f and tick or nil) end
   if s~=slow then slow=s; script.on_nth_tick(5,s and scan or nil) end
   if u~=upkeep then upkeep=u; script.on_nth_tick(180,u and maintenance or nil) end
 end

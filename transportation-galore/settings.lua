@@ -16,4 +16,7 @@ data:extend{{
 }, {
   type = 'bool-setting', name = 'tg-enable-magnetic-freight-rails',
   setting_type = 'startup', default_value = true,
+}, {
+  type = 'bool-setting', name = 'tg-enable-quantum-exchange-chambers',
+  setting_type = 'startup', default_value = true,
 }}
