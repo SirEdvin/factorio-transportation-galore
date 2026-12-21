@@ -2,7 +2,7 @@
 
 ## Why
 
-When a rail line or tight pipe corridor cuts through a factory, a mechanical bucket brigade can carry batches overhead without rerouting what runs underneath. For roughly the materials of a yellow belt at the same sustained flow, players get a traveling wave of mechanical handshakes that shows exactly where congestion starts; belts still win on compact, continuous runs that need no electricity.
+When a rail line or tight pipe corridor cuts through a factory, a mechanical bucket brigade can carry batches overhead without rerouting what runs underneath. Six-tile spans aim for the material cost and flow of a yellow belt. Twelve-tile spans need fewer powered pedestals. The traveling wave of bucket exchanges shows where congestion starts; belts still win on compact, continuous runs that need no electricity.
 
 ## What Changes
 

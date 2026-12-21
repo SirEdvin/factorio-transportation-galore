@@ -1,11 +1,17 @@
-"""Pack the north-facing mechanisms and draw the flowing water, stencils and previews."""
+"""Pack Blender sprites with a three-tile current and placement/Alt stencils."""
+from math import sin, tau
 from pathlib import Path
+from random import Random
 import sys
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 frames = Path(sys.argv[1])
 out = Path(__file__).resolve().parents[2] / 'transportation-galore/hydraulic-flumes/art'
 out.mkdir(parents=True, exist_ok=True)
+
+
+def canvas():
+    return Image.new('RGBA',(128,128))
 
 
 def read(name):
@@ -15,6 +21,12 @@ def read(name):
     return p
 
 
+def shade(p,dx,dy):
+    shadow = canvas()
+    shadow.putalpha(ImageChops.offset(p.getchannel('A'),dx,dy).filter(ImageFilter.GaussianBlur(2)).point(lambda a:a*.61))
+    return Image.alpha_composite(shadow,p)
+
+
 def sheet(name, images):
     image = Image.new('RGBA', (128*len(images),128))
     for i, frame in enumerate(images):
@@ -22,60 +34,83 @@ def sheet(name, images):
     image.save(out / (name+'.png'))
 
 
-def water(frame):
-    image = Image.new('RGBA',(128,128))
-    d = ImageDraw.Draw(image)
-    d.rectangle((32,32,95,95), fill=(15,64,78,228))
-    for i in range(19):
-        x = i*17%60 + 34
-        y = (i*23 - frame*4)%32
-        for k in (-1,0,1):
-            a = 32+y+32*k
-            d.line((x,max(32,a),x,min(95,a+5+i%8)), fill=(40,125,155,190) if i%4 else (143,213,218,230), width=1+i%3)
-    image.putalpha(image.getchannel('A').crop((32,32,96,96)).crop((-32,-32,96,96)))
-    return image
+# Longitudinal eddies and broken foam crests scroll together across tile seams.
+water = Image.new('RGB',(64,192))
+rng = Random(31)
+for y in range(192):
+    a = y*tau/192
+    for x in range(64):
+        v = x + 2*sin(a*5+x*.34) + 1.6*sin(a*3+x*.13)
+        tone = 8*sin(v*.43+a*2)+6*sin(v*.9-a*4)+4*sin(v*1.41+a*2)+rng.uniform(-4,4)
+        water.putpixel((x,y),(int(40+tone*.66),int(71+tone*.8),int(76+tone*.9)))
+d = ImageDraw.Draw(water)
+for i in range(74):
+    x,y = rng.randrange(8,56),rng.randrange(192)
+    width = rng.choice((1,1,2,3))
+    for k in (y,y-192):
+        d.line([(x,k),(x+1,k+3),(x-1,k+9)],fill=(65,107,114),width=width)
+        if i%3==0:
+            d.line([(x,k),(x+1,k+2),(x,k+5)],fill=(124,162,165),width=width)
+            d.point((x+1,k+8),fill=(155,189,191))
+current = []
+for i in range(24):
+    p = canvas()
+    p.paste(ImageChops.offset(water,0,-8*i).crop((0,0,64,64)),(32,32))
+    current.append(p)
+sheet('water',current)
+
+bed = canvas()
+bed.paste(read('bed').crop((32,32,96,96)).convert('RGB'),(32,32))
+bed.save(out/'bed.png')
+rim = canvas()
+rim.paste(read('rim').crop((32,28,44,92)),(32,32))
+rim = shade(rim,4,0)
+rim.save(out/'rim.png')
+crate = shade(read('crate'),8,5)
+foam = ImageDraw.Draw(crate)
+for x,y in [(35,57),(36,78),(92,73),(93,49),(77,86),(47,86)]:
+    foam.arc((x-2,y-3,x+2,y+3),35,175,fill='#bededcce',width=2)
+crate.save(out/'crate.png')
 
 
-sheet('water', [water(i) for i in range(8)])
-for part in ('rim','crate'):
-    read(part).save(out / (part+'.png'))
-for role in ('channel','pump','loader','collector','sluice','entrance','exit','crate'):
-    preview = read('bed')
-    if role == 'crate':
-        preview = read('crate')
-    else:
-        if role == 'channel':
-            preview.alpha_composite(water(0))
-        for angle in (0,180):
-            if role!='sluice' or angle==0:
-                preview.alpha_composite(read('rim').rotate(angle))
-        if role != 'channel':
-            poses = [read(f'{role}-{i}') for i in range(1 if role in ('entrance','exit') else 8)]
-            sheet(role,poses)
-            preview.alpha_composite(poses[0])
-        stencil = Image.new('RGBA',(128,128))
-        d = ImageDraw.Draw(stencil)
-        for x,y in ([(64,38),(91,64)] if role=='sluice' else [(64,39)]):
-            d.rounded_rectangle((x-8,y-7,x+8,y+7),radius=3,fill='#201e1b')
-            if role=='sluice':
+def stencil(sluice, vertical=False):
+    mark = canvas()
+    d = ImageDraw.Draw(mark)
+    for x,y in ([(64,39),(89,64)] if sluice else [(64,39)]):
+        d.rounded_rectangle((x-9,y-8,x+9,y+8),radius=4,fill='#201e1b')
+        if not sluice:
+            d.line([(x-6,y+3),(x,y-3),(x+6,y+3)],fill='#ffe28e',width=3)
+        else:
+            if y==39 or not vertical:
                 d.rectangle((x-5,y-1,x+5,y+1),fill='#fff5b4')
-                if y==38:
-                    d.rectangle((x-1,y-5,x+1,y+5),fill='#fff5b4')
-            else:
-                d.line([(x-6,y+3),(x,y-3),(x+6,y+3)],fill='#ffe28e',width=3)
-        marks = [stencil]*4
-        if role == 'sluice':
-            # Keep the minus horizontal when the gate points east or west.
-            vertical = stencil.copy()
-            d = ImageDraw.Draw(vertical)
-            d.rectangle((85,59,97,69),fill='#201e1b')
-            d.rectangle((90,59,92,69),fill='#fff5b4')
-            vertical.save(out / 'sluice-vertical.png')
-            marks[1] = marks[3] = vertical
-        poses = [Image.alpha_composite(preview,mark).rotate(-90*i) for i,mark in enumerate(marks)]
-        preview = poses[0]
-        sheet(role+'-base', poses)
-        if role in ('channel','sluice'):
-            stencil.save(out / (role+'-mark.png'))
+            if y==39 or vertical:
+                d.rectangle((x-1,y-5,x+1,y+5),fill='#fff5b4')
+    return mark
+
+
+stencil(False).save(out/'channel-mark.png')
+stencil(True).save(out/'sluice-mark.png')
+stencil(True,True).save(out/'sluice-vertical.png')
+for role in ('channel','pump','loader','collector','sluice','entrance','exit','crate'):
+    poses = []
+    if role!='crate':
+        for i in range(4):
+            pose = bed.copy()
+            pose.alpha_composite(current[0].rotate(-90*i))
+            for side in ([0] if role=='sluice' else [0,180]):
+                pose.alpha_composite(rim.rotate(side-90*i))
+            if role!='channel':
+                count = 1 if role in ('entrance','exit') else 8
+                parts = [shade(read(f'{role}-{i}-{j}'),11,6) for j in range(count)]
+                sheet(role+(f'-{i}' if i else ''),parts)
+                pose.alpha_composite(parts[-1] if role=='sluice' else parts[0])
+            if i==0:
+                preview = pose.copy()
+            pose.alpha_composite(stencil(role=='sluice',i%2).rotate(-90*i))
+            # Runtime draws the live machinery above this placement picture.
+            pose.putalpha(bed.getchannel('A'))
+            poses.append(pose)
+        sheet(role+'-base',poses)
+    else:
+        preview = crate
     preview.crop(preview.getbbox()).resize((64,64),Image.Resampling.LANCZOS).save(out / (role+'-icon.png'))
-read('bed').save(out / 'bed.png')

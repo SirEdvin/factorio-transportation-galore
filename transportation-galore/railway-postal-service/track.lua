@@ -127,11 +127,11 @@ local function cross(a, w, supplied)
   cargo.exchange(a,w)
 end
 
-local function sample(a, w, supplied)
+local function sample(a, w, supplied, reach)
   local e, point = w.entity, a.point
   local x,y = e.position.x-point.x, e.position.y-point.y
   local pos, side = a.horizontal and x or y, a.horizontal and y or x
-  if math.abs(pos)>10 or math.abs(side)>3 then a.near[w.id]=nil; return end
+  if math.abs(pos)>10 or math.abs(side)>3 then a.near[w.id]=nil; return reach end
   local pair = a.near[w.id]
   if not pair then
     pair = {position=pos, latched=pos==0}
@@ -140,11 +140,17 @@ local function sample(a, w, supplied)
   local before = pair.position
   pair.position = pos
   if math.abs(pos)>3 then pair.latched=false end
-  if pair.latched or not ((before<0 and pos>=0) or (before>0 and pos<=0)) then return end
+  -- Pose only over the postal car, not the locomotive ahead of it. Reuse this
+  -- sample; the longest reach wins if two wagons share the approach window.
+  if math.abs(side)<=.24 and math.abs(pos)<3.5 then
+    reach = math.max(reach, math.min(16, math.floor((3.5-math.abs(pos))*5)))
+  end
+  if pair.latched or not ((before<0 and pos>=0) or (before>0 and pos<=0)) then return reach end
   pair.latched = true
   local angle = (e.orientation + (a.horizontal and 0 or .25))%.5
-  if math.abs(side)>.24 or math.abs(angle-.25)>.05 or e.speed==0 or math.abs(pos-before)>1.8 then return end
+  if math.abs(side)>.24 or math.abs(angle-.25)>.05 or e.speed==0 or math.abs(pos-before)>1.8 then return reach end
   cross(a,w,supplied)
+  return reach
 end
 
 local function service(a, scan)
@@ -159,10 +165,11 @@ local function service(a, scan)
     drive.energy = 0
     if a.remaining==0 then drive.electric_buffer_size = 2 end
   end
+  local reach = 0
   if a.rail and a.rail.valid then
     for id in pairs(a.near) do
       local w = p.nodes[id]
-      if w and w.entity.valid and w.entity.surface==a.entity.surface then sample(a,w,supplied)
+      if w and w.entity.valid and w.entity.surface==a.entity.surface then reach=sample(a,w,supplied,reach)
       else a.near[id]=nil end
     end
     if scan and occupied(a) then
@@ -170,16 +177,18 @@ local function service(a, scan)
       for _, e in pairs(a.entity.surface.find_entities_filtered{position=a.point,radius=10,
           name='tg-postal-wagon',force=a.entity.force}) do
         local w = p.nodes[e.unit_number]
-        if w and not a.near[w.id] then sample(a,w,false) end
+        if w and not a.near[w.id] then reach=sample(a,w,false,reach) end
       end
     end
   elseif watching then a.near = {} end
   local near = next(a.near)~=nil
   -- A catch needs fresh supply, never the idle buffer left over from before a blackout.
   if near and a.remaining==0 then drive.energy=0 end
+  if reach>0 and (a.remaining>0 or (a.mode=='receive')==a.slot.valid_for_read) then reach=0 end
   local bag_changed = scan and near and a.mode=='send' and a.remaining==0
     and (a.art.bag~=nil)~=a.slot.valid_for_read
-  if remaining~=a.remaining or watching~=near or bag_changed then
+  if remaining~=a.remaining or watching~=near or bag_changed or reach~=(a.reach or 0) then
+    a.reach = reach
     display.pose(a,near)
   end
   p.active[a.id] = (near or a.remaining>0) and a or nil

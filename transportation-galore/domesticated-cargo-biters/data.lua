@@ -34,6 +34,55 @@ local function animation(role,size)
   data:extend{{type='animation',name=prefix..role,filename=art..role..'.png',size=size,scale=.5,
     frame_count=8,line_length=8,allow_reducing_frames=false}}
 end
+-- The expansion loads after this mod. Refer to its art only when enabled.
+local function station(role,size)
+  local still,active={},{}
+  local age=mods['space-age']
+  local function layer(path,k,dy,frames,shadow,tint)
+    local img=util.sprite_load(path,{scale=k*.5,multiply_shift=k,shift={0,dy},draw_as_shadow=shadow,tint=tint})
+    if not (tint and age) then still[#still+1]=img end
+    if frames and not shadow then
+      local motion=table.deepcopy(img)
+      motion.frame_count=frames
+      if frames==7 then motion.frame_sequence={1,2,3,4,5,6,7,7,7,7,6,5,4,3,2,1}
+      elseif frames==32 then motion.frame_sequence={1,3,5,7,9,11,13,15,17,19,21,23,25,27,29,31}
+      else motion.frame_sequence={1,5,9,13,17,21,25,29,33,37,41,45,49,53,57,61} end
+      active[#active+1]=motion
+    end
+  end
+  if age then
+    local function part(path,frames,shadow,tint)
+      local k=role=='nest' and .56 or .54
+      layer('__space-age__/graphics/entity/'..path,k,role=='nest' and -.1 or -.24,frames,shadow,tint)
+    end
+    if role=='nest' then
+      part('captive-spawner/captive-anim',32)
+      part('captive-spawner/captive-shadow',nil,true)
+      part('captive-spawner/captive-fluids',32,false,{.34,.53,.06,1})
+    elseif role=='trough' then
+      part('biochamber/biochamber')
+      part('biochamber/biochamber-animation',64)
+      part('biochamber/biochamber-shadow',nil,true)
+      part('biochamber/biochamber-animation-dome',64,false,{1,1,1,1})
+    end
+  elseif role=='nest' then
+    layer('__base__/graphics/entity/spawner/spawner-idle',.47,-.15,7)
+    layer('__base__/graphics/entity/spawner/spawner-idle-mask',.47,-.15,7,false,data.raw['unit-spawner']['biter-spawner'].graphics_set.animations[1].layers[2].tint)
+    layer('__base__/graphics/entity/spawner/spawner-idle-shadow',.47,-.15,nil,true)
+  elseif role=='trough' then
+    layer('__base__/graphics/entity/centrifuge/centrifuge-ABC-integration',.5,-.21)
+    layer('__base__/graphics/entity/centrifuge/centrifuge-ABC',.5,-.21,64)
+    layer('__base__/graphics/entity/centrifuge/centrifuge-ABC-shadow',.5,-.21,nil,true)
+  end
+  still[#still+1]={filename=art..role..'.png',size=size,scale=.5}
+  if role=='unloader' then
+    active[1]={filename=art..'pull.png',size=size,scale=.5,frame_count=28,line_length=7,allow_reducing_frames=false}
+  else
+    active[#active+1]={filename=art..role..'.png',size=size,scale=.5,x=size,frame_count=16,line_length=16,allow_reducing_frames=false}
+  end
+  data:extend{{type='animation',name=prefix..role,layers=active}}
+  return {layers=still}
+end
 for _,role in ipairs{'nest','loader','unloader','trough','vent','wreck'} do
   local wreck,vent=role=='wreck',role=='vent'
   local name=prefix..role
@@ -55,7 +104,7 @@ for _,role in ipairs{'nest','loader','unloader','trough','vent','wreck'} do
     body.placeable_by={item=name,count=1}
     item(role,20,true)
     if not vent then
-      animation(role,size)
+      body.picture=station(role,size)
       local x=half==1 and .78 or 1.24
       body.circuit_wire_max_distance=9
       body.circuit_connector={{points={wire={red={-x,-.97},green={x,-.97}},shadow={red={.65-x,.14},green={.65+x,.14}}}}}
@@ -88,7 +137,11 @@ if mods['space-age'] then
   recipe('culture',{{'nutrients',5}},'tg-biter-feed',5,false,effects)
   research('tg-biter-culture','feed',{tech,'agriculture'},effects)
 end
--- The gait is an entity-oriented animation, independent of stride length and native walking speed.
+-- The cinch turns with the back; the load sits level on the swivel above it.
+local gait=table.deepcopy(data.raw.unit['medium-biter'].run_animation)
+local stride=gait.layers[1]
+table.insert(gait.layers,{filename=art..'cinch.png',size=192,scale=.5,shift={0,-1.16},
+  direction_count=16,line_length=8,frame_count=1,repeat_count=stride.frame_count})
 local blank=util.empty_sprite()
 blank.direction_count,blank.frame_count=1,1
 data:extend{{type='unit',name='tg-cargo-biter',icon=icon('walk'),icon_size=64,
@@ -96,7 +149,7 @@ data:extend{{type='unit',name='tg-cargo-biter',icon=icon('walk'),icon_size=64,
   max_health=180,resistances={{type='physical',decrease=4,percent=20},{type='acid',percent=25}},
   collision_box={{-.21,-.21},{.21,.21}},selection_box={{-.5,-.55},{.5,.5}},
   has_belt_immunity=true,can_open_gates=true,affected_by_tiles=false,
-  movement_speed=.05,rotation_speed=.08,distance_per_frame=.1,run_animation=blank,
+  movement_speed=.05,rotation_speed=.08,distance_per_frame=.108,run_animation=gait,
   vision_distance=0,max_pursue_distance=0,min_pursue_time=0,distraction_cooldown=3600,
   ai_settings={join_attacks=false,do_separation=true,destroy_when_commands_fail=false,allow_try_return_to_spawner=false},
   attack_parameters={type='projectile',range=0,cooldown=3600,ammo_category='melee',animation=blank,

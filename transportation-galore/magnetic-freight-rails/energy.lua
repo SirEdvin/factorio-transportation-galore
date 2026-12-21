@@ -13,8 +13,9 @@ function E.brake(m,k,v,remaining)
   return k-removed,math.floor(removed/4)
 end
 local function flash(n,name)
-  rendering.draw_animation{animation='tg-mag-'..name,target=n.entity,surface=n.surface,
+  local pulse=rendering.draw_animation{animation='tg-mag-'..name,target=n.entity,surface=n.surface,
     orientation=n.dir/16,animation_speed=.5,time_to_live=16,render_layer='higher-object-above'}
+  pulse.animation_frame=0 -- start at the correct end regardless of the launch tick
 end
 function E.power(n,v,m,k,cap)
   if not n.feed.valid then return k end

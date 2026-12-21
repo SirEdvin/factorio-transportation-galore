@@ -1,74 +1,183 @@
-"""Blender 4: reuse the brigade camera, bevels and weathered metal palette."""
+"""blender -b -t 1 --python-exit-code 1 -P art/flumes/model.py -- OUT"""
 import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'brigade'))
-from model import start, box, drum, pipe, worn, render, m, iron, black, steel, yellow, copper, red, green
+import model as kit
+from model import start, box, drum, pipe, worn, m, iron, black, steel, yellow, copper, red, green
 
-wood = worn('Oak', (.85, .39, .09))
-teal = worn('Verdigris', (.05, .6, .54))
+wood = worn('Oil soaked oak', (.55, .25, .055))
+wood.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .03
+rail = worn('Oiled steel', (.18, .133, .103))
+bright = worn('Scuffed nickel', (.69, .64, .67))
+brass = worn('Latch brass', (.87, .51, .12))
+blue = worn('Blued ribs', (.245, .21, .26))
+scene = kit.s
+scene.world.color = (.13,.117,.127)
+sun = kit.b.context.object
+sun.rotation_euler = (.87,0,-1.95)
+sun.data.energy = 4.8
+kit.b.ops.object.light_add(type='AREA',location=(-1.5,1.5,3))
+strip = kit.b.context.object
+strip.rotation_euler = (-strip.location).to_track_quat('-Z','Y').to_euler()
+strip.data.shape = 'RECTANGLE'
+strip.data.size, strip.data.size_y, strip.data.energy = 4,.8,48
+for mat in (steel,bright,blue,rail,iron,brass):
+    nodes = mat.node_tree.nodes
+    shader = nodes['Principled BSDF']
+    shader.inputs['Metallic'].default_value = .68
+    shader.inputs['Roughness'].default_value = .34
+    bump = nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = .22
+    bump.inputs['Distance'].default_value = .018
+    noise = nodes.get('Noise Texture')
+    noise.inputs['Scale'].default_value = 5
+    mat.node_tree.links.new(noise.outputs['Fac'],bump.inputs['Height'])
+    mat.node_tree.links.new(bump.outputs[0],shader.inputs['Normal'])
+scene.cycles.samples = 22
+scene.camera.data.ortho_scale = 2
+scene.render.resolution_x = scene.render.resolution_y = 128
+
+
+def render(role, frame=None):
+    # Turn under the fixed light, before the brigade rig's depth correction.
+    root = kit.root
+    kit.b.ops.object.empty_add()
+    swivel = kit.b.context.object
+    for obj in root.children:
+        obj.parent = swivel
+    swivel.parent = root
+    if not frame:
+        kit.b.ops.wm.save_as_mainfile(filepath=str(kit.out / (role+'.blend')), copy=True)
+    for i in range(1 if frame is None else 4):
+        swivel.rotation_euler.z = -i*m.pi/2
+        name = role if frame is None else f'{role}-{i}-{frame}'
+        scene.render.filepath = str(kit.out / (name+'.png'))
+        kit.b.ops.render.render(write_still=True)
+    for obj in [*swivel.children, swivel, root]:
+        kit.b.data.objects.remove(obj, do_unlink=True)
+
+
 start('crate')
-for i in range(-2, 3):
-    box((i*.114, 0, .09), (.11, .58, .14), wood)
-for i in (-1, 1):
-    box((i*.264, 0, .18), (.063, .6, .16), wood)
-    box((0, i*.265, .18), (.47, .067, .16), wood)
-    box((i*.165, 0, .16), (.065, .62, .23), iron)
-    for k in (-1, 1):
-        drum(i*.165, k*.23, .273, .021, .021, steel)
-render('crate', 2)
+box((0,0,.043), (.78,.59,.086), rail)
+for i in range(4):
+    box((0,(i-1.5)*.117,.19), (.68,.11,.21), wood)
+for sign in (-1,1):
+    x = sign*.36
+    y = sign*.261
+    box((x,0,.204), (.074,.59,.38), rail)
+    box((0,y,.204), (.7,.066,.38), rail)
+    for i in range(-2,3):
+        box((i*.122,sign*.293,.212), (.083,.044,.284), blue)
+    box((x,0,.408), (.085,.6,.072), bright)
+    box((0,y,.406), (.71,.083,.061), steel)
+    for end in (-1,1):
+        box((x,end*.263,.237), (.104,.118,.461), blue)
+        box((x,end*.263,.439), (.114,.142,.08), bright)
+        drum(x,end*.263,.479,.021,.029,rail,sides=6)
+    box((0,sign*.304,.301), (.173,.047,.155), black)
+    box((0,sign*.343,.27), (.164,.047,.056), brass)
+    for end in (-1,1):
+        pipe((end*.073,y,.362),(end*.073,sign*.344,.27),.02,bright)
+render('crate')
 
 start('bed')
-box((0, 0, -.024), (1, 1, .075), black)
-for i in range(-3, 4):
-    box((0, i*.14, .019), (.92, .13, .033), iron)
-render('bed', 2)
+box((0,0,-.055), (1.03,1.03,.095), black)
+for i in range(-2,3):
+    box((0,i*.197,.005), (.98,.19,.021), iron)
+render('bed')
 start('rim')
-box((-.429, 0, .092), (.136, 1, .18), iron)
-box((-.429, 0, .185), (.091, 1, .042), steel)
-for y in (-.39, .28):
-    box((-.429, y, .122), (.153, .125, .2), copper)
-    drum(-.429, y, .22, .028, .038, steel, sides=6)
-render('rim', 2)
+box((-.407,0,.045), (.186,1.06,.087), black)
+box((-.429,0,.069), (.131,1.06,.095), rail)
+pipe((-.433,-.54,.114),(-.433,.54,.114),.062,rail)
+box((-.348,0,.112), (.034,1.05,.049), iron)
+for y in (.31,.375):
+    pipe((-.434,y-.026,.114),(-.434,y+.026,.114),.086,iron)
+box((-.411,.344,.171), (.17,.112,.066), rail)
+drum(-.415,.344,.197,.025,.039,steel,sides=6)
+render('rim')
 
-for role in ('pump', 'loader', 'collector', 'sluice', 'entrance', 'exit'):
-    for frame in range(1 if role in ('entrance', 'exit') else 8):
+for role in ('pump','loader','collector','sluice','entrance','exit'):
+    for frame in range(1 if role in ('entrance','exit') else 8):
         start(role)
         t = frame*m.pi/4
         if role == 'pump':
-            pipe((-.5, 0, .21), (0, 0, .21), .164, copper)
-            pipe((-.48, 0, .21), (-.405, 0, .21), .208, steel)
-            for z, h, r, mat in ((.04,.23,.39,iron), (.27,.085,.38,teal), (.36,.06,.33,black)):
-                drum(0, 0, z, h, r, mat)
+            pipe((-.54,0,.214),(0,0,.214),.203,rail)
+            pipe((-.5,0,.214),(-.425,0,.214),.245,steel)
+            for z,h,r,mat in ((.01,.14,.475,black),(.14,.211,.428,iron),(.351,.068,.47,rail),(.419,.041,.405,steel),(.46,.018,.349,black)):
+                drum(0,0,z,h,r,mat,sides=28)
+            for i in range(8):
+                a = (i+.5)*m.tau/8
+                drum(.432*m.cos(a),.432*m.sin(a),.415,.049,.043,bright,sides=6)
             for i in range(5):
                 a = t/5 + i*m.tau/5
-                box((.17*m.cos(a), .17*m.sin(a), .44), (.26,.085,.09), yellow, a+.42)
-            drum(0, 0, .46, .06, .089, steel, sides=6)
+                box((.19*m.cos(a),.19*m.sin(a),.519),(.274,.093,.083),brass,a+.49)
+            drum(0,0,.54,.074,.112,rail)
+            drum(0,0,.614,.044,.074,bright,sides=6)
+            for y in (-.33,.33):
+                pipe((.27,y,.14),(.42,y,.14),.116,steel)
+            for i in range(11):
+                y=(i-5)*.064
+                z=.164+.181*m.cos(y*4.8)
+                pipe((.419,y-.042,z),(.419,y+.042,z),.11 if i%2 else .117,copper if i%2 else rail)
         elif role == 'sluice':
-            for y, mat in ((.23,red), (-.23,green)):
-                drum(-.36, y, .08, .3, .089, iron)
-                drum(-.36, y, .38, .08, .076, mat)
-            drum(.32,.33,.06,.23,.119,copper)
-            a = m.pi/2*(frame/7)
-            box((.32-.33*m.cos(a), .33-.33*m.sin(a), .28), (.7,.103,.18), yellow, a)
-            drum(.32,.33,.29,.12,.068,steel,sides=6)
-        elif role in ('entrance', 'exit'):
-            y = .26 if role == 'entrance' else -.26
-            box((0,y,.19), (.99,.47,.35), iron)
-            for x in range(-3,4):
-                box((x*.138,y,.37), (.088,.46,.05), steel if x%2 else yellow)
-            pipe((-.48,0,.33),(.48,0,.33),.054,copper)
+            box((-.387,0,.13),(.23,.885,.26),iron)
+            pipe((-.39,-.43,.28),(-.39,.43,.28),.125,rail)
+            for y,mat in ((.23,red),(-.23,green)):
+                drum(-.36,y,.28,.147,.117,steel)
+                drum(-.36,y,.427,.084,.081,mat)
+            pipe((-.36,.23,.27),(.38,.38,.085),.063,copper)
+            drum(.345,.345,.015,.31,.173,black)
+            drum(.345,.345,.325,.098,.166,rail)
+            a = m.pi/2*frame/7
+            def paddle(d,z,length,width,height,mat):
+                box((.345-d*m.cos(a),.345-d*m.sin(a),z), (length,width,height),mat,a)
+            paddle(.371,.182,.742,.211,.29,rail)
+            paddle(.371,.359,.742,.186,.094,yellow)
+            for d in (.23,.43,.63):
+                paddle(d,.411,.071,.19,.041,iron)
+            paddle(.729,.335,.085,.212,.174,bright)
+            drum(.345,.345,.423,.058,.131,steel)
+            drum(.345,.345,.481,.064,.08,rail,sides=6)
+        elif role in ('entrance','exit'):
+            sign = 1 if role=='entrance' else -1
+            for i in range(5):
+                y = sign*(.073+i*.092)
+                pipe((0,y-.06,.04),(0,y+.06,.04),.453-.013*i,iron if i%2 else rail)
+            pipe((0,0,.04),(0,sign*.087,.04),.469,brass if sign==1 else steel)
+            pipe((0,0,.04),(0,-sign*.02,.04),.394,black)
+            for x in (-.41,.41):
+                box((x,sign*.25,.116),(.148,.5,.23),rail)
+                drum(x,sign*.09,.235,.04,.055,steel,sides=6)
         else:
-            mat = yellow if role == 'loader' else teal
-            h = .32+.17*m.cos(t)
+            lift = (1-m.cos(t))*.5
             for sign in (-1,1):
-                x = sign*.39
-                box((x,0,.19),(.204,.88,.34),mat)
-                for y in (-.3,.3):
-                    drum(x,y,.35,.085,.074,steel,sides=6)
-                grip = sign*(.17+.045*m.cos(t))
-                pipe((x,-.185,.31),(x,.08,h+.17),.085,iron)
-                pipe((x,.08,h+.17),(grip,-.19,h+.17),.069,steel)
-                box((grip,-.19,h+.09),(.115,.24,.23),mat)
-        render(f'{role}-{frame}', 2)
+                x = sign*.403
+                box((x,0,.134),(.238,.94,.266),rail)
+                box((x,0,.269),(.265,.87,.086),blue)
+                for y in (-.34,.34):
+                    drum(x,y,.292,.112,.121,iron)
+                    drum(x,y,.404,.051,.081,bright,sides=6)
+                    drum(x,y,.455,.009,.039,rail,sides=6)
+                if role=='loader':
+                    grip = sign*(.264-.139*lift)
+                    pipe((x,-.26,.322),(x,.215,.385),.117,copper)
+                    for y in (-.19,-.12,-.05,.02,.09):
+                        pipe((x,y,.357+y*.13),(x,y+.023,.36+y*.13),.128,rail)
+                    pipe((x,.215,.398),(grip,-.11,.397+.17*lift),.092,bright)
+                    box((grip,-.11,.343+.17*lift),(.152,.437,.212),brass,sign*.22)
+                    drum(x,.215,.373,.129,.114,rail)
+                    drum(x,.215,.502,.041,.065,steel,sides=6)
+                else:
+                    pipe((x,-.29,.343),(x,.29,.343),.152,iron)
+                    for i in range(5):
+                        a = (i+t/m.tau)*m.tau/5
+                        p = x+.148*m.cos(a)
+                        z = .343+.148*m.sin(a)
+                        pipe((p,-.24,z),(p,.24,z),.047,bright)
+                    for y in (-.245,.245):
+                        pipe((x,y-.032,.343),(x,y+.032,.343),.169,rail)
+                    box((sign*.29,.305,.292+.246*lift),(.283,.15,.197),blue)
+                    box((sign*.214,.305,.385+.246*lift),(.112,.16,.051),brass)
+        render(role,frame)

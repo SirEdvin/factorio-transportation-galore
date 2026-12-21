@@ -22,6 +22,7 @@ end
 local function configure()
   storage.brigade = storage.brigade or {nodes = {}, registrations = {}, due = {}, salvage = {}}
   local b = storage.brigade
+  display.init()
   for _, force in pairs(game.forces) do recipes(force) end
   if b.enabled ~= enabled then
     b.enabled = enabled
@@ -163,4 +164,9 @@ local function blueprint(e, plan, index)
   if n and reverse[n.mode] then plan.set_blueprint_entity_tag(index, 'tg_brigade_mode', n.mode) end
 end
 
-return {configure = configure, load = motion.listen, blueprint = blueprint}
+local function load()
+  motion.listen()
+  display.load()
+end
+
+return {configure = configure, load = load, blueprint = blueprint}

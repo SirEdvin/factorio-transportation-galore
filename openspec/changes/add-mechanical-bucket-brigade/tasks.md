@@ -1,6 +1,6 @@
 # Tasks
 
-**Implementation handoff — smoke only.** The feature, packaging, README and
+**Original implementation handoff — smoke only.** The feature, packaging, README and
 client demonstration are implemented. The authorized run is `python3 -B
 tools/smoke.py` on 2.1.25, base and Space Age: two loads crossed powered arms
 and a splitter, saved before the first contact, resumed in a new process,
@@ -8,6 +8,12 @@ stopped at a full output and delivered all 60 plates after it cleared. A
 separate minimal private-slot witness checked inserter exclusion, player access
 flags and a Space Age egg hatch after reload. The base client captured the
 same delivery scene without reload or audio. The project had no earlier method.
+
+**Approved redesign.** The 12-tile crossing uses the same timing and retains
+six-tile connections. `tests/brigade-midpoint.lua` exercises an interrupted
+long stroke, reconnection and short-link priority. `tests/brigade-conflict.lua`
+checks a saved conflict, native warning and repair. The current demo shows
+four loads crossing a 12-tile-spaced U-shaped line and returning to rest.
 
 Unchecked rows include deferred verification, not approval of unrun checks.
 In particular there is no expanded matrix, performance or sustained-rate
@@ -22,7 +28,7 @@ client edition, or full blueprint, circuit or setting-transition exercise.
 
 ## 2. Deliver a batch over a powered line
 
-- [ ] 2.1 Implement port orientation, placement indicators and local connection refresh. Check straight and corner runs across each specified obstacle, invalid distances, opposing arrows, ghost, force and surface isolation, conflicting inputs and automatic repair. Inspect previews in the client.
+- [ ] 2.1 Implement port orientation, placement indicators and local connection refresh. Check six- and twelve-tile straight and corner runs across each specified obstacle, midpoint priority, invalid distances, opposing outputs, ghost, force and surface isolation, conflicting inputs and automatic repair. Inspect previews in the client.
 - [ ] 2.2 Implement inserter-facing station modes, bucket loading and discharge. With actual inserters verify sparse dispatch, mixed items, native stack limits, partial discharge, blocked output and automatic drain. Verify mode changes are refused while occupied or moving. Document the station controls in locale.
 - [ ] 2.3 Implement shared beat selection, reservation, electrical payment, single-slot coupling and reset. Trace one direct pair and a multi-arm wave: assert disjoint pairs, one hop per beat, no debit for underfunding, one payment per participant on a paid stroke, completion on grid loss and correct owner after refusal and retry.
 - [ ] 2.4 Schedule only due transitions, relevant stock, power, spoilage and circuit checks; retire inactive handlers. Instrument a test build to verify zero recurring work without units, no repeated relay visits after saturation, and automatic wake after stock, capacity or power returns. Repeat after draining and removing the final machine.
@@ -30,7 +36,7 @@ client edition, or full blueprint, circuit or setting-transition exercise.
 
 ## 3. Distribute loads and survive interruptions
 
-- [ ] 3.1 Implement reversible junctions and local L/R gates. Document arrows and signal polarity. Exercise two supplied inputs and two draining outputs, adjacent junction contention, summed red/green signals changed mid-stroke, a full branch, both blocked and reopening. Assert alternating eligible winners, no double bookings and no bypass through a closed port.
+- [ ] 3.1 Implement reversible junctions and local L/R gates. Document fork orientation and signal polarity. Exercise two supplied inputs and two draining outputs, adjacent junction contention, summed red/green signals changed mid-stroke, a full branch, both blocked and reopening. Assert alternating eligible winners, no double bookings and no bypass through a closed port.
 - [ ] 3.2 Preserve settings and included wires through blueprints and robot builds. Rebuild a live wired fork with a corner in different placement orders; verify empty independent machines, no copied bookings, charge or cargo, correct modes and working delivery. Confirm rotation and deconstruction cancellation refresh neighbors.
 - [ ] 3.3 Handle mining, destruction and safe salvage, including helper and reservation cleanup. Remove each partner before and after contact with player and robot actions and platform mining where applicable. Check exact owners, station contents and replacement identity. Force a failed drop, verify warning and recovery after space clears across reload and disablement, with no duplicate delayed cleanup.
 - [ ] 3.4 Persist paid strokes, ownership, reset and fairness. In new processes reopen snapshots on both sides of contact, during reset and in congestion. Compare next winner, total debits, stack identities, spoil results and final deliveries to uninterrupted controls in both modes.

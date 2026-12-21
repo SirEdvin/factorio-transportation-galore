@@ -194,6 +194,7 @@ local function complete(w)
       if s.valid_for_read and (not w.job or cargo.matches(s,w.job.f)) then n.inv.transfer_from_stack(s) end
     end
     release_spoiled(w)
+    if n.role=='unloader' and not w.bag then display.retract(n,w) end
     if w.job or w.bag and w.source==n then park(w,'full'); return true end
   end
   display.worker(w)

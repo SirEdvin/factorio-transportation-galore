@@ -97,6 +97,15 @@ script.on_event(defines.events.on_tick,function(event)
       storage.full=t; log('TG_ARRIVED '..t..' x='..u.position.x)
     end
   end
+  if storage.full then
+    for _,obj in pairs(rendering.get_all_objects('transportation-galore')) do
+      if obj.type=='animation' and obj.animation=='tg-biter-unloader' then
+        assert(z==4 and m==0 and obj.target.entity==dst,'grab before acceptance')
+        assert(not storage.grip or storage.grip==obj.id,'second grip')
+        storage.grip=obj.id
+      end
+    end
+  end
   if storage.full and t==storage.full+150 then
     assert(m==4 and z==0 and block==800 and u.disabled_by_script and u.position.x>6)
     log('TG_WAIT '..t..' load='..m..' copper='..block)
@@ -113,6 +122,7 @@ script.on_event(defines.events.on_tick,function(event)
   end
   if storage.received and not u then
     assert(not storage.worker.valid and a==0 and m==0 and z==4 and block==700 and pellets==8)
+    assert(storage.grip,'missing unloading stroke')
     assert(not storage.saved or storage.resumed)
     storage.done=true; log('TG_DELIVERED '..t..' magazines=0+0+4 copper=700+100 pellets=8 sleeping')
     if cold then script.finish_test(true) else game.print('Delivery complete. Close Factorio.') end

@@ -152,6 +152,7 @@ local function service(b,elapsed)
     elseif not result then stop(b,n.role=='loader' and 'stock' or 'full')
     else
       b.timer,b.action=0,n.role
+      if n.role=='loader' then display.tool(n,0,result) end
       state(b,'working')
     end
   end
