@@ -1,0 +1,82 @@
+local private=require('private-entity')
+local enabled=settings.startup['tg-enable-hydraulic-flumes'].value
+local art='__transportation-galore__/hydraulic-flumes/art/'
+local prefix='tg-flume-'
+local unlocks={}
+local function icon(role) return art..role..'-icon.png' end
+local function part(role,input,count)
+  local name=prefix..role
+  local place=role~='crate'
+  local ingredients={}
+  for _,v in ipairs(input) do ingredients[#ingredients+1]={type='item',name=v[1],amount=v[2]} end
+  data:extend{{type='item',name=name,icon=icon(role),icon_size=64,stack_size=100,subgroup='transport',
+    hidden=not enabled,order='z[flume]-'..role,localised_name=place and {'entity-name.'..name} or nil,
+    place_result=place and enabled and name or nil},
+    {type='recipe',name=name,hidden=not enabled,enabled=false,ingredients=ingredients,
+    results={{type='item',name=name,amount=count or 1}},allow_productivity=false}}
+  unlocks[#unlocks+1]={type='unlock-recipe',recipe=name}
+  if not place then return end
+  local picture={sheet={filename=art..role..'-base.png',size=128,scale=.5,frames=4}}
+  local body={name=name,icon=icon(role),icon_size=64,max_health=160,
+    flags={'placeable-player','player-creation','hide-alt-info'},
+    collision_box={{-.4,-.4},{.4,.4}},selection_box={{-.5,-.5},{.5,.5}},
+    minable={mining_time=.2,result=name},placeable_by={item=name,count=1}}
+  if role=='pump' then
+    body.type='storage-tank'
+    body.fluid_box={volume=100,filter='water',pipe_connections={{position={0,0},direction=defines.direction.west}}}
+    body.window_bounding_box={{0,0},{0,0}}
+    body.flow_length_in_ticks,body.show_fluid_icon=1,false
+    body.pictures={picture=picture}
+  else
+    body.type,body.picture,body.direction_count='container',picture,4
+    body.inventory_size=(role=='loader' or role=='collector') and 8 or 0
+    body.inventory_type,body.quality_affects_inventory_size='with_bar',false
+    if not enabled then table.insert(body.flags,'no-automated-item-insertion') end
+    if role=='sluice' then
+      body.circuit_wire_max_distance,body.circuit_connector=9,{}
+      for i=0,3 do
+        local function post(y,shadow)
+          local x=-.36
+          for _=1,i do x,y=-y,x end
+          return shadow and {x+.325,y+.23} or {x,y-.325}
+        end
+        body.circuit_connector[i+1]={points={wire={red=post(-.23),green=post(.23)},
+          shadow={red=post(-.23,true),green=post(.23,true)}}}
+      end
+    end
+  end
+  data:extend{body}
+end
+part('channel',{{'iron-plate',1}})
+part('pump',{{'pipe',4},{'iron-gear-wheel',4},{'electronic-circuit',2}})
+for _,role in ipairs{'loader','collector'} do
+  part(role,{{'iron-plate',4},{'iron-gear-wheel',2},{'electronic-circuit',2}})
+end
+part('sluice',{{'iron-gear-wheel',2},{'electronic-circuit',2}})
+for _,role in ipairs{'entrance','exit'} do part(role,{{'tg-flume-channel',1},{'iron-plate',2}}) end
+part('crate',{{'wood',1},{'iron-plate',1}},2)
+data:extend{{type='technology',name='tg-hydraulic-flumes',icon=icon('pump'),icon_size=64,
+  hidden=not enabled,enabled=enabled,prerequisites={'logistics','fluid-handling'},effects=enabled and unlocks or {},
+  unit={count=50,time=30,ingredients={{'automation-science-pack',1},{'logistic-science-pack',1}}}}}
+
+local motor=private('electric-energy-interface',prefix..'motor')
+motor.energy_source={type='electric',buffer_capacity='30kJ',input_flow_limit=enabled and '60kW' or '0W',
+  usage_priority='secondary-input',drain='0W',output_flow_limit='0W'}
+motor.gui_mode,motor.energy_production,motor.energy_usage='none','0W','0W'
+local float=private('container',prefix..'float')
+float.inventory_size,float.quality_affects_inventory_size=2,false
+-- A non-colliding chest is always available, even on a completely built-up bank.
+local wreck={type='container',name=prefix..'salvage',icon=icon('crate'),icon_size=64,
+  inventory_size=12,quality_affects_inventory_size=false,max_health=100,create_ghost_on_death=false,
+  collision_mask={layers={}},collision_box={{-.1,-.1},{.1,.1}},selection_box={{-.36,-.36},{.36,.36}},
+  selection_priority=70,minable={mining_time=.2,results={}},
+  flags={'placeable-player','player-creation','not-blueprintable','no-automated-item-insertion'},
+  picture={filename=art..'crate.png',size=128,scale=.5}}
+data:extend{motor,float,wreck}
+for _,role in ipairs{'bed','rim','channel-mark','sluice-mark','sluice-vertical','entrance','exit','crate'} do
+  data:extend{{type='sprite',name=prefix..role,filename=art..role..'.png',size=128,scale=.5}}
+end
+for _,role in ipairs{'water','pump','loader','collector','sluice'} do
+  data:extend{{type='animation',name=prefix..role,filename=art..role..'.png',size=128,scale=.5,
+    frame_count=8,line_length=8,allow_reducing_frames=false}}
+end

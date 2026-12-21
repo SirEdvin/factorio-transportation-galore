@@ -1,0 +1,115 @@
+local view={}
+local prefix='tg-flume-'
+local diode=defines.entity_status_diode
+local function text(key,...) return {'tg-flume.'..key,...} end
+function view.status(n)
+  if not n.entity or not n.entity.valid then return end
+  local reason=n.fault or n.wait or (n.refused and 'refused') or 'flow'
+  if reason==n.reason then return end
+  n.reason=reason
+  local label=text(reason)
+  if n.span or n.role=='exit' then label=text('reach',label,n.length or 0) end
+  n.entity.custom_status={label=label,diode=reason=='flow' and diode.green or n.fault and diode.red or diode.yellow}
+  if n.note then n.note.destroy(); n.note=nil end
+  if reason=='full' or reason=='gate' or reason=='refused' or n.role=='pump' and n.fault then
+    n.note=rendering.draw_text{text=label,surface=n.surface,target={entity=n.entity,offset={0,-.8}},
+      color={1,.84,.42},alignment='center',scale=.82,scale_with_zoom=true}
+  end
+end
+function view.clear(n)
+  for _,o in pairs(n.art) do if o.valid then o.destroy() end end
+  n.art={}
+  if n.note and n.note.valid then n.note.destroy() end
+  n.note,n.reason,n.machine,n.water=nil,nil,nil,nil
+end
+local function draw(n,name,layer,speed,angle)
+  local spec={surface=n.surface,target=n.entity,render_layer=layer,orientation=angle or n.dir/4}
+  local o
+  if speed then
+    spec.animation,spec.animation_speed,spec.animation_frame=prefix..name,speed,0
+    o=rendering.draw_animation(spec)
+  else
+    spec.sprite=prefix..name
+    o=rendering.draw_sprite(spec)
+  end
+  n.art[#n.art+1]=o
+  return o
+end
+function view.gate(n,port,still)
+  if still then n.machine.animation_frame=port==2 and 0 or 7
+  elseif n.selected~=port then
+    n.machine.animation_speed=port==2 and -7/15 or 7/15
+    n.group.lifts[n.id]=n
+  end
+  n.selected=port
+end
+function view.section(n)
+  if not n.entity or not n.entity.valid then return end
+  view.clear(n)
+  draw(n,'bed','cargo-hatch',nil,0)
+  if n.fill>0 then
+    n.water=draw(n,'water','higher-object-under',not n.fault and .35 or 0)
+    if n.fault then n.water.color={.55,.68,.73,1} end
+  end
+  local open={[n.dir]=true}
+  if n.role=='sluice' then open[(n.dir+1)%4]=true end
+  for _,a in pairs(n.inputs) do open[(a.dir+(a.outputs[2]==n and 3 or 2))%4]=true end
+  if not next(n.inputs) then open[(n.dir+2)%4]=true end
+  for side=0,3 do
+    if not open[side] then draw(n,'rim','higher-object-above',nil,((side+1)%4)/4) end
+  end
+  if n.role=='entrance' or n.role=='exit' then
+    local hood=draw(n,n.role,'higher-object-above')
+    if not n.length then hood.color={1,.4,.32,1} end
+  elseif n.role~='channel' then
+    n.machine=draw(n,n.role,'train-stop-top',n.role=='pump' and not n.fault and .35 or 0)
+    if n.role=='sluice' then view.gate(n,n.selected or 1,true) end
+  end
+  local mark=n.dir%2==1 and 'sluice-vertical' or 'sluice-mark'
+  draw(n,n.role=='sluice' and mark or 'channel-mark','item-in-inserter-hand')
+  view.status(n)
+end
+function view.lift(n)
+  n.machine.animation_speed=.53
+  n.group.lifts[n.id]=n
+end
+-- Spoilage is native, including in stopped queues. Wake the marker, not the queue.
+function view.unschedule(b)
+  if not b.expiry then return end
+  local due=storage.flumes.expiry
+  local bucket=due[b.expiry]
+  if bucket then
+    bucket[b.id]=nil
+    if not next(bucket) then due[b.expiry]=nil end
+  end
+  b.expiry=nil
+end
+function view.boat(n,recheck)
+  local b=n.boat
+  local item=b.slot.valid_for_read and b.slot.name or nil
+  if not b.hull then
+    b.hull=rendering.draw_sprite{sprite=prefix..'crate',surface=n.surface,target=b.box,render_layer='above-inserters'}
+  end
+  b.hull.visible=n.entity~=nil
+  local due=storage.flumes.expiry
+  if b.item~=item or recheck then
+    view.unschedule(b)
+    local tick=item and b.slot.spoil_tick or 0
+    if tick>0 and storage.flumes.enabled then
+      b.expiry=15*(math.floor(math.max(tick,game.tick)/15)+1)
+      due[b.expiry]=due[b.expiry] or {}
+      due[b.expiry][b.id]=b
+    end
+  end
+  b.owner=n
+  if b.item~=item then
+    if b.goods then b.goods.destroy(); b.goods=nil end
+    b.item=item
+    if item then
+      b.goods=rendering.draw_sprite{sprite='item/'..item,surface=n.surface,target={entity=b.box,offset={0,-.21}},
+        x_scale=.49,y_scale=.49,render_layer='air-object'}
+    end
+  end
+  if b.goods then b.goods.visible=b.hull.visible end
+end
+return view

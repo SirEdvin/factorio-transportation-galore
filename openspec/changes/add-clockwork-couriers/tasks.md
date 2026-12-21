@@ -1,5 +1,25 @@
 # Tasks
 
+**Implementation handoff — smoke only.** `python3 -B tools/smoke.py tests/couriers.lua`
+ran the same loop in base and Space Age on 2.1.25 (build 88022). In the early
+carrier probe, native speed 0.05 moved from x = −0.5 to 0.4375 in 20 ticks,
+short of the tile center. Checked same-surface substeps reached the exact
+center and retained a physical car vulnerable to a locomotive. The probe
+confirmed the separate basket survived impact, not full spill recovery.
+
+The packaged trip wound on coal, picked up 12 plates, saved leaving a
+protected junction at tick 615 and resumed at 616. Both editions reported
+one waiting visitor with 49 tiles left, delivered all 12 at tick 902 after a
+slot opened, and returned empty to the winder by 1100. All six phases exited
+0. The base client replayed that scene without a restart or audio; the
+[clip](../../../docs/couriers.gif) adds counters from its own inventory log.
+
+The rows below combine implementation with additional checks. Leave them
+open: no deliberate failed-assertion run, expanded collision, routing, fuel,
+quality, interruption, blueprint, circuit or startup-transition suite,
+multiplayer join, broad regressions, benchmark or extended recovery demo.
+These checks are deferred, not passed. The balance figures are estimates.
+
 ## 1. Carrier feasibility gate
 
 - [ ] 1.1 Reuse or add an isolated Factorio 2.1 harness outside the mod. Document one repeatable invocation for the courier cases below with base-only and Space Age profiles, fresh saves and a cold-reload pass. Prove each profile's engine build, actual mod list and load result; verify the harness rejects a failed assertion.

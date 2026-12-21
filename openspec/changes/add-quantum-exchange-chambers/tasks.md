@@ -1,8 +1,23 @@
 # Tasks
 
+**Implementation handoff — smoke scope only.** Reused `tools/build.py` and
+`tools/smoke.py`. The native feasibility witness in both 2.1.25 profiles
+rejected excess ballast and reversed a 1,000 / 900 kg swap in opposite slots.
+`python3 -B tools/smoke.py tests/quantum.lua` then exercised the implemented
+pair on separate grids in base and Space Age: refusal through tick 440,
+save at 520, cold resume at 521, reciprocal delivery observed at 622,
+40 plates of each type conserved, one pulse per end and staggered rearm
+confirmed at 928. See the [walkthrough](../../../README.md#quantum-exchange-chambers)
+and [continuous base replay](../../../docs/quantum.gif).
+
+Unchecked rows intentionally retain their unperformed acceptance work. Deferred:
+exhaustive rollback/metadata, insertion and quality cases, broader controls,
+lifecycle/disablement, multiplayer, both-client inspection, tuning and benchmarks.
+No parity or idle timing claims. Keep this change active.
+
 ## 1. Prove reversible cargo exchange first
 
-- [ ] 1.1 Add a reusable packaging and isolated Factorio harness outside the mod. Derive ZIP and internal directory from `info.json`, include the root `LICENSE`, and exclude probes and Blender sources. Document and run the same harness in separate base-only and Space Age profiles with private saves, mods and write paths. Require exact active mod lists, engine versions, scenario pass markers and clean exits.
+- [x] 1.1 Add a reusable packaging and isolated Factorio harness outside the mod. Derive ZIP and internal directory from `info.json`, include the root `LICENSE`, and exclude probes and Blender sources. Document and run the same harness in separate base-only and Space Age profiles with private saves, mods and write paths. Require exact active mod lists, engine versions, scenario pass markers and clean exits.
 - [ ] 1.2 Introduce the method's native chamber and counterweight prototypes under `transportation-galore/quantum-exchange/`. On both profiles prove native weight readings, identical slot counts across qualities, independent slot and weight refusal, positive mass, exact 90% acceptance, a just-below rejection and permanent ballast accounting. Verify real inserters retain rejected cargo.
 - [ ] 1.3 Implement and exercise the reversible whole-load transfer on sparse and full inventories, including opposite heavy slots that would overload a direct swap. Compare every original stack and its final owner, tags, durability, ammunition, health, equipment, nested contents, quality and spoilage deadlines where supported. Inject refusal at each movement boundary, verify exact restoration, no stranded staging inventory and one successful retry. Stop for review before continuing if either edition fails the safety proof.
 

@@ -1,0 +1,147 @@
+local plans=require('domesticated-cargo-biters.plans')
+local net=require('domesticated-cargo-biters.network')
+local workers=require('domesticated-cargo-biters.workers')
+local cargo=require('domesticated-cargo-biters.custody')
+local ui={}
+local function allowed(p,action)
+  return p.controller_type~=defines.controllers.spectator and
+    (not p.permission_group or p.permission_group.allows_action(defines.input_action[action]))
+end
+local function access(p,n)
+  return storage.colony.enabled and net.live(n) and p.surface==n.surface and p.force==n.force
+    and allowed(p,'build') and p.force.technologies['tg-cargo-biters'].researched
+end
+local function text(k,...) return {'tg-biter.'..k,...} end
+local function clear(v)
+  if v then for _,draw in ipairs(v.art) do draw.destroy() end end
+end
+local function overlay(p,n,v)
+  for id,edge in pairs(n.edges) do
+    local z=storage.colony.nodes[id]
+    if z and z.entity.valid then
+      table.insert(v.art,rendering.draw_line{surface=n.surface,from=n.entity,to=z.entity,players={p},width=4,
+        color=edge.fault and {1,.16,.03,.9} or {.2,1,.48,.9}})
+      if edge.fault then
+        table.insert(v.art,rendering.draw_text{text='×',surface=n.surface,players={p},scale=2,color={1,.2,.04},
+          target={(n.x+z.x)/2,(n.y+z.y)/2},alignment='center',vertical_alignment='middle'})
+      end
+    end
+  end
+end
+function ui.cancel(p)
+  clear(storage.colony.first[p.index]); storage.colony.first[p.index]=nil
+end
+function ui.link(event,inspect)
+  if event.item~='tg-biter-link' then return end
+  local c,p=storage.colony,game.get_player(event.player_index)
+  local n=#event.entities==1 and c.nodes[event.entities[1].unit_number]
+  local prev=c.first[p.index]
+  ui.cancel(p)
+  if not n or not access(p,n) or not allowed(p,'select_area') then return end
+  if inspect then
+    local v={art={}}
+    overlay(p,n,v)
+    for _,obj in ipairs(v.art) do obj.time_to_live=300 end
+    return
+  end
+  if not prev then
+    local v={art={},node=n}
+    c.first[p.index]=v
+    overlay(p,n,v)
+    table.insert(v.art,rendering.draw_circle{surface=n.surface,target=n.entity,radius=n.half+.3,width=5,players={p},color={1,.72,.1}})
+    p.print(text('next'))
+  elseif prev.node~=n and access(p,prev.node) then
+    local edge=n.edges[prev.node.id]
+    if edge then net.unlink(n,prev.node); p.print(text('unlinked'))
+    else net.link(n,prev.node); p.print(text('linked')) end
+    workers.changed()
+  end
+end
+function ui.close(p)
+  local v=storage.colony.views[p.index]
+  if v then
+    clear(v)
+    if v.root.valid then v.root.destroy() end
+    storage.colony.views[p.index]=nil
+  end
+end
+function ui.open(p,n)
+  ui.close(p)
+  if not n or not access(p,n) or not allowed(p,'open_gui') then return end
+  local root=p.gui.relative.add{type='frame',name='tg_colony',caption=n.entity.localised_name,direction='vertical',
+    anchor={gui=defines.relative_gui_type.container_gui,position=defines.relative_gui_position.right,name=n.entity.name}}
+  local cfg=n.cfg
+  local v={art={},node=n,root=root,cfg=cfg,buttons={}}
+  storage.colony.views[p.index]=v
+  overlay(p,n,v)
+  local function check(k)
+    v[k]=root.add{type='checkbox',state=cfg[k],caption=text(k),tooltip=text(k..'-help')}
+  end
+  local function value(k,label)
+    local line=root.add{type='flow'}
+    line.add{type='label',caption=text(label),tooltip=text(label..'-help')}
+    v[k]=line.add{type='textfield',numeric=true,allow_negative=false,allow_decimal=false,text=tostring(cfg[k])}
+    v[k].style.width=90
+  end
+  if n.role=='nest' then root.add{type='label',caption=text('count',n.population,#n.sleepers)} end
+  if n.role=='unloader' then
+    local quality=script.feature_flags.quality
+    v.item=root.add{type='choose-elem-button',elem_type=quality and 'item-with-quality' or 'item',tooltip=text('stock-help')}
+    if cfg.item then v.item.elem_value=quality and cfg.item or cfg.item.name end
+  end
+  if n.role=='trough' then root.add{type='label',caption=text('food')}
+  elseif n.role~='vent' then
+    if n.role=='loader' then value('wait','wait'); check('emergency')
+    else value('target',n.role=='nest' and 'population' or 'stock') end
+    check('disabled'); check('gate')
+    v.apply=root.add{type='button',style='confirm_button',caption=text('apply')}
+  end
+  root.add{type='label',caption=text('apron')}
+  for id,edge in pairs(n.edges) do
+    local z=storage.colony.nodes[id]
+    if edge.fault and not edge.trial then
+      local button=root.add{type='button',caption=text('trial',z.x,z.y),tooltip=text(edge.fault,z.x,z.y)}
+      v.buttons[#v.buttons+1]={button=button,edge=edge,id=id}
+    end
+  end
+end
+function ui.click(event)
+  local c,p=storage.colony,game.get_player(event.player_index)
+  local v=c.views[p.index]
+  if not v then return end
+  local n=v.node
+  if not access(p,n) or not allowed(p,'open_gui') or p.opened~=n.entity then ui.close(p); return end
+  if v.cfg~=n.cfg then ui.open(p,n); return end
+  if event.element==v.apply then
+    local field=v.wait or v.target
+    local amount=tonumber(field.text)
+    local limit=v.wait and 3600 or n.role=='nest' and 8 or 1000000
+    if not amount or amount>limit or amount<0 then p.print(text('limit',limit)); return end
+    local item=v.item and v.item.elem_value
+    if type(item)=='string' then item={name=item,quality='normal'} end
+    n.cfg=plans.settings(n.role,{target=amount,wait=amount,gate=v.gate.state,disabled=v.disabled.state,
+      emergency=v.emergency and v.emergency.state,item=item})
+    net.wake(n); ui.open(p,n); return
+  end
+  for _,entry in ipairs(v.buttons) do
+    if event.element==entry.button and n.edges[entry.id]==entry.edge and access(p,c.nodes[entry.id]) then
+      net.retry(entry.edge); ui.open(p,n); return
+    end
+  end
+end
+function ui.rescue(event)
+  local p,c=game.get_player(event.player_index),storage.colony
+  if p.controller_type==defines.controllers.remote or not allowed(p,'begin_mining') or not allowed(p,'inventory_transfer') then return end
+  local inv=p.get_main_inventory()
+  if not inv then return end
+  local w=p.selected and c.workers[p.selected.unit_number]
+  if w and w.entity.force==p.force and p.can_reach_entity(w.entity) and not w.leg then
+    workers.recover(w,false,inv); return
+  end
+  for _,o in pairs(c.salvage) do
+    local e=o.entity
+    if o.hidden and e.valid and e.force==p.force and e.surface==p.surface and
+        net.distance(event.cursor_position,e.position)<2 and p.can_reach_entity(e) then cargo.expose(o,inv); return end
+  end
+end
+return ui

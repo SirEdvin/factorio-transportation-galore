@@ -1,0 +1,82 @@
+local view=require('hydraulic-flumes.display')
+local cargo={}
+local crate='tg-flume-crate'
+local chest=defines.inventory.chest
+
+function cargo.helper(n,role)
+  local e=assert(n.surface.create_entity{name='tg-flume-'..role,position={n.x,n.y},force=n.entity.force,
+    create_build_effect_smoke=false})
+  e.operable,e.destructible,e.minable_flag=false,false,false
+  return e
+end
+
+-- Never split an aging batch into more slots than the hold actually has.
+local function batch(slot)
+  local p=slot.prototype
+  local count=math.min(slot.count,p.stack_size,30)
+  if not p.spoil_result then return count end
+  local seen={}
+  while p and not seen[p.name] do
+    if p.stack_size<count then return end
+    seen[p.name]=true
+    p=p.spoil_result
+  end
+  return count
+end
+
+function cargo.load(n)
+  local boat,empty,src,count=n.boat
+  if boat and boat.slot.valid_for_read then return end
+  n.refused=false
+  for i=1,#n.inv do
+    local s=n.inv[i]
+    if s.valid_for_read then
+      if s.name==crate then empty=empty or s
+      elseif not src then
+        count=batch(s)
+        if count then src=s else n.refused=true end
+      end
+    end
+  end
+  if not count or not (boat or empty) then return end
+  if not boat then
+    local box=cargo.helper(n,'float')
+    local inv=box.get_inventory(chest)
+    boat={box=box,id=box.unit_number,inv=inv,slot=inv[2]}
+    if not inv[1].transfer_stack(empty,1) then box.destroy(); return end
+  end
+  boat.slot.transfer_stack(src,count)
+  if not boat.slot.valid_for_read then
+    n.refused=true
+    if not n.boat then
+      assert(empty.transfer_stack(boat.inv[1]))
+      boat.box.destroy()
+    end
+    return
+  end
+  if not n.boat then n.group.free=n.group.free-1 end
+  n.boat=boat
+  n.next_launch=game.tick+60
+  return true
+end
+
+-- Mining already owns the public chest. Transfer each remaining native stack only once.
+function cargo.rescue(n,buffer,stock)
+  local b=n.boat
+  if b then
+    storage.flumes.moving[b.id]=nil
+    view.unschedule(b)
+    if buffer then buffer.transfer_from_inventory(b.inv) end
+  end
+  if b and not b.inv.is_empty() or stock and stock.valid and not stock.is_empty() then
+    local box=assert(n.surface.create_entity{name='tg-flume-salvage',position={n.x,n.y},force=n.force,
+      create_build_effect_smoke=false})
+    box.destructible=false
+    local inv=box.get_inventory(chest)
+    if b then inv.transfer_from_inventory(b.inv); assert(b.inv.is_empty()) end
+    if stock and stock.valid then inv.transfer_from_inventory(stock); assert(stock.is_empty()) end
+    box.force.print({'tg-flume.rescue',n.x,n.y,n.surface.name})
+  end
+  if b then b.box.destroy(); n.boat=nil end
+end
+return cargo

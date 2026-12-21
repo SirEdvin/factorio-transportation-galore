@@ -1,5 +1,19 @@
 # Tasks
 
+**Implementation handoff — smoke only.** The feature, packaging, README and
+client demonstration are implemented. The authorized run is `python3 -B
+tools/smoke.py` on 2.1.25, base and Space Age: two loads crossed powered arms
+and a splitter, saved before the first contact, resumed in a new process,
+stopped at a full output and delivered all 60 plates after it cleared. A
+separate minimal private-slot witness checked inserter exclusion, player access
+flags and a Space Age egg hatch after reload. The base client captured the
+same delivery scene without reload or audio. The project had no earlier method.
+
+Unchecked rows include deferred verification, not approval of unrun checks.
+In particular there is no expanded matrix, performance or sustained-rate
+measurement, exhaustive item/interrupt testing, multiplayer campaign, second
+client edition, or full blueprint, circuit or setting-transition exercise.
+
 ## 1. Establish the playable pieces and prove bucket safety
 
 - [ ] 1.1 Add or reuse a package builder and isolated Factorio harness outside `transportation-galore/`. Document one reproducible matrix invocation for the cases below. Verify a single `info.json`-named versioned ZIP root containing `LICENSE`, no test or editable art files, and separate config, write-data, mods and saves for 2.1.25 base and Space Age. Require the expected active mods, explicit case results and clean exits, including cold runs.
@@ -24,7 +38,7 @@
 
 ## 4. Make the handoff readable
 
-- [ ] 4.1 Create original articulated machinery, suspended buckets, station hopper and junction turntable with editable Blender sources outside the package. Verify one opposing pair in the graphical client at game scale before rendering all directions; inspect coupling alignment, silhouette, shadows and the full/empty distinction.
+- [x] 4.1 Create original articulated machinery, suspended buckets, station hopper and junction turntable with editable Blender sources outside the package. Verify one opposing pair in the graphical client at game scale before rendering all directions; inspect coupling alignment, silhouette, shadows and the full/empty distinction.
 - [ ] 4.2 Drive smooth engine clips and positional sound from stroke transitions. Check a running wave, corner, fork, grid loss, jam, removal and reload in both clients: one latch per successful pair, no stale clips, silent stopped machinery and no per-frame Lua motion. Record a short in-game run showing delivery, blockage and recovery for the implementation PR.
 
 ## 5. Confirm the integrated package
