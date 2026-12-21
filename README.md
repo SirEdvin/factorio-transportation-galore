@@ -266,6 +266,77 @@ recovery. Empty remaining station inventories normally. Re-enable to use the
 remaining assets. Restore your backup before removing the mod or downgrading
 past this feature.
 
+## Hydraulic flumes
+
+[Watch the full collector clear and the same crate return](docs/flumes.gif)
+
+Research **Hydraulic flumes** after Logistics and Fluid handling (50 red and
+green science). One electric pump drives both legs of a water circuit. Feed
+several smelter banks from the same fleet, or load something else on the way
+home. For a short one-way trip, a belt saves water, power and space.
+
+### A loop with a bypass
+
+Each symbol is one tile. Use channels for arrows. Point **P** (pump), **L**
+(loader), **S** (sluice) and **C** (collector) east. At the bottom junction
+use a west-facing channel, not another sluice. Rotate with **R**.
+
+```text
+  pipe
+   │
+ → P → L → S → → C → ↓
+ ↑         ↓         ↓
+ ↑         ↓         ↓
+ ↑         ↓         ↓
+ ↑ ← ← ← ← ← ← ← ← ← ←
+```
+
+1. Connect ordinary water to the **left** of the pump (north here) and
+   supply **60 kW**. Wait for both paths to flow. The 31 tiles cost 124
+   water once; disconnect the pipe if you like. Replacing a tile costs
+   another four water. A second pump on the same connected system stops it.
+2. Put 30 iron ore in L and fill C with 800 copper plates. Add one wooden
+   flume crate to L. Watch it go straight through S and wait at C while
+   water keeps moving. Remove one stack of copper. The ore lands in C and
+   the **same empty** returns around the bottom, through P and past L.
+3. Use inserters to feed L and drain C. The next automatic passage takes
+   the right branch, even for an empty. Replace the middle down arrow of
+   that branch with a south-facing collector to serve a second bank.
+
+Loaders take up to 30 items from one native stack, including partial loads.
+They prefer returning empties. Stored crates launch at most once a second
+when clear; a loaded crate passes through. Collectors take only what fits.
+The remainder stays aboard and queues can reach the fork. Cargo keeps its
+quality and ages normally. A stack that could spoil into more than a slot
+can hold stays at the loader.
+
+* **Sluices** accept from behind. Zero or disconnected virtual **S** alternates
+  available exits, straight first. Red plus green **S > 0** forces straight
+  (**+**); **S < 0** forces right (**−**). A forced crate waits rather than
+  diverting. Change S before it enters the exit, not after. Merging channels
+  take turns between waiting approaches. Only actual passages count.
+* **Covered flumes** need an entrance and aligned exit pointing the same way,
+  up to five tiles center to center. Each intervening tile takes the same
+  time, water and queue space as an open channel. Inspect the mouths for
+  reach and pairing. Surface traffic stays separate.
+* A cut return, missing water or power stops affected traffic. Inspect the
+  pump and sections for the reason. Repair the route and refill new sections.
+  Mine an occupied tile to recover its contents. Check for **Recovered flume
+  cargo** at the reported position after damage or a crossing change; open or
+  mine that crate. Blueprints copy the layout and wires, not the water or stock.
+* Turning off **Hydraulic flumes** in startup settings freezes trips and
+  disables crafting. Mine what you need; surviving crates resume only on
+  working paths after re-enabling. Back up first. Restore the backup rather
+  than opening a populated save with the mod removed.
+
+**Sizing estimate, not a benchmark:** at four tiles/s, 204 travel tiles
+take 51 seconds clear. Budget 52 crates for one 30-item batch/s plus a
+second of slack. With 201 channels, a pump, loader, collector, five pipes and
+an offshore pump, that's 273 iron, 9 copper and 26 wood including crates,
+versus 300 iron for two 100-tile yellow belts. Assume existing grid and equal
+handling; add 6 iron and 3 copper per sluice plus the branch and its station.
+Small batches, shared exits and slow inserters reduce useful throughput.
+
 ## Local testing
 
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
@@ -304,6 +375,13 @@ and reconciles cargo, copper and pellets after the worker returns. Add
 `--demo` for the continuous base client replay without a restart. To rebuild
 its art, use `blender -b -t 3 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
 then `python3 -B art/biters/pack.py "$frames"` with an empty frame directory.
+
+For the flume loop run `python3 -B tools/smoke.py tests/flumes.lua`. This
+primes both paths, disconnects the pipe and saves just past the sluice.
+It checks the blocked collector, unload and empty return in a fresh process.
+Add `--demo` for the continuous graphical replay. Rebuild the art with
+`blender -b -t 3 --python-exit-code 1 -P art/flumes/model.py -- "$frames"`
+and `python3 -B art/flumes/pack.py "$frames"` in an empty frame directory.
 
 The editable [Blender source](art/brigade/model.py) is outside the mod. To
 regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:

@@ -3,6 +3,7 @@ local methods = {
   require('railway-postal-service.control'),
   require('clockwork-couriers.control'),
   require('domesticated-cargo-biters.control'),
+  require('hydraulic-flumes.control'),
 }
 
 local function configure()
