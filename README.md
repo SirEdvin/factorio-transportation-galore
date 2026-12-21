@@ -337,6 +337,155 @@ versus 300 iron for two 100-tile yellow belts. Assume existing grid and equal
 handling; add 6 iron and 3 copper per sluice plus the branch and its station.
 Small batches, shared exits and slow inserters reduce useful throughput.
 
+## Magnetic freight rails
+
+Send an addressed shell down one lane and bring it back empty on another.
+Research **Magnetic freight rails** after Robotics and Electric energy
+accumulators with red, green and blue science. Use its own guideways, not
+train tracks. [Watch the shuttle brake at a full receiver](docs/magnetic.gif).
+
+### Build the 50-ore shuttle
+
+1. Put two 3×3 stations **16 tiles center to center** on a powered grid.
+   Face A east and B west. Looking out from either station, the left socket
+   sends and the right receives. Open A and set **Loader**, address **A**,
+   send to **B**. Set B to **Receiver**, address **B**. Apply each change.
+2. Fill the north and south rows of the gap as shown, leaving the middle
+   row empty. Each lane is 13 pieces long. Rotate **every** piece to point
+   along its lane. Power all four coils. Hover over each coil or address
+   switch and press **Ctrl+Shift+M** to set it. Leave other addresses unset.
+
+   ```text
+   A    Boost 12 → 5 straights → B: Straight → 5 straights → Brake 0    B
+   A    Brake 0  ← 5 straights ← A: Straight ← 5 straights ← Boost 18   B
+   ```
+
+3. Before loading, fill B with 800 copper plates. Give A **one magnetic
+   freight shell and 50 iron ore**. The shell launches after batching,
+   coasts through the switch and stops in B's free berth. The ore stays
+   aboard. Remove 100 copper to free a slot: B gets 50 ore and the same
+   empty shell heads back to A. Feed more ore at A and unload B with
+   ordinary inserters to repeat. No wires needed.
+
+The public chest has eight slots. Wire it to a feeding inserter to meter
+stock; it doesn't count the sealed shell or its four cargo slots. A loader
+dispatches when full or after two seconds from the first cargo, on its next
+service check. It needs charge, a booster at the exit and a route to the
+right address. The empty leg must reach the original loader, not a copy.
+Blueprint both lanes and stations with their inserters and wires, rotate
+the whole layout together, then supply power, a new shell and stock. Copies
+keep settings, not live trips. Empty a berth before changing role or address.
+
+### Plan for a stop
+
+* **Alt** shows addresses and coil targets. Reopen the loader after applying
+  settings. Choose an item and count or use the docked load. Compare **Loaded
+  run** and **Empty return**. Labels show speed, limit and how many full
+  brake tiles it takes to stop. The preview assumes full charge and clear
+  traffic unless you simulate denial at the first junction or berth. Warnings
+  do **not** prevent launch.
+* Switches route A–H straight or right. Merges accept traffic from behind
+  and the left; crossings keep both directions straight. Keep elbows and
+  turning switches at or below 30 tiles/s. For up to 75 tiles/s, use the
+  45° arcs to join diagonals at matching corners. Match arrows, force and
+  surface. A missing rule, gap or loop prevents departure; there is no detour.
+* This single-shell example needs no conflicting entry. **Before sharing a
+  line**, place enough consecutive brake coils immediately before each
+  conflict on every approach. Give them a nonzero through speed for clear
+  traffic; denial makes them aim for a stop. A waiting shell needs charge
+  to restart. Use zero at the station throat; a premature stop elsewhere
+  needs a retune to Boost. Free a blocked exit or collect a stopped shell
+  to break a circular queue.
+* Each launch costs 325 kJ. Coasting is passive. A coil can add up to 2.4 MJ
+  from 3 MJ charge or remove up to 2.4 MJ even without power. Brakes can
+  return a quarter of removed energy, limited by free space in a 600 kJ
+  bank. The station catch absorbs just 32 kJ. Heavier loads need more
+  braking at the same speed. Check both legs before raising speeds.
+* **Derailments can hurt friendly players and buildings.** Keep the runout
+  clear. On clear ground press **Ctrl+Shift+M** and select **Retire & collect**
+  for stopped shells or wrecks. No power needed. Cargo goes to your character
+  on that surface or the platform hub. Make space and retry for leftovers.
+  A destroyed shell is not refunded.
+* Back up before changing startup settings. Turning off **Magnetic freight
+  rails** retires trips for collection and leaves equipment mineable. Turning
+  it back on won't replay them. To uninstall or downgrade, restore a backup.
+
+**Sizing estimate, not a benchmark:** for two straight 60-tile lanes, use
+112 guideways, three boosts to 60 and three brakes to zero outbound, one
+of each on return, two stations and one shell. With 50 ore every 12.5 s
+and demand for all recovered power, `(12 + 0.65 − 2.4) MJ / 50 = 205 kJ/item`.
+That's the [design target](openspec/changes/add-magnetic-freight-rails/design.md)
+for 44 four-item robots with two dedicated ports and identical handling,
+not a guarantee of sustained rate or savings on a shared grid.
+
+## Quantum exchange chambers
+
+[Watch the two workshops exchange plates](docs/quantum.gif)
+
+After researching logistic robotics, processing units and accumulators,
+research **Quantum exchange** with red, green and blue science.
+Each 3×3 chamber is an ordinary inserter-accessible inventory with **eight slots
+and a 1,000 kg limit**. The rings swap everything, not just the requested item.
+Use filtered unloading so the return load doesn't go back into the supply line.
+
+### Trade across a canal
+
+1. Put two normal chambers **nine tiles apart, center to center**. Supply
+   1 MW to each. The two grids needn't connect. Open each chamber, enter
+   **0427**, set **Minimum kg** to **40**, leave the item and signal blank/off,
+   and click **Apply settings**. No wiring is needed.
+2. Load **40 iron plates** on the left and **40 copper plates** on the right.
+   Each side needs 3.6 MJ. The cyan bar shows its 10 MJ capacitor. Once both
+   can pay, the rings accelerate for three seconds. To interrupt, mark one
+   chamber for deconstruction **away from construction robots**. The rings
+   stop without a flash or debit. Cancel the mark to start a fresh spin.
+3. On the flash, the left has 40 copper and the right has 40 iron. Nothing
+   bounces back. Unload the copper, wait at least 18 ticks, then put in the
+   next 40 iron. Do the reverse at the other end. Each request must go false
+   and then true; the low periods don't need to overlap.
+
+Frequency **0000** is untuned. Exactly two built chambers on one surface and
+force can use a frequency. On **!**, check the coordinates in the panel and
+retune the extra member. Blueprints and settings paste copy the controls,
+not energy, cargo or an exchange in progress. Ghosts don't count until built.
+Incoming changes and spoilage still apply during the spin: the **actual**
+loads must qualify at delivery. An interruption never buys a rearm.
+
+**Balance and power.** Both loads must have positive mass and the lighter
+must be at least 90% of the heavier. The pair pays 10 kJ per tile per combined
+kg at perfect balance. The multiplier rises to 1.25× at 97.5%, 1.5× at 95%,
+2× at 92.5% and 3× at 90%, interpolating between those points. Each end pays
+half, less 5% per building quality level (up to 25%); better chambers also
+charge faster. Stored power works in a blackout. For expensive trips the
+chambers bank excess locally for this pair only. Interference pauses that
+credit; losing or retuning a partner forfeits the excess, not the charge in
+the surviving capacitor. For one-way deliveries, robots avoid paying for a
+return load. See the [40-tile estimate](openspec/changes/add-quantum-exchange-chambers/design.md),
+not a measured comparison.
+
+**Controls.** Enabled checks are ANDed: item quantity across qualities,
+minimum mass and a positive letter signal (sum of red and green). With none
+selected, any nonempty load requests a trade. For permanent ballast, leave
+nine 10 kg counterweights at each end. Set both gates to **G > 0**, add ten
+iron plates on one side and raise G at both ends. That's 100 kg against 90 kg;
+all 190 kg are billed. Lower G at each end after delivery, remove the plates,
+load the next batch and raise G again. Hold changes through a sample (every
+18 ticks). Mass alone won't reset while enough ballast remains.
+
+* **Red** reports **L/P** local/partner grams, **D** local minus partner grams,
+  **E** equilibrium in hundredths of a percent, **F** local funding percent,
+  **A/B** local/partner armed requests, **I** interference and **S** success
+  for one tick. Enable local contents here if needed.
+* **Green** can report partner items by quality. Enable this in the exchange
+  panel, not the chest's vanilla readout. Reverse the two outputs with the
+  last checkbox. An unavailable partner clears remote readings at the next
+  sample. Neither end forwards arbitrary wire inputs.
+
+Back up before changing startup settings. Disabling **Quantum exchange chambers**
+stops exchanges, power draw and outputs. Remove cargo and mine existing chambers
+normally. After re-enabling, let each request go low before loading again.
+Restore the pre-upgrade save rather than uninstalling or downgrading in place.
+
 ## Local testing
 
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
@@ -382,6 +531,21 @@ It checks the blocked collector, unload and empty return in a fresh process.
 Add `--demo` for the continuous graphical replay. Rebuild the art with
 `blender -b -t 3 --python-exit-code 1 -P art/flumes/model.py -- "$frames"`
 and `python3 -B art/flumes/pack.py "$frames"` in an empty frame directory.
+
+Run `python3 -B tools/smoke.py tests/magnetic.lua` for the shuttle above in
+both profiles. It restarts during the loaded coast, checks the brake and
+full receiver, then reconciles the ore, copper and returning shell. Add
+`--demo` for the continuous base client replay. Rebuild the art with
+`blender -b -t 3 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
+and `python3 -B art/magnetic/pack.py "$frames"` in an empty frame directory.
+
+Run `python3 -B tools/smoke.py tests/quantum.lua` for the canal trade in both
+profiles. The fixture also wires readouts, marks and restores the partner,
+restarts mid-spin, checks one swap and both pulses, then staggers the resets
+using the same plates. Add `--demo` for the continuous base client replay.
+Regenerate the art in an empty frame directory with
+`blender -b -t 3 --python-exit-code 1 -P art/quantum/model.py -- "$frames"`
+and `python3 -B art/quantum/pack.py "$frames"`.
 
 The editable [Blender source](art/brigade/model.py) is outside the mod. To
 regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:

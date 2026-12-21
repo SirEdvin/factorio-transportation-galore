@@ -4,6 +4,8 @@ local methods = {
   require('clockwork-couriers.control'),
   require('domesticated-cargo-biters.control'),
   require('hydraulic-flumes.control'),
+  require('magnetic-freight-rails.control'),
+  require('quantum-exchange.control'),
 }
 
 local function configure()
