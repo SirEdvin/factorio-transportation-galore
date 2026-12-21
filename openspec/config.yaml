@@ -1,1 +1,18 @@
 schema: spec-driven
+
+context: |
+  Transportation Galore adds fun alternatives to the main transport network.
+  Balance each method against logistic robots or belts, whichever fits the trip better.
+  At equal distance and throughput, aim for similar construction materials and energy per delivery for robots,
+  or the material cost of enough belts to serve the route.
+  Expect small installations. When nothing is built or all units are idle, the impact on UPS should be negligible.
+
+rules:
+  proposal:
+    - Describe what makes the method fun at equal cost. Name the comparison and explain any departure from these principles.
+  design:
+    - Show a worked cost comparison for a representative route. For fluids or players, explain the equivalent load.
+  specs:
+    - Cover active use, no units built and all units idle in the performance criteria.
+  tasks:
+    - Benchmark a small working setup. Compare update time for both unused cases against the same factory without the feature.
