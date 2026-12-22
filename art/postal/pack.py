@@ -13,53 +13,52 @@ def frame(name):
     im = Image.open(src / (name+'.png')).convert('RGBA')
     left, top, right, bottom = im.getbbox()
     assert left and top and right < im.width and bottom < im.height, name
-    if name == 'stowed':
-        # Leave daylight between adjacent sacks. Seat each within its one-tile pan.
-        small = im.resize((108,108), Image.Resampling.LANCZOS)
+    if name == 'bag':
+        # Keep a loaded pair inside the gap between adjacent running lines.
+        small = im.resize((100,100), Image.Resampling.LANCZOS)
         im = Image.new('RGBA', im.size)
-        im.paste(small, (10,10))
-        assert im.getchannel('A').point(lambda a: 255 if a>12 else 0).getbbox()[0] >= 32
-    if name in ('bag', 'stowed'):
+        im.alpha_composite(small, (14,14))
+        mask = im.getchannel('A').filter(ImageFilter.GaussianBlur(3))
         contact = Image.new('RGBA', im.size)
-        ImageDraw.Draw(contact).ellipse((30,72,105,107), fill=(12,7,3,155))
-        im = Image.alpha_composite(contact.filter(ImageFilter.GaussianBlur(4)), im)
+        contact.paste((19,10,5,170), (3,6,131,134), mask)
+        im = Image.alpha_composite(contact, im)
     return im
 
 
 def shadow(name):
     mask = Image.new('L', (384,384))
     draw = ImageDraw.Draw(mask)
-    # Allow for the pressure hoses behind the east-facing cylinders. Subtract
-    # the same 28 HR pixels from the placement offset in display.pose.
-    center = 192 if name in ('base','tower') else 220
     for polygon in json.loads((src / (name+'.json')).read_text()):
-        draw.polygon([(center+64*x,192+64*y) for x,y in polygon], fill=103)
+        draw.polygon([(192+64*x,192+64*y) for x,y in polygon], fill=103)
     assert all(3 < v < 381 for v in mask.getbbox()), name
     image = Image.new('RGBA', (192,192))
     image.putalpha(mask.filter(ImageFilter.GaussianBlur(1.3)).resize(image.size))
     return image
 
 
-for name in ['base', 'bag', 'stowed', 'rack', 'tower']:
+for name in ['base', 'bag', 'tower']:
     frame(name).save(out / (name+'.png'))
 for name in ['base', 'tower']:
     shadow(name).save(out / (name+'-shadow.png'))
 for d in 'nesw':
     for draw, size, suffix in [(frame,384,''),(shadow,192,'-shadow')]:
-        sheet = Image.new('RGBA', (9*size, 4*size))
-        for i in range(34):
-            sheet.paste(draw(d+str(i)), (i%9*size, i//9*size))
+        sheet = Image.new('RGBA', (9*size, size))
+        for i in range(9):
+            sheet.paste(draw(d+str(i)), (i*size, 0))
         sheet.save(out / (d+suffix+'.png'))
 
 icon = Image.new('RGBA', (448,448))
 icon.alpha_composite(frame('base'), (72,176))
-icon.alpha_composite(frame('e8'), (94,48))
-icon.alpha_composite(frame('bag'), (243,148))
+icon.alpha_composite(frame('e8'), (56,48))
+icon.alpha_composite(frame('bag'), (238,183))
 icon.crop(icon.getbbox()).resize((64,64), Image.Resampling.LANCZOS).save(out/'station.png')
-icon = frame('rack')
-for i in [-1,1,3]:
-    icon.alpha_composite(frame('stowed'), (96, 96+i*32))
-icon = icon.rotate(-53, expand=True, resample=Image.Resampling.BICUBIC)
+# Positive local x faces the right side of north-facing stock.
+rail = frame('rack')
+rail.transpose(Image.Transpose.ROTATE_90).save(out/'rack.png')
+frame('bag').transpose(Image.Transpose.ROTATE_90).save(out/'stowed.png')
+icon = rail.copy()
+icon.alpha_composite(frame('bag'), (143,139))
+icon = icon.rotate(24, expand=True, resample=Image.Resampling.BICUBIC)
 icon.crop(icon.getbbox()).resize((64,64), Image.Resampling.LANCZOS).save(out/'wagon.png')
 mark = Image.new('RGBA', (128,128))
 draw = ImageDraw.Draw(mark)

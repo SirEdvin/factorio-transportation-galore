@@ -2,8 +2,8 @@ local net = require('railway-postal-service.network')
 local display = require('railway-postal-service.display')
 local cargo = {}
 
-function cargo.helper(e, kind)
-  local helper = assert(e.surface.create_entity{name='tg-postal-'..kind, position=e.position,
+function cargo.helper(e)
+  local helper = assert(e.surface.create_entity{name='tg-postal-rack', position=e.position,
     force=e.force, create_build_effect_smoke=false})
   helper.destructible, helper.operable, helper.minable_flag = false, false, false
   return helper
@@ -50,31 +50,36 @@ function cargo.spoil(t)
   end
 end
 
-function cargo.exchange(a, w)
-  if not net.covered(w, a.address) or not w.rack.valid then return end
-  local send = a.mode=='send'
-  if a.slot.valid_for_read ~= send then return end
-  for i=1,4 do
-    local slot = w.slots[i]
-    if (send and not slot.valid_for_read) or (not send and w.mail[i]==a.address and
-        slot.valid_for_read and (not a.filter or slot.name==a.filter)) then
-      if not slot.swap_stack(a.slot) then return end
-      w.mail[i] = send and a.address or nil
-      a.remaining = 30000
-      a.drive.electric_buffer_size = 500
-      a.drive.energy = 0
-      w.rack.teleport(w.entity.position)
-      cargo.update(w)
-      return true
-    end
-  end
+-- First slot of the physical right or left pair. Train velocity can reverse.
+function cargo.side(e, point, center)
+  local angle = e.orientation*2*math.pi
+  local pos = center or e.position
+  local lateral = (point.x-pos.x)*math.cos(angle) + (point.y-pos.y)*math.sin(angle)
+  if lateral > .04 then return 1 end
+  if lateral < -.04 then return 3 end
+end
+
+function cargo.matches(a, w, i)
+  local slot = w.slots[i]
+  if a.mode=='send' then return not slot.valid_for_read end
+  return w.mail[i]==a.address and slot.valid_for_read and (not a.filter or slot.name==a.filter)
+end
+
+function cargo.exchange(a, w, i)
+  if not w.slots[i].swap_stack(a.slot) then return end
+  w.mail[i] = a.mode=='send' and a.address or nil
+  -- Inserters can empty the station before the hook has returned.
+  a.received = a.mode=='receive'
+  a.remaining = display.reset_ticks
+  w.rack.teleport(w.entity.position)
+  cargo.update(w)
 end
 
 function cargo.retrieve(player, w, shown, revision)
   local i = shown.index
   if w.revision ~= revision or not w.rack.valid or not w.mail[i] then return end
   local src = w.slots[i]
-  local inv = player.get_main_inventory()
+  local inv = player.character.get_main_inventory()
   if not inv or not src.valid_for_read or src.name~=shown.item or src.count~=shown.count
     or src.quality.name~=shown.quality then return end
   local dest = inv.find_empty_stack{name=src.name,quality=src.quality.name}
@@ -111,18 +116,25 @@ function cargo.remove(n, buffer)
     net.warn(n, true)
     if n.rack.valid then
       if n.entity.valid then n.rack.teleport(n.entity.position)
-      elseif not n.slots.is_empty() then
+      elseif next(n.sides) or not n.slots.is_empty() then
         -- A delayed destruction notice provides no final position. Point at the actual drop.
         local box = n.rack
         box.force.print({'tg-postal.recovered',box.position.x,box.position.y,box.surface.name})
       end
+      if next(n.sides) then
+        -- All four slots can be occupied. Keep both kits retryable separately from mail.
+        local box = cargo.helper(n.rack)
+        for _, quality in pairs(n.sides) do
+          assert(box.insert{name='tg-postal-rack-kit',quality=quality,count=1}==1)
+        end
+        cargo.drop(box,buffer)
+      end
       cargo.drop(n.rack, buffer)
     end
   else
-    if n.drive.valid then n.drive.destroy() end
     -- Native mining already collects the public slot. Death does not.
     if not buffer and n.entity.valid and n.slot.valid_for_read then
-      local box = cargo.helper(n.entity, 'rack')
+      local box = cargo.helper(n.entity)
       assert(box.get_inventory(defines.inventory.chest)[1].swap_stack(n.slot))
       cargo.drop(box)
     end

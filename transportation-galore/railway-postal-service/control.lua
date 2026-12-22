@@ -5,13 +5,18 @@ local track = require('railway-postal-service.track')
 local ui = require('railway-postal-service.gui')
 local enabled = settings.startup['tg-enable-railway-postal-service'].value
 local ev = defines.events
-local wagon, arm = 'tg-postal-wagon','tg-postal-station'
+local kit, arm = 'tg-postal-rack-kit','tg-postal-station'
+local supported, vehicles = {}, {}
+for _, name in ipairs(require('railway-postal-service.hosts')) do
+  supported[name] = true
+  vehicles[#vehicles+1] = {filter='name',name=name}
+end
 
 local function recipes(force)
   local tech = force.technologies['tg-railway-postal-service']
   tech.enabled = enabled
   force.recipes[arm].enabled = enabled and tech.researched
-  force.recipes[wagon].enabled = enabled and tech.researched
+  force.recipes[kit].enabled = enabled and tech.researched
 end
 
 local function configure()
@@ -30,7 +35,6 @@ local function configure()
         if changed then
           n.near = {}
           p.active[id] = enabled and n.remaining>0 and n or nil
-          n.drive.energy = 0
         end
         display.pose(n,next(n.near)~=nil)
       end
@@ -41,7 +45,7 @@ end
 
 local function reject(e, event)
   local player = event.player_index and game.get_player(event.player_index)
-  local box = cargo.helper(e,'rack')
+  local box = cargo.helper(e)
   local inv = box.get_inventory(defines.inventory.chest)
   if event.consumed_items then
     for i=1,#event.consumed_items do
@@ -58,11 +62,56 @@ local function reject(e, event)
   cargo.drop(box,player and player.get_main_inventory())
 end
 
+local function bind(n)
+  local p = storage.postal
+  n.registration = script.register_on_object_destroyed(n.entity)
+  p.nodes[n.id], p.registrations[n.registration] = n,n
+  track.listen()
+end
+
+local function fit(player,e,stack,point)
+  local p = storage.postal
+  if not p.enabled or not e or not e.valid or not supported[e.name]
+    or player.controller_type~=defines.controllers.character or e.force~=player.force
+    or player.physical_surface~=e.surface or not player.can_reach_entity(e) or not e.operable
+    or e.speed~=0 or e.to_be_deconstructed() or not ui.allowed(player,'build')
+    or not ui.allowed(player,'select_area') or not stack or not stack.valid_for_read or stack.name~=kit then return end
+  -- The selectable body is offset from the track under the wheels.
+  local bounds = e.selection_box
+  local side = cargo.side(e,point,{x=(bounds.left_top.x+bounds.right_bottom.x)/2,
+    y=(bounds.left_top.y+bounds.right_bottom.y)/2})
+  local n = p.nodes[e.unit_number]
+  if not side or (n and n.sides[side]) then return end
+  if not n then
+    local box = cargo.helper(e)
+    n = {entity=e,id=e.unit_number,scope=net.scope(e.force,e.surface),art={},sides={},
+      rack=box,slots=box.get_inventory(defines.inventory.chest),mail={},revision=0}
+    n.scope.wagons[n.id], p.wagons = n, p.wagons+1
+    bind(n)
+  end
+  n.sides[side] = stack.quality.name
+  stack.clear()
+  cargo.update(n)
+  return n
+end
+
+script.on_event(ev.on_player_selected_area,function(event)
+  if event.item~=kit then return end
+  local player = game.get_player(event.player_index)
+  local stack = player.cursor_stack
+  local area = event.area
+  if #event.entities~=1 or area.left_top.x~=area.right_bottom.x or area.left_top.y~=area.right_bottom.y
+    or not stack or not stack.valid_for_read or stack.quality.name~=event.quality
+    or not fit(player,event.entities[1],stack,area.left_top) then
+    player.print({'tg-postal.'..(enabled and 'fit-refused' or 'off')})
+  end
+end)
+
 local function build(event)
   local e, p = event.destination or event.entity, storage.postal
   if not e.valid then return end
-  if e.name~=arm and e.name~=wagon then
-    if e.name=='tg-postal-drive' or e.name=='tg-postal-rack' then e.destroy()
+  if e.name~=arm then
+    if e.name=='tg-postal-rack' then e.destroy()
     else track.built(e) end
     return
   end
@@ -72,40 +121,32 @@ local function build(event)
   if event.source then
     local source = p.nodes[event.source.unit_number]
     tag = source and net.export(source)
-    if e.name==arm then e.get_inventory(defines.inventory.chest).clear() end
+    e.get_inventory(defines.inventory.chest).clear()
   end
   local n = {entity=e,id=id,scope=net.scope(e.force,e.surface),art={}}
-  if e.name==wagon then
-    n.rack = cargo.helper(e,'rack')
-    n.slots = n.rack.get_inventory(defines.inventory.chest)
-    n.mail, n.revision = {}, 0
-    n.scope.wagons[id], p.wagons = n, p.wagons+1
-    net.import(n,tag)
-    display.rack(n)
-  else
-    local cfg = net.settings(tag) or {mode='send',high=p.elevated[event.player_index]}
-    local target = track.target(e,cfg.high)
-    if not target then reject(e,event); return end
-    e.rotatable = false
-    n.slot = e.get_inventory(defines.inventory.chest)[1]
-    n.drive = cargo.helper(e,'drive')
-    n.drive.energy, n.remaining = 0, 0
-    net.assign(n,cfg)
-    track.place(n,target)
-    p.arms[id] = n
-    if n.mode=='receive' then net.refresh(n.scope) end
-  end
-  n.registration = script.register_on_object_destroyed(e)
-  p.nodes[id], p.registrations[n.registration] = n,n
-  track.listen()
+  local cfg = net.settings(tag) or {mode='send',high=p.elevated[event.player_index]}
+  local target = track.target(e,cfg.high)
+  if not target then reject(e,event); return end
+  e.rotatable = false
+  n.slot = e.get_inventory(defines.inventory.chest)[1]
+  n.remaining = 0
+  net.assign(n,cfg)
+  track.place(n,target)
+  p.arms[id] = n
+  if n.mode=='receive' then net.refresh(n.scope) end
+  bind(n)
 end
 
 local function remove(n, buffer)
   if not n then return end
   local p = storage.postal
   p.nodes[n.id], p.registrations[n.registration] = nil,nil
+  for index, v in pairs(p.views) do
+    if v.node==n then ui.close(game.get_player(index)) end
+  end
   if n.rack then
     p.wagons, n.scope.wagons[n.id] = p.wagons-1,nil
+    for _, a in pairs(p.active) do a.near[n.id]=nil end
     net.assign(n,nil)
   else
     p.arms[n.id], p.active[n.id] = nil,nil
@@ -118,13 +159,23 @@ local function remove(n, buffer)
   track.listen()
 end
 
+function ui.detach(n, side, inventory)
+  local quality = n.sides[side]
+  if not quality or n.entity.speed~=0 or n.entity.to_be_deconstructed()
+    or n.slots[side].valid_for_read or n.slots[side+1].valid_for_read
+    or not inventory or inventory.insert{name=kit,quality=quality,count=1}~=1 then return false end
+  n.sides[side] = nil
+  if next(n.sides) then cargo.update(n) else remove(n) end
+  return true
+end
+
 -- Extend existing name-filtered handlers without sending postal clones to other methods.
 local function register(event, handler, extra)
   local previous = script.get_event_handler(event)
   local filters = script.get_event_filter(event) or {}
   local other = {}
   for _, f in pairs(filters) do if f.name then other[f.name]=true end end
-  for _, name in ipairs{arm,wagon} do filters[#filters+1]={filter='name',name=name} end
+  filters[#filters+1]={filter='name',name=arm}
   for _, filter in ipairs(extra or {}) do filters[#filters+1]=filter end
   script.on_event(event, function(data)
     local e = data.source or data.entity
@@ -134,11 +185,10 @@ local function register(event, handler, extra)
 end
 for _, event in ipairs{ev.on_built_entity,ev.on_robot_built_entity,ev.on_space_platform_built_entity,
     ev.script_raised_built,ev.script_raised_revive} do register(event,build,{{filter='rail'}}) end
-register(ev.on_entity_cloned,build,{{filter='name',name='tg-postal-rack'},{filter='name',name='tg-postal-drive'},
-  {filter='rail'}})
+register(ev.on_entity_cloned,build,{{filter='name',name='tg-postal-rack'},{filter='rail'}})
 for _, event in ipairs{ev.on_player_mined_entity,ev.on_robot_mined_entity,ev.on_space_platform_mined_entity,
     ev.on_entity_died,ev.script_raised_destroy} do
-  register(event,function(data) remove(storage.postal.nodes[data.entity.unit_number], data.buffer) end)
+  register(event,function(data) remove(storage.postal.nodes[data.entity.unit_number], data.buffer) end,vehicles)
 end
 
 local function also(event, fn)
@@ -184,13 +234,13 @@ register(ev.script_raised_teleported,function(event)
     for _, a in pairs(storage.postal.arms) do a.near[n.id]=nil end
   else
     track.detach(n)
-    n.drive.teleport(n.entity.position)
     local target = track.target(n.entity,n.high)
     if target then track.place(n,target) else display.pose(n) end
   end
-end)
+end,vehicles)
 
 local function blueprint(e,plan,index)
+  if e.name~=arm then return end
   local n = storage.postal.nodes[e.unit_number]
   local tag = n and net.export(n)
   if tag then plan.set_blueprint_entity_tag(index,'tg_postal',tag) end
