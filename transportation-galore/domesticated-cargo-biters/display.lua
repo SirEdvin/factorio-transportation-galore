@@ -23,10 +23,13 @@ end
 function display.worker(w)
   local u=w.entity
   if not u.valid then return end
-  local name,amount
+  local name,second,lines=nil,nil,{}
   if w.bag then
-    amount=w.bag.get_item_count()
-    for i=1,#w.bag do if w.bag[i].valid_for_read then name=w.bag[i].name; break end end
+    for _,f in pairs(w.bag.get_contents()) do
+      if not name then name=f.name elseif f.name~=name then second=f.name end
+      local quality=script.feature_flags.quality and (',quality='..f.quality) or ''
+      lines[#lines+1]='[item='..f.name..quality..'] × '..f.count
+    end
   end
   local tired=w.energy<=0
   local pose=tired and (name and 'spent' or 'tired') or name and 'haul' or 'walk'
@@ -39,11 +42,16 @@ function display.worker(w)
   w.body.animation='tg-biter-'..pose
   w.body.animation_speed=w.leg and (tired and .15 or name and .52 or .31) or 0
   if w.badge then w.badge.destroy(); w.badge=nil end
+  if w.second then w.second.destroy(); w.second=nil end
   if name then
-    w.badge=rendering.draw_sprite{sprite='item/'..name,target={entity=u,offset={0,back-(tired and .33 or .38)}},
-      surface=u.surface,x_scale=.39,y_scale=.39,render_layer='entity-info-icon'}
+    local function badge(item,x)
+      return rendering.draw_sprite{sprite='item/'..item,target={entity=u,offset={x,back-(tired and .33 or .38)}},
+        surface=u.surface,x_scale=.39,y_scale=.39,render_layer='entity-info-icon'}
+    end
+    w.badge=badge(name,second and -.19 or 0)
+    if second then w.second=badge(second,.19) end
   end
-  u.custom_status={label={'tg-biter.status',math.floor(w.energy),name and ('[item='..name..'] × '..amount) or ''},
+  u.custom_status={label={'tg-biter.status',math.floor(w.energy),table.concat(lines,'  ')},
     diode=w.alert and defines.entity_status_diode.red or defines.entity_status_diode.green}
 end
 return display

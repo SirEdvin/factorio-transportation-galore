@@ -61,6 +61,7 @@ local function collapse(b,cause)
 end
 local function ready(b)
   b.action,b.timer,b.engaged,b.service=nil,nil,nil,nil
+  b.target,b.duration=nil,nil
   if b.joules<5000 then collapse(b,'exhausted'); return end
   b.ready=true
   wake(b)
@@ -102,7 +103,11 @@ local function service(b,elapsed)
     return
   end
   if n.winder then
-    local missing=320000-b.joules
+    -- Finish a booked wind at its original price and pace, even across research.
+    -- An old save has a timer but no explicit terms.
+    local target=b.target or (b.timer and 320000 or n.spring)
+    local duration=b.duration or (b.timer and 120 or n.ticks)
+    local missing=target-b.joules
     if missing<=0 then leave(b); return end
     local available=drive.energy(n)
     if not b.timer then
@@ -110,14 +115,15 @@ local function service(b,elapsed)
         if pass then leave(b) else stop(b,'power') end
         return
       end
+      b.target,b.duration=target,duration
       b.timer,b.allowance,b.action=0,pass and math.min(missing,available) or missing,'wind'
       state(b,'working')
       return
     end
     if not elapsed then return end
     local want=pass and math.min(b.allowance,missing) or missing
-    local amount=math.min(available,math.floor(want/(120-b.timer)))
-    if b.timer==119 then amount=math.min(want,available) end
+    local amount=math.min(available,math.floor(want/(duration-b.timer)))
+    if b.timer==duration-1 then amount=math.min(want,available) end
     if available<=0 then
       if pass then leave(b) else stop(b,'power') end
       return
@@ -127,11 +133,11 @@ local function service(b,elapsed)
     b.joules,b.allowance=b.joules+amount,want-amount
     if n.cfg.spring or n.cfg.flywheel then net.update(n) end
     b.timer=b.timer+1
-    display.tool(n,b.timer/120)
-    if b.timer==120 then
-      if b.joules>=320000 or pass then
+    display.tool(n,b.timer/duration)
+    if b.timer==duration then
+      if b.joules>=target or pass then
         leave(b)
-      else b.timer=119; stop(b,'power') end
+      else b.timer=duration-1; stop(b,'power') end
     end
   else
     if b.timer then
@@ -161,7 +167,7 @@ end
 local function dock(b,n)
   wake(b)
   n.visitor,b.dock,b.service=b,n,n
-  if n.winder then poll(n,true); n.launch=nil end
+  if n.winder then poll(n,true); n.launch,n.target,n.duration=nil,nil,nil end
   b.dir=n.entity.direction/4
   service(b,false)
   if n.entity.valid then net.update(n) end
@@ -293,6 +299,7 @@ function traffic.wind(b)
   end
   if b.state=='moving' or b.action or b.service then return end
   display.alert(b,true)
+  b.target=320000*cfg.factor(b.entity.force,'range')
   b.rising,b.cause,b.ready,b.action,b.timer=b.cause~=nil,nil,nil,'hand',0
   wake(b)
   state(b,'working')
@@ -317,7 +324,7 @@ local function crank(b)
     if b.progress==0 then release(b,b.to); b.to,b.progress,b.interrupted=nil,nil,nil end
   end
   if b.timer>=180 then
-    b.joules=320000
+    b.joules=b.target or 320000
     if b.dock then net.update(b.dock) end
     ready(b)
   end
@@ -387,7 +394,7 @@ function traffic.add(b,launch)
   b.slot=b.box.get_inventory(defines.inventory.chest)[1]
   state(b,'parked')
   local n=instruction(b,b.key)
-  if launch then b.joules=320000; ready(b)
+  if launch then b.joules=launch; ready(b)
   elseif n and n.winder and storage.couriers.enabled then dock(b,n) end
 end
 
@@ -412,7 +419,7 @@ function traffic.plate(n)
 end
 function traffic.watch(n)
   if n.winder then
-    local watch=drive.energy(n)<640000 or n.visitor or n.cfg.mode=='wire' or n.cfg.mode=='deploy' or n.cfg.reserve
+    local watch=drive.energy(n)<2*n.spring or n.visitor or n.cfg.mode=='wire' or n.cfg.mode=='deploy' or n.cfg.reserve
     poll(n,watch and live(n))
   end
 end
@@ -432,23 +439,26 @@ function traffic.slow(t,build)
       if n.slot then wake(n)
       else
         drive.charge(n)
-        local item=cfg.mode(n)=='deploy' and not n.grid.owners[n.key] and drive.energy(n)>=320000 and drive.reserve(n)
+        local target=n.target or (n.launch and 320000 or n.spring)
+        local duration=n.duration or (n.launch and 120 or n.ticks)
+        local item=cfg.mode(n)=='deploy' and not n.grid.owners[n.key] and drive.energy(n)>=target and drive.reserve(n)
         local x,y=ahead(n.x,n.y,n.entity.direction/4)
         if item and not n.grid.owners[key(x,y)] and open(n.entity,x,y) and open(n.entity,n.x,n.y) then
+          n.target,n.duration=target,duration
           n.launch=(n.launch or -15)+15
-          display.tool(n,n.launch/120)
-          if n.launch>=120 then
+          display.tool(n,n.launch/duration)
+          if n.launch>=duration then
             local e=n.entity.surface.create_entity{name='tg-beetle',position=n.entity.position,
               force=n.entity.force,quality=item.quality.name,orientation=n.entity.direction/16}
-            if e and build(e,true) then
+            if e and build(e,target) then
               e.health=e.max_health*item.health
               item.count=item.count-1
-              drive.pay(n,320000)
+              drive.pay(n,target)
             end
-            n.launch=nil
+            n.launch,n.target,n.duration=nil,nil,nil
             display.tool(n)
           end
-        elseif n.launch then n.launch=nil; display.tool(n)
+        elseif n.launch then n.launch,n.target,n.duration=nil,nil,nil; display.tool(n)
         end
         if n.cfg.flywheel or n.cfg.reserve then net.update(n) end
         traffic.watch(n)

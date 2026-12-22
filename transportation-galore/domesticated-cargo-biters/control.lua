@@ -1,5 +1,6 @@
 local net=require('domesticated-cargo-biters.network')
 local plans=require('domesticated-cargo-biters.plans')
+local market=require('domesticated-cargo-biters.market')
 local workers=require('domesticated-cargo-biters.workers')
 local cargo=require('domesticated-cargo-biters.custody')
 local ui=require('domesticated-cargo-biters.gui')
@@ -71,7 +72,7 @@ local function build(event)
   local p=e.position
   local n={id=id,entity=e,force=e.force,surface=e.surface,x=p.x,y=p.y,half=half,role=role,
     point={x=p.x,y=p.y+half+.5},reg=script.register_on_object_destroyed(e),
-    inv=e.get_inventory(defines.inventory.chest),edges={},parked={},blocked={},stock={},since={},incoming={},promised={}}
+    inv=e.get_inventory(defines.inventory.chest),edges={},parked={},stock={},since={},incoming={},promised={}}
   if role=='nest' then n.population,n.away,n.sleepers=0,{},{} end
   if role~='vent' then c.watch[id%10+1][id]=n; c.observed=c.observed+1 end
   local source=event.source and c.nodes[event.source.unit_number]
@@ -112,9 +113,13 @@ local function mark(event)
   workers.changed()
 end
 local function configure()
-  storage.colony=storage.colony or {version=1,nodes={},workers={},moving={},salvage={},regs={},ghosts={},
+  storage.colony=storage.colony or {version=2,nodes={},workers={},moving={},salvage={},regs={},ghosts={},
     sequence=0,observed=0,watch={{},{},{},{},{},{},{},{},{},{}},alerts={},due={},dirty={},views={},first={},prints={}}
   local c=storage.colony
+  if c.version==1 then
+    for _,w in pairs(c.workers) do market.migrate(w) end
+    c.version=2
+  end
   c.enabled=enabled
   for _,p in pairs(game.players) do ui.close(p); ui.cancel(p) end
   for _,n in pairs(c.nodes) do

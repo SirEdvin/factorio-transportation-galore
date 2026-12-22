@@ -31,9 +31,9 @@ local function feed(n)
 end
 
 function drive.charge(n)
-  if not n.drive and n.energy<640000 then
+  if not n.drive and n.energy<2*n.spring then
     if n.fuel==0 then feed(n) end
-    local amount=math.min(20000,n.fuel,640000-n.energy)
+    local amount=math.min(2400000/n.ticks,n.fuel,2*n.spring-n.energy)
     if amount>0 then
       n.energy,n.fuel=n.energy+amount,n.fuel-amount
       local p=n.entity.position

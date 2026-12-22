@@ -22,19 +22,19 @@ function cargo.matches(s,f)
 end
 
 local function same(a,b) return a.name==b.name and a.quality==b.quality end
-local function capacity(s) return math.min(12,s.prototype.stack_size) end
 
 -- Only fragmented loads need a trial merge. Ask the engine about metadata,
 -- not just name/quality. Never keep a preview past this call.
 local function batch(n,slot)
   local inv,cfg = n.inv,n.cfg
   local first = count(slot)
-  if first>0 and (first>=capacity(slot) or not cargo.matches(slot,cfg.filter)) then return end
+  local limit=cfg.full and n.capacity or cfg.limit
+  if first>0 and (first>=math.min(n.capacity,slot.prototype.stack_size) or not cargo.matches(slot,cfg.filter)) then return end
   for i=1,#inv do
     local source = inv[i]
     if source.valid_for_read and (first==0 or same(source,slot)) and cargo.matches(source,cfg.filter) then
-      local cap = capacity(source)
-      local minimum = cfg.pass and first+1 or math.min(cap,math.max(first+1,cfg.limit))
+      local cap = math.min(n.capacity,source.prototype.stack_size)
+      local minimum = cfg.pass and first+1 or math.min(cap,math.max(first+1,limit))
       if first==0 and source.count>=minimum then return i,cap end
       local trial = game.create_inventory(2)
       if first>0 then trial[1].set_stack(slot) end
@@ -49,7 +49,7 @@ local function batch(n,slot)
       trial.destroy()
     end
   end
-  if first<cfg.limit then return false end
+  if first<limit then return false end
 end
 
 local function move(dst,src,limit)

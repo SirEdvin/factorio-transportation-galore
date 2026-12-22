@@ -2,19 +2,25 @@ local on_tick=require('on-tick')
 local wire=defines.wire_connector_id
 local io={}
 
-local function helper(n,name)
+local function helper(n,name,quality)
   local e=n.entity
-  local h=assert(e.surface.create_entity{name=name,position=e.position,force=e.force,create_build_effect_smoke=false})
+  local h=assert(e.surface.create_entity{name=name,position=e.position,force=e.force,quality=quality,
+    create_build_effect_smoke=false})
   h.destructible,h.minable_flag,h.operable=false,false,false
   return h
 end
 
 function io.power(n)
-  if not (n.bank and n.bank.valid) then
-    n.bank=helper(n,'tg-quantum-bank')
-    n.bank.energy=0
+  -- The grid uses the helper's quality, not a runtime input_flow_limit override.
+  local quality=n.entity.quality
+  local energy=0
+  if n.bank and n.bank.valid then
+    if n.bank.quality==quality then return end
+    energy=n.bank.energy
+    n.bank.destroy()
   end
-  n.bank.input_flow_limit=1000000*n.entity.quality.default_multiplier/60
+  n.bank=helper(n,'tg-quantum-bank',quality)
+  n.bank.energy=energy
 end
 
 local function unplug(n,key)

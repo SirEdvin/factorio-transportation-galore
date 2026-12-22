@@ -98,7 +98,7 @@ box((-.411,.344,.171), (.17,.112,.066), rail)
 drum(-.415,.344,.197,.025,.039,steel,sides=6)
 render('rim')
 
-for role in ('pump','loader','collector','sluice','entrance','exit'):
+for role in ('pump','advanced-pump','loader','collector','sluice','entrance','exit'):
     for frame in range(1 if role in ('entrance','exit') else 8):
         start(role)
         t = frame*m.pi/4
@@ -121,6 +121,36 @@ for role in ('pump','loader','collector','sluice','entrance','exit'):
                 y=(i-5)*.064
                 z=.164+.181*m.cos(y*4.8)
                 pipe((.419,y-.042,z),(.419,y+.042,z),.11 if i%2 else .117,copper if i%2 else rail)
+        elif role == 'advanced-pump':
+            # Two opposed plungers driven by a single walking beam.
+            kit.root.scale.z=.78
+            pipe((-.54,0,.2),(-.28,0,.2),.192,rail)
+            pipe((-.51,0,.2),(-.426,0,.2),.239,steel)
+            box((0,0,.114),(.87,.64,.19),rail)
+            pipe((-.34,0,.25),(.34,0,.25),.138,copper)
+            pipe((0,-.4,.225),(0,.385,.225),.157,iron)
+            for sign in (-1,1):
+                x = sign*.245
+                for z,h,r,mat in ((.035,.119,.237,black),(.154,.085,.23,steel),
+                                  (.239,.222,.207,iron),(.461,.062,.224,brass),(.523,.036,.158,rail)):
+                    drum(x,0,z,h,r,mat,sides=24)
+                for y in (-.17,.17):
+                    pipe((x,y,.185),(x,y,.49),.039,bright)
+                    drum(x,y,.491,.049,.048,steel,sides=6)
+                pipe((x,.36,.19),(x,.15,.272),.085,copper)
+                pipe((x,-.18,.27),(x,-.36,.27),.106,rail)
+                drum(x,-.35,.19,.15,.112,steel,sides=8)
+                drum(x,-.35,.34,.036,.073,rail,sides=6)
+                height=.794+sign*.156*m.cos(t)
+                drum(x,0,.54,height-.54,.108,bright)
+                box((x,0,height),(.273,.268,.122),yellow)
+                pipe((x,-.174,height),(x,.157,height),.069,rail)
+                pipe((x,-.186,height),(x,-.159,height),.046,steel,sides=6)
+                pipe((0,-.13,.794),(x,-.13,height),.056,brass)
+            pipe((0,-.26,.27),(0,-.14,.794),.069,blue)
+            pipe((-.25,.36,.19),(.25,.36,.19),.084,copper)
+            pipe((0,-.198,.794),(0,.186,.794),.083,iron)
+            pipe((0,-.233,.794),(0,-.198,.794),.064,bright,sides=6)
         elif role == 'sluice':
             box((-.387,0,.13),(.23,.885,.26),iron)
             pipe((-.39,-.43,.28),(-.39,.43,.28),.125,rail)

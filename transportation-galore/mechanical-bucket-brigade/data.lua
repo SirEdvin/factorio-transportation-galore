@@ -46,10 +46,14 @@ local function machine(role, plates, gears, circuits)
   }
   if enabled then table.insert(tech.effects, {type = 'unlock-recipe', recipe = name}) end
 end
-machine('arm', 4, 1)
-machine('station', 8, 2, 1)
+machine('arm', 38, 22)
+machine('station', 39, 22, 1)
 machine('junction', nil, 1, 1)
-data:extend{tech, {type = 'custom-input', name = 'tg-brigade-toggle', key_sequence = 'CONTROL + B'}}
+local speed = table.deepcopy(tech)
+speed.name = 'tg-brigade-speed'
+speed.prerequisites = {tech.name}
+speed.effects = {{type = 'nothing', effect_description = {'tg-brigade.speed'}}}
+data:extend{tech, speed, {type = 'custom-input', name = 'tg-brigade-toggle', key_sequence = 'CONTROL + B'}}
 
 for _, sound in ipairs{'lift', 'latch'} do
   data:extend{{type = 'sound', name = prefix .. sound, category = 'game-effect',

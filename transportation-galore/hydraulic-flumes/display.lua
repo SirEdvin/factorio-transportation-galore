@@ -45,7 +45,7 @@ end
 function view.gate(n,port,still)
   if still then n.machine.animation_frame=port==2 and 0 or 7
   elseif n.selected~=port then
-    n.machine.animation_speed=port==2 and -7/15 or 7/15
+    n.machine.animation_speed=(port==2 and -7 or 7)/n.group.period
     n.group.lifts[n.id]=n
   end
   n.selected=port
@@ -55,11 +55,12 @@ function view.section(n)
   view.clear(n)
   draw(n,'bed','cargo-hatch',nil,0)
   if n.fill>0 then
-    n.water=draw(n,'water','higher-object-under',not n.fault and 8/15 or 0)
+    n.water=draw(n,'water','higher-object-under',not n.fault and 8/n.group.period or 0)
     -- Sample adjacent windows of the same three-tile current.
     local along=math.floor(n.dir%2==0 and n.y or n.x)
     n.water.animation_frame=(along*((n.dir==0 or n.dir==3) and 8 or -8))%24
-    if n.fault then n.water.color={.55,.68,.73,1} end
+    if n.fluid=='lubricant' then n.water.color=n.fault and {.5,.64,.22,1} or {.85,1,.28,1}
+    elseif n.fault then n.water.color={.55,.68,.73,1} end
   end
   local open={[n.dir]=true}
   if n.role=='sluice' then open[(n.dir+1)%4]=true end
@@ -68,7 +69,8 @@ function view.section(n)
   for side=0,3 do
     if not open[side] then draw(n,'rim','higher-object-above',nil,((side+1)%4)/4) end
   end
-  local part=n.dir==0 and n.role or n.role..'-'..n.dir
+  local role=n.advanced and 'advanced-pump' or n.role
+  local part=n.dir==0 and role or role..'-'..n.dir
   if n.role=='entrance' or n.role=='exit' then
     local hood=draw(n,part,'higher-object-above',nil,0)
     if not n.length then hood.color={1,.4,.32,1} end
@@ -81,7 +83,7 @@ function view.section(n)
   view.status(n)
 end
 function view.lift(n)
-  n.machine.animation_speed=.53
+  n.machine.animation_speed=8/n.group.period
   n.group.lifts[n.id]=n
 end
 -- Spoilage is native, including in stopped queues. Wake the marker, not the queue.
@@ -107,7 +109,7 @@ function view.boat(n,recheck)
     view.unschedule(b)
     local tick=item and b.slot.spoil_tick or 0
     if tick>0 and storage.flumes.enabled then
-      b.expiry=15*(math.floor(math.max(tick,game.tick)/15)+1)
+      b.expiry=2*(math.floor(math.max(tick,game.tick)/2)+1)
       due[b.expiry]=due[b.expiry] or {}
       due[b.expiry][b.id]=b
     end

@@ -151,7 +151,8 @@ data:extend{{type='unit',name='tg-cargo-biter',icon=icon('walk'),icon_size=64,
   has_belt_immunity=true,can_open_gates=true,affected_by_tiles=false,
   movement_speed=.05,rotation_speed=.08,distance_per_frame=.108,run_animation=gait,
   vision_distance=0,max_pursue_distance=0,min_pursue_time=0,distraction_cooldown=3600,
-  ai_settings={join_attacks=false,do_separation=true,destroy_when_commands_fail=false,allow_try_return_to_spawner=false},
+  -- Native separation locks opposing workers nose-to-nose on a shared approach.
+  ai_settings={join_attacks=false,do_separation=false,destroy_when_commands_fail=false,allow_try_return_to_spawner=false},
   attack_parameters={type='projectile',range=0,cooldown=3600,ammo_category='melee',animation=blank,
     ammo_type={target_type='entity',action={type='direct',action_delivery={type='instant'}}}}}}
 for _,role in ipairs{'walk','haul','tired','spent'} do animation(role,192) end

@@ -58,7 +58,7 @@ script.on_event(defines.events.on_tick,function(event)
   if t<2 or storage.done then return end
   if not storage.pump then setup(s) end
   local src,dst=storage.loader,storage.collector
-  if t==100 then
+  if t==130 then
     assert(not storage.pipe.get_fluid_segment_fluid(1) and src.get_item_count(ore)==30)
     storage.pipe.destroy()
     assert(src.insert{name=crate,count=1}==1)
@@ -69,7 +69,7 @@ script.on_event(defines.events.on_tick,function(event)
   local a,m,z=src.get_item_count(ore),b and b.get_item_count(ore) or 0,dst.get_item_count(ore)
   local block=dst.get_item_count(copper)
   assert(#boats<=1 and a+m+z==30 and (a==30 or m==30 or z==30),'cargo '..t..' '..a..'+'..m..'+'..z)
-  assert(src.get_item_count(crate)+(b and b.get_item_count(crate) or 0)==(t>=100 and 1 or 0))
+  assert(src.get_item_count(crate)+(b and b.get_item_count(crate) or 0)==(t>=130 and 1 or 0))
   if cold and not storage.resumed then
     check(); assert(t==storage.saved+1 and m==30 and block==800 and b==storage.boat)
     assert(b.position.x==storage.saved_x)
@@ -115,5 +115,5 @@ script.on_event(defines.events.on_tick,function(event)
       path=string.format('%04d.png',t),show_gui=false,force_render=true,hide_clouds=true}
     log(string.format('TG_FRAME %d %d %d %d %d',t,a,m,z,block))
   end
-  assert(t<750,'trip stalled: '..serpent.line(b and b.position)..' motor='..storage.motor.energy..' '..serpent.line(src.custom_status))
+  assert(t<1150,'trip stalled: '..serpent.line(b and b.position)..' motor='..storage.motor.energy..' '..serpent.line(src.custom_status))
 end)

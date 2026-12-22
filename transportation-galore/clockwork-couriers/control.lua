@@ -9,7 +9,7 @@ local ev=defines.events
 local roles={['tg-beetle']='beetle'}
 for _,role in ipairs{'arrow','junction','loader','unloader','burner','electric'} do roles['tg-beetle-'..role]=role end
 local helpers={}
-for _,role in ipairs{'drive','output','basket','salvage'} do helpers['tg-beetle-'..role]=true end
+for _,role in ipairs{'drive','drive-160','drive-320','output','basket','salvage'} do helpers['tg-beetle-'..role]=true end
 local build,listen
 
 local function tick()
@@ -54,10 +54,29 @@ listen=function()
 end
 
 local function recipes(force)
+  for _,kind in ipairs{'basket','winding','range'} do
+    for level=1,2 do force.technologies['tg-beetle-'..kind..'-'..level].enabled=enabled end
+  end
   for name,role in pairs(roles) do
     force.recipes[name].enabled=enabled and (role~='electric' or force.technologies.electronics.researched)
   end
 end
+local function upgrade(n)
+  local force=n.entity.force
+  if n.role=='loader' then n.capacity=12*cfg.factor(force,'basket'); return end
+  n.spring=320000*cfg.factor(force,'range')
+  n.ticks=120/cfg.factor(force,'winding')
+  if n.role~='electric' then return end
+  -- The grid keeps the prototype rate even after writing input_flow_limit.
+  local role=n.ticks==120 and 'drive' or n.ticks==60 and 'drive-160' or 'drive-320'
+  local old=n.drive and n.drive.valid and n.drive
+  local joules=old and old.energy or 0
+  if not old or old.name~='tg-beetle-'..role then n.drive=cargo.helper(n.entity,role) end
+  n.drive.electric_buffer_size=math.max(joules,2*n.spring)
+  n.drive.energy=joules
+  if old and old~=n.drive then old.destroy() end
+end
+
 local function locate(n)
   local e,grids=n.entity,storage.couriers.grids
   local index=e.surface.index
@@ -109,10 +128,11 @@ build=function(e,launch,event)
     if n.role~='junction' and n.role~='arrow' then
       n.inv=e.get_inventory(defines.inventory.chest)
       n.winder=n.role=='burner' or n.role=='electric'
+      if n.role=='loader' then upgrade(n) end
       if n.winder then
         n.energy,n.fuel=0,0
         n.inv.set_filter(1,{name='tg-beetle'})
-        if n.role=='electric' then n.drive=cargo.helper(e,'drive'); n.drive.energy=0 end
+        upgrade(n)
         c.slow[id%5+1][id]=n
       end
       net.update(n)
@@ -173,6 +193,7 @@ local function configure()
       else
         traffic.plate(n)
         if n.cfg then n.cfg=cfg.read(n,n.cfg) end
+        if n.winder or n.role=='loader' then upgrade(n) end
         display.station(n)
         net.update(n)
         if enabled then traffic.watch(n) end
@@ -216,10 +237,18 @@ register(ev.on_force_created,function(event) recipes(event.force) end)
 register(ev.on_forces_merged,configure)
 for _,event in ipairs{ev.on_research_finished,ev.on_research_reversed} do
   register(event,function(data)
-    if data.research.name=='circuit-network' then
+    local name=data.research.name
+    if name=='circuit-network' or name:find('^tg%-beetle%-') then
       for _,n in pairs(storage.couriers.nodes) do
-        if n.inv and n.entity.valid and n.entity.force==data.research.force then net.update(n) end
+        if n.inv and n.entity.valid and n.entity.force==data.research.force then
+          if n.role=='loader' then upgrade(n)
+          elseif n.winder and name~='circuit-network' and not name:find('basket') then
+            upgrade(n); n.kj=nil; display.energy(n); traffic.watch(n)
+          end
+          net.update(n)
+        end
       end
+      listen()
     end
   end)
 end

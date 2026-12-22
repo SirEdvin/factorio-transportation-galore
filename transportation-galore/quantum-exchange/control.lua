@@ -32,7 +32,14 @@ end
 local function join(n)
   local e,c=n.entity,n.cfg
   n.surface,n.force,n.position=e.surface,e.force,e.position
-  local key=c.frequency==0 and ('untuned:'..n.id) or e.surface.index..':'..e.force.index..':'..c.frequency
+  local scope=e.surface.index
+  n.block=nil
+  if c.planetary then
+    scope='planetary'
+    if not ui.unlocked(e.force) then n.block='locked'
+    elseif not e.surface.planet or e.surface.platform then n.block='nonplanet' end
+  end
+  local key=(c.frequency==0 or n.block) and ('untuned:'..n.id) or scope..':'..e.force.index..':'..c.frequency
   local slot=(c.frequency==0 and n.id or c.frequency)%2
   local groups=storage.quantum.slots[slot]
   local group=groups[key] or {members={},size=0,key=key,slot=slot}
@@ -48,7 +55,7 @@ local function stop(n)
   n.bank=nil
 end
 local function update(n,cfg)
-  if n.cfg.frequency~=cfg.frequency then leave(n) end
+  if n.cfg.frequency~=cfg.frequency or n.cfg.planetary~=cfg.planetary or n.block then leave(n) end
   n.cfg=cfg
   n.mass=nil
   io.clear(n); display.clear(n)
@@ -91,12 +98,22 @@ local function publish(n,status,peer)
   display.update(n,status,n.group.due)
 end
 local function sample(group)
+  local revoked=false
   for _,n in pairs(group.members) do
     if relocated(n) then return end
+    if n.cfg.planetary and not n.block and not ui.unlocked(n.force) then revoked=true end
     if not n.bank.valid then group.due=nil; io.power(n) end
   end
+  if revoked then
+    -- Membership is force-scoped. Isolate every endpoint in the same sample.
+    for _,n in pairs(group.members) do
+      leave(n);io.clear(n);join(n);display.update(n,n.block)
+    end
+    return
+  end
   local a,b=group.a,group.b
-  if a and not a.entity.to_be_deconstructed() and not b.entity.to_be_deconstructed() then
+  local same=a and a.cfg.planetary and a.surface.planet==b.surface.planet
+  if a and not same and not a.entity.to_be_deconstructed() and not b.entity.to_be_deconstructed() then
     local left,right=X.step(group,a,b)
     publish(a,left,b); publish(b,right,a)
     return
@@ -104,7 +121,7 @@ local function sample(group)
   group.due=nil
   for _,n in pairs(group.members) do
     X.observe(n)
-    local status=group.size>2 and 'interference' or n.entity.to_be_deconstructed() and 'marked'
+    local status=n.block or group.size>2 and 'interference' or same and 'same' or n.entity.to_be_deconstructed() and 'marked'
       or a and 'unavailable' or n.cfg.frequency==0 and 'untuned' or 'alone'
     publish(n,status)
   end
@@ -131,14 +148,16 @@ local function configure()
     else
       n.inv=n.entity.get_inventory(defines.inventory.chest)
       io.quiet(n)
-      local cfg=ui.settings(n.cfg) or ui.settings{frequency=0}
+      local cfg=ui.settings(n.cfg)
       if not enabled then
         leave(n); stop(n); display.update(n,'off')
       else
         if not g.enabled then n.armed=false end
         if n.group then relocated(n) end
         io.power(n)
-        update(n,cfg)
+        -- Reprice on the next sample without restarting an unchanged pair's spin.
+        if n.group and cfg then n.cfg=cfg
+        else update(n,cfg or ui.settings{frequency=0}) end
       end
     end
   end
@@ -146,6 +165,8 @@ local function configure()
   for _,f in pairs(game.forces) do
     local tech=f.technologies['tg-quantum-exchange']
     tech.enabled=enabled
+    local child=f.technologies['tg-quantum-planetary']
+    if child then child.enabled=enabled end
     f.recipes[name].enabled=enabled and tech.researched
     f.recipes['tg-counterweight'].enabled=enabled and tech.researched
   end

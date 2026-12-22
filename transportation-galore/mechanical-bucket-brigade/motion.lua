@@ -2,14 +2,17 @@ local ports = require('mechanical-bucket-brigade.ports')
 local display = require('mechanical-bucket-brigade.display')
 local cargo = require('mechanical-bucket-brigade.cargo')
 local motion = {}
-local beat, half, cost = 40, 20, 10000
+local cost = 10000
 local tick
-local function following(t) return t - t % beat + beat end
+local function cadence(n)
+  return n.entity.force.technologies['tg-brigade-speed'].researched and 20 or 40
+end
+local function following(t, beat) return t - t % beat + beat end
 
 -- Only the sender owns the alarm for a booked pair. No walking the registry on a beat.
 function motion.listen()
   local b = storage.brigade
-  script.on_nth_tick(half, b and (next(b.due) or next(b.salvage)) and tick or nil)
+  script.on_nth_tick(10, b and (next(b.due) or next(b.salvage)) and tick or nil)
 end
 
 local function unschedule(n)
@@ -25,21 +28,21 @@ local function schedule(n, at)
   if n.due and n.due <= at then return end
   unschedule(n)
   local due = storage.brigade.due
-  if not next(due) then script.on_nth_tick(half, tick) end
+  if not next(due) then script.on_nth_tick(10, tick) end
   due[at] = due[at] or {}
   due[at][n.id], n.due = n, at
 end
 
 function motion.wake(n)
   if storage.brigade.enabled and not n.pair and not n.ready and ports.live(n) then
-    schedule(n, following(game.tick))
+    schedule(n, following(game.tick, cadence(n)))
   end
 end
 
-local function reset(n, at, direction)
-  n.ready = at
-  schedule(n, at)
-  display.pose(n, 'reset', direction)
+local function reset(n, now, beat, direction)
+  n.ready = now + beat
+  schedule(n, n.ready)
+  display.pose(n, 'reset', direction, beat)
 end
 
 function motion.cancel(n)
@@ -53,7 +56,7 @@ function motion.cancel(n)
       display.pose(peer, 'idle')
       if peer == a and pair.coupled and storage.brigade.enabled then
         -- Breaking the connection after contact doesn't waive the sender's reset.
-        peer.ready = pair.finish + beat
+        peer.ready = pair.finish + (pair.beat or 40)
         schedule(peer, peer.ready)
       else
         motion.wake(peer)
@@ -81,10 +84,11 @@ end
 local function book(a, b, d, now)
   unschedule(a)
   unschedule(b)
-  local pair = {a = a, b = b, direction = d, finish = now + beat}
+  local beat = cadence(a)
+  local pair = {a = a, b = b, direction = d, beat = beat, finish = now + beat}
   a.pair, b.pair = pair, pair
   a.drive.energy, b.drive.energy = a.drive.energy - cost, b.drive.energy - cost
-  schedule(a, now + half)
+  schedule(a, now + beat / 2)
   display.pose(a, 'extend', d)
   display.pose(b, 'extend', (d+8)%16)
   display.sound('lift', a, b)
@@ -103,25 +107,26 @@ local function offer(n, side, offers, now)
   if not target or target.pair or target.ready or not ports.connected(n, target, d)
       or target.slot.valid_for_read then return false end
   if closed(n, side) or n.drive.energy < cost or target.drive.energy < cost then
-    schedule(n, now + 3*beat)
+    schedule(n, now + 3*cadence(n))
     return false
   end
   local previous = offers[target]
   if not previous or (d+8-target.entity.direction)%16 == target.turn then
-    if previous then schedule(previous.source, now+beat) end
+    if previous then schedule(previous.source, now+cadence(n)) end
     offers[target] = {source = n, direction = d}
   else
-    schedule(n, now+beat)
+    schedule(n, now+cadence(n))
   end
   return true
 end
 
 local function service(n, now, senders)
   if not ports.live(n) then return end
+  local beat = cadence(n)
   local slot = n.slot
   if n.unloading then
     n.unloading = nil
-    reset(n, now + beat)
+    reset(n, now, beat)
     return
   elseif n.mode == 'load' and not slot.valid_for_read then
     cargo.load(n)
@@ -145,7 +150,7 @@ local function service(n, now, senders)
     end
   end
   if slot.valid_for_read and slot.spoil_tick > 0 then
-    schedule(n, following(math.max(now, slot.spoil_tick)))
+    schedule(n, following(math.max(now, slot.spoil_tick), beat))
   end
   display.pose(n, 'idle')
 end
@@ -154,10 +159,13 @@ local function boundary(list, now)
   local work, senders, offers = {}, {}, {}
   for _, n in pairs(list) do
     local pair = n.pair
-    if pair then
+    -- One alarm may contain a slow contact and a fast completion.
+    if pair and now < pair.finish then
+      contact(pair)
+    elseif pair then
       local b = pair.b
       n.pair, b.pair = nil, nil
-      if ports.live(n) then reset(n, now+beat, pair.direction) end
+      if ports.live(n) then reset(n, now, pair.beat or 40, pair.direction) end
       work[b] = true
     else
       n.ready = nil
@@ -182,10 +190,9 @@ tick = function(event)
   if list then
     b.due[now] = nil
     for _, n in pairs(list) do n.due = nil end
-    if now % beat == 0 then boundary(list, now)
-    else for _, n in pairs(list) do contact(n.pair) end end
+    boundary(list, now)
   end
-  if now % (3*beat) == 0 then
+  if now % 120 == 0 then
     for id, bucket in pairs(b.salvage) do
       if cargo.drop(bucket) then b.salvage[id] = nil end
     end

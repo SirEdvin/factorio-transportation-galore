@@ -106,7 +106,7 @@ local function start(n,b)
   if err then return err end
   local first=route[1].n
   if first.role~='coil' or first.cfg.brake or first.cfg.speed==0 then return 'first' end
-  if not (n.feed.valid and first.feed.valid and n.feed.energy>=E.fee and first.feed.energy>=2) then return 'power' end
+  if not (n.feed.valid and first.feed.valid and n.feed.energy>=E.fee and first.feed.energy>=E.cost(1)) then return 'power' end
   b.address,b.home,b.route=address,home,route
   err=reserve(b,1)
   if err then b.route=nil; return err end
@@ -183,13 +183,13 @@ local function restart(b)
   if not b.denied and n.cfg.brake and b.park~='power' then return end
   local automatic=b.denied or b.auto
   local target=automatic and 6 or n.cfg.speed
-  if not n.feed.valid or n.feed.energy<2 then park(b,'power'); return end
+  if not n.feed.valid or n.feed.energy<E.cost(1) then park(b,'power'); return end
   if b.denied then
     local err=ask(b)
     if err then park(b,err); return end
   end
   -- A paid release at the station throat must still fit its passive catch.
-  local catch=b.route[b.i+1].n.inv and E.catch*1.25 or nil
+  local catch=b.route[b.i+1].n.inv and E.cost(E.catch) or nil
   b.k=E.power(n,target,b.mass,0,catch)
   if b.k==0 then park(b,'power'); return end
   local g=storage.mag

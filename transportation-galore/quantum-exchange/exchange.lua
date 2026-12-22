@@ -29,9 +29,7 @@ local function price(a,b)
   local fraction=(10*light-9*heavy)*4/heavy
   local i=math.min(4,math.floor(fraction)+1)
   local factor=factors[i]+(factors[i+1]-factors[i])*(fraction-i+1)
-  local p,q=a.entity.position,b.entity.position
-  local distance=math.sqrt((p.x-q.x)^2+(p.y-q.y)^2)
-  if distance>0 then return 5*distance*(light+heavy)*factor end -- half of 10 J per gram-tile
+  return 4000000*factor -- each endpoint funds half of the 8 MJ pair price
 end
 
 local function fund(n,base,requested)

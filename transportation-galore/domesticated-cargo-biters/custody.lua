@@ -23,34 +23,69 @@ function cargo.safe(s)
   return true
 end
 function cargo.capacity(force)
-  return force.technologies['tg-biter-capacity'].researched and 80000 or 40000
+  if force.technologies['tg-biter-capacity'].researched then return 240000,48 end
+  return 120000,24
 end
 function cargo.matches(s,f) return s.valid_for_read and s.name==f.name and s.quality.name==f.quality end
-function cargo.pick(w,f,amount)
-  local src,cap=w.job.src.inv,cargo.capacity(w.home.force)
-  local bag=game.create_inventory(12)
+function cargo.pick(w,j,amount)
+  local src,bag=j.src.inv,w.bag or game.create_inventory(12)
+  local cap,limit=cargo.capacity(w.home.force)
   local total,slot=0,1
+  j.slots={}
   for i=1,#src do
     local s=src[i]
-    if cargo.matches(s,f) and cargo.safe(s) then
+    if cargo.matches(s,j.f) and cargo.safe(s) then
+      while slot<=#bag and bag[slot].valid_for_read do slot=slot+1 end
+      if slot>#bag then break end
+      local count_before=bag.get_item_count()
       local fit=math.floor((cap-bag.weight)/math.max(1,s.prototype.weight))
-      if total==0 then fit=math.max(fit,1) end
+      if count_before==0 then fit=math.max(fit,1) end
+      fit=math.min(fit,limit-count_before,amount-total)
       if fit<=0 then break end
-      local taken=cargo.move(bag[slot],s,math.min(fit,amount-total))
+      local taken=cargo.move(bag[slot],s,fit)
+      if bag.weight>cap and count_before+taken>1 then
+        -- Equipment and nested inventories can make a stack heavier than its prototype.
+        assert(cargo.move(s,bag[slot],taken)==taken)
+        if count_before>0 then break end
+        taken=cargo.move(bag[slot],s,1)
+      end
       if taken>0 then
-        -- Equipment or nested contents can make the live stack heavier than its prototype.
-        if bag.weight>cap and total+taken>1 then
-          assert(cargo.move(s,bag[slot],taken)==taken)
-          if total==0 then total=cargo.move(bag[slot],s,1) end
-          break
-        end
-        total,slot=total+taken,slot+1
-        if total>=amount then break end
+        j.slots[#j.slots+1]=slot
+        total=total+taken
+        if total==amount then break end
       end
     end
   end
-  if total==0 then assert(bag.is_empty()); bag.destroy() else w.bag=bag end
+  if bag.is_empty() then bag.destroy(); w.bag=nil else w.bag=bag end
   return total
+end
+-- Entries never share a slot, even for identical goods from different loaders.
+function cargo.held(w,j)
+  local left=0
+  for i=#j.slots,1,-1 do
+    local s=w.bag[j.slots[i]]
+    if not s.valid_for_read then table.remove(j.slots,i)
+    elseif cargo.matches(s,j.f) then left=left+s.count end
+  end
+  return left
+end
+function cargo.give(w,j,inv,limit)
+  local moved=0
+  for _,slot in ipairs(j.slots) do
+    local s=w.bag[slot]
+    if s.valid_for_read and not limit then moved=moved+inv.transfer_from_stack(s)
+    elseif cargo.matches(s,j.f) and moved<limit then
+      if s.count<=limit-moved then moved=moved+inv.transfer_from_stack(s)
+      else
+        for i=1,inv.get_bar()-1 do
+          moved=moved+cargo.move(inv[i],s,limit-moved)
+          if moved==limit then break end
+        end
+      end
+    end
+  end
+  cargo.held(w,j)
+  return moved
 end
 function cargo.empty(inv,target)
   target.transfer_from_inventory(inv)
