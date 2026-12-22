@@ -13,6 +13,7 @@ local function allowed(player, action)
   return player.controller_type~=defines.controllers.spectator and
     (not player.permission_group or player.permission_group.allows_action(defines.input_action[action]))
 end
+ui.allowed = allowed
 
 function ui.close(player)
   local views = storage.postal.views
@@ -33,27 +34,41 @@ local function panel(player,n)
   ui.close(player)
   local e, scope = n.entity, n.scope
   if not e.valid or e.force~=player.force then return end
-  local frame = player.gui.relative.add{type='frame',name='tg_postal',direction='vertical',
-    caption=text('title'),anchor={gui=defines.relative_gui_type.container_gui,position=defines.relative_gui_position.right,name=e.name}}
-  local v = {root=frame,node=n,scope=scope,force=player.force.index,revision=n.revision}
+  local companion = e.type=='fluid-wagon'
+  local spec = {type='frame',name='tg_postal',direction='vertical',caption=text('title')}
+  if not companion then
+    local gui = e.type=='locomotive' and defines.relative_gui_type.train_gui or defines.relative_gui_type.container_gui
+    spec.anchor = {gui=gui,position=defines.relative_gui_position.right,name=e.name}
+  end
+  local frame = (companion and player.gui.screen or player.gui.relative).add(spec)
+  local v = {root=frame,node=n,scope=scope,force=player.force.index,revision=n.revision,
+    opened=companion and frame or e}
   storage.postal.views[player.index] = v
   if not storage.postal.enabled then label(frame,text('off')) end
   if n.rack then
     v.route = choices(frame,scope.routes,n.route,'route')
-    for i=1,4 do
-      local line = row(frame)
-      local slot, addr = n.slots[i], n.mail[i]
-      if addr and slot.valid_for_read then
-        local name = slot.prototype.localised_name
-        local icon = line.add{type='sprite-button',sprite='item/'..slot.name,number=slot.count,enabled=false,
-          tooltip={'',name,' · ',slot.quality.localised_name}}
-        icon.style.size = 36
-        local problem = net.problem(n,addr)
-        label(line,problem and text(problem,addr.name) or addr.name)
-        -- Native spoilage can change a slot before our next reconciliation tick.
-        local take = button(line,'take',i)
-        take.tags = {action='take',index=i,item=slot.name,count=slot.count,quality=slot.quality.name}
-      else label(line,text('empty',i)) end
+    for side=1,3,2 do
+      if n.sides[side] then
+        local header = row(frame)
+        label(header,text(side==1 and 'right' or 'left'))
+        if script.feature_flags.quality then label(header,prototypes.quality[n.sides[side]].localised_name) end
+        button(header,'remove',side)
+        for i=side,side+1 do
+          local line = row(frame)
+          local slot, addr = n.slots[i], n.mail[i]
+          if addr and slot.valid_for_read then
+            local name = slot.prototype.localised_name
+            local icon = line.add{type='sprite-button',sprite='item/'..slot.name,number=slot.count,enabled=false,
+              tooltip=script.feature_flags.quality and {'',name,' · ',slot.quality.localised_name} or name}
+            icon.style.size = 36
+            local problem = net.problem(n,addr)
+            label(line,problem and text(problem,addr.name) or addr.name)
+            -- Native spoilage can change a slot before our next reconciliation tick.
+            local take = button(line,'take',i)
+            take.tags = {action='take',index=i,item=slot.name,count=slot.count,quality=slot.quality.name}
+          else label(line,text('empty',i-side+1)) end
+        end
+      end
     end
     label(frame,text('empty-slot'))
   else
@@ -73,6 +88,11 @@ local function panel(player,n)
   button(line,'apply').enabled = storage.postal.enabled
   button(line,'refresh')
   button(line,'manage')
+  if companion then
+    button(line,'close')
+    player.opened = frame
+    frame.force_auto_center()
+  end
 end
 
 local function manager(player, surface, route)
@@ -131,7 +151,7 @@ local function valid_view(event)
   if el~=v.root then return end
   if v.node then
     local n=v.node
-    if not n.entity.valid or n.entity~=player.opened or n.entity.force~=player.force
+    if not n.entity.valid or v.opened~=player.opened or n.entity.force~=player.force
       or storage.postal.nodes[n.id]~=n or n.scope~=v.scope then return end
   elseif player.opened~=v.root then return end
   return v,player
@@ -171,11 +191,21 @@ script.on_event(ev.on_gui_click,function(event)
   local n = v.node
   if tags.action=='manage' then manager(player,v.scope.surface,n.route); return end
   if tags.action=='refresh' then panel(player,n); return end
-  if player.physical_surface~=n.entity.surface or not player.can_reach_entity(n.entity)
-    or player.controller_type==defines.controllers.remote or not n.entity.operable then
+  if tags.action=='close' then ui.close(player); return end
+  -- A native locomotive window enters remote view even when opened beside the engine.
+  local character = player.character
+  if not character or player.physical_surface~=n.entity.surface or not character.can_reach_entity(n.entity)
+    or (player.controller_type==defines.controllers.remote and n.entity.type~='locomotive')
+    or not n.entity.operable or not allowed(player,'open_gui') then
     player.print(text('reach')); return
   end
-  if tags.action=='take' and n.rack then
+  if tags.action=='remove' and n.rack then
+    if not allowed(player,'begin_mining') or not allowed(player,'inventory_transfer') or not allowed(player,'stack_transfer')
+      or v.revision~=n.revision or not ui.detach(n,tags.index,character.get_main_inventory()) then
+      player.print(text('remove-refused'))
+    elseif next(n.sides) then panel(player,n) end
+    return
+  elseif tags.action=='take' and n.rack then
     if not allowed(player,'inventory_transfer') or not allowed(player,'stack_transfer')
       or not cargo.retrieve(player,n,tags,v.revision) then player.print(text('refused')) end
   elseif tags.action=='apply' and storage.postal.enabled and allowed(player,'paste_entity_settings') then
@@ -213,10 +243,18 @@ script.on_event(ev.on_lua_shortcut,function(event)
     if allowed(p,'open_gui') then manager(p,p.surface) end
   end
 end)
+script.on_event('tg-open-postal-rack',function(event)
+  local player = game.get_player(event.player_index)
+  local e = player.selected
+  if event.in_gui or player.opened or not player.is_cursor_empty() or not e or e.type~='fluid-wagon'
+    or not e.operable or not allowed(player,'open_gui') then return end
+  local n = storage.postal.nodes[e.unit_number]
+  if n then panel(player,n) end
+end)
 script.on_event(ev.on_gui_opened,function(event)
   local e = event.entity
   local n = e and e.valid and storage.postal.nodes[e.unit_number]
-  if n then panel(game.get_player(event.player_index),n) end
+  if n and e.type~='fluid-wagon' then panel(game.get_player(event.player_index),n) end
 end)
 script.on_event(ev.on_gui_closed,function(event)
   local v = storage.postal.views[event.player_index]
@@ -226,6 +264,9 @@ script.on_event({ev.on_player_joined_game,ev.on_player_changed_force},function(e
   local player = game.get_player(event.player_index)
   ui.close(player)
   for _,w in pairs(storage.postal.alerts) do net.alert(w,player) end
+end)
+script.on_event({ev.on_player_left_game,ev.on_player_died,ev.on_player_changed_surface},function(event)
+  ui.close(game.get_player(event.player_index))
 end)
 script.on_event(ev.on_player_removed,function(event)
   storage.postal.views[event.player_index],storage.postal.elevated[event.player_index]=nil,nil

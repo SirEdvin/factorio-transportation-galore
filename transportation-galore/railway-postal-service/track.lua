@@ -3,6 +3,7 @@ local on_tick = require('on-tick')
 local net = require('railway-postal-service.network')
 local cargo = require('railway-postal-service.cargo')
 local track = {}
+local hosts = require('railway-postal-service.hosts')
 local wires = defines.wire_connector_id
 local function signal(e, name)
   return e.get_signal({type='virtual',name=name}, wires.circuit_red, wires.circuit_green)
@@ -118,74 +119,80 @@ local function on_track(a, e)
   return found
 end
 
-local function cross(a, w, supplied)
-  local e, car = a.entity, w.entity
-  if a.remaining>0 or not supplied or not a.address or not a.rail.valid or a.rail.to_be_deconstructed()
-    or e.to_be_deconstructed() or car.to_be_deconstructed() or car.force~=e.force or car.surface~=e.surface
-    or w.scope~=a.scope or a.rail.force~=e.force or not on_track(a,car)
-    or signal(e,'signal-red')>0 or (a.green and signal(e,'signal-green')<=0) then return end
-  cargo.exchange(a,w)
-end
-
-local function sample(a, w, supplied, reach)
+-- Sweep the two hook positions in travel order, even if a tick spans both.
+local function sample(a, w, reach)
   local e, point = w.entity, a.point
   local x,y = e.position.x-point.x, e.position.y-point.y
   local pos, side = a.horizontal and x or y, a.horizontal and y or x
   if math.abs(pos)>10 or math.abs(side)>3 then a.near[w.id]=nil; return reach end
   local pair = a.near[w.id]
+  local gap = display.hook_offset
   if not pair then
-    pair = {position=pos, latched=pos==0}
+    pair = {position=pos, latched=math.abs(pos)<=gap}
     a.near[w.id] = pair
   end
   local before = pair.position
   pair.position = pos
-  if math.abs(pos)>3 then pair.latched=false end
-  -- Pose only over the postal car, not the locomotive ahead of it. Reuse this
-  -- sample; the longest reach wins if two wagons share the approach window.
-  if math.abs(side)<=.24 and math.abs(pos)<3.5 then
-    reach = math.max(reach, math.min(16, math.floor((3.5-math.abs(pos))*5)))
-  end
-  if pair.latched or not ((before<0 and pos>=0) or (before>0 and pos<=0)) then return reach end
-  pair.latched = true
+  if math.abs(pos)>3 then pair.latched, pair.pending = false,nil end
+  if pair.latched or pos==before or math.abs(pos)>3.5 then return reach end
+  local dir = pos>before and 1 or -1
+  if pair.pending and pair.pending~=dir then pair.latched=true; return reach end
+  local from, to = before*dir, pos*dir
+  if from>=gap then return reach end
+  local facing = cargo.side(e,a.entity.position)
   local angle = (e.orientation + (a.horizontal and 0 or .25))%.5
-  if math.abs(side)>.24 or math.abs(angle-.25)>.05 or e.speed==0 or math.abs(pos-before)>1.8 then return reach end
-  cross(a,w,supplied)
+  local ready = w.sides[facing] and math.abs(side)<=.24 and math.abs(angle-.25)<=.05
+    and a.remaining==0 and a.slot.valid_for_read==(a.mode=='send') and net.covered(w,a.address)
+    and not a.rail.to_be_deconstructed() and not a.entity.to_be_deconstructed() and not e.to_be_deconstructed()
+    and w.scope==a.scope and e.force==a.entity.force and a.rail.force==e.force
+    and signal(a.entity,'signal-red')<=0 and (not a.green or signal(a.entity,'signal-green')>0)
+  if not ready then
+    if (from < -gap and to >= -gap) or (from < gap and to >= gap) then pair.latched=true end
+    return reach
+  end
+  local forward = (e.orientation + (a.horizontal and 0 or -.25))%1 < .5
+  local first = forward==(dir>0) and facing or facing+1
+  local second = first==facing and facing+1 or facing
+  local leading = from < -gap and cargo.matches(a,w,first)
+  local at = leading and -gap or gap
+  if not leading and from < -gap and to >= -gap then pair.pending = dir end
+  local eligible = leading or cargo.matches(a,w,second)
+  if from < at and to >= at then
+    pair.latched = true
+    if eligible and e.speed~=0 and to-from<=1.8 and on_track(a,e) then
+      cargo.exchange(a,w,leading and first or second)
+    end
+  elseif eligible and to<at and e.speed~=0 then
+    reach = math.max(reach, math.min(8, math.floor((3.5-(at-to))*4)))
+  end
   return reach
 end
 
 local function service(a, scan)
   local p = storage.postal
-  if not a.entity.valid or not a.drive.valid then p.active[a.id]=nil; return end
+  if not a.entity.valid then p.active[a.id]=nil; return end
   local watching = next(a.near)~=nil
-  local drive = a.drive
-  local supplied = watching and drive.electric_network_id and drive.energy>0
   local remaining = a.remaining
-  if remaining>0 then
-    a.remaining = math.max(0, a.remaining-drive.energy)
-    drive.energy = 0
-    if a.remaining==0 then drive.electric_buffer_size = 2 end
-  end
+  if remaining>0 then a.remaining = remaining-1 end
   local reach = 0
   if a.rail and a.rail.valid then
     for id in pairs(a.near) do
       local w = p.nodes[id]
-      if w and w.entity.valid and w.entity.surface==a.entity.surface then reach=sample(a,w,supplied,reach)
+      if w and w.entity.valid and w.entity.surface==a.entity.surface then reach=sample(a,w,reach)
       else a.near[id]=nil end
     end
     if scan and occupied(a) then
       -- Five ticks at vanilla rocket/nuclear speed leave a sample before the line.
       for _, e in pairs(a.entity.surface.find_entities_filtered{position=a.point,radius=10,
-          name='tg-postal-wagon',force=a.entity.force}) do
+          name=hosts,force=a.entity.force}) do
         local w = p.nodes[e.unit_number]
-        if w and not a.near[w.id] then reach=sample(a,w,false,reach) end
+        if w and w.rack.valid and not a.near[w.id] then reach=sample(a,w,reach) end
       end
     end
   elseif watching then a.near = {} end
   local near = next(a.near)~=nil
-  -- A catch needs fresh supply, never the idle buffer left over from before a blackout.
-  if near and a.remaining==0 then drive.energy=0 end
-  if reach>0 and (a.remaining>0 or (a.mode=='receive')==a.slot.valid_for_read) then reach=0 end
-  local bag_changed = scan and near and a.mode=='send' and a.remaining==0
+  if a.remaining>0 then reach=0 end
+  local bag_changed = scan and a.mode=='send' and a.rail and a.rail.valid
     and (a.art.bag~=nil)~=a.slot.valid_for_read
   if remaining~=a.remaining or watching~=near or bag_changed or reach~=(a.reach or 0) then
     a.reach = reach

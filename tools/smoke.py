@@ -1,4 +1,4 @@
-"""Run one external test mod against the unchanged player package."""
+"""Run a fixture in isolation and cold-load against the unchanged player package."""
 import argparse
 import json
 from pathlib import Path
@@ -19,7 +19,17 @@ def run(root, engine, fixture, archive, mode, demo):
     mods = case / 'mods'
     probe = mods / 'tg-smoke_0.0.1'
     probe.mkdir(parents=True)
-    shutil.copyfile(archive, mods / archive.name)
+    postal = fixture.resolve() == ROOT / 'tests/postal.lua'
+    if postal:
+        # A playerless server cannot click. Instrument only the disposable warm copy.
+        with ZipFile(archive) as package:
+            package.extractall(mods)
+        controller = mods / archive.stem / 'railway-postal-service/control.lua'
+        source, end = controller.read_text().rsplit('\nreturn ', 1)
+        setup = (ROOT / 'tests/postal-setup.lua').read_text()
+        controller.write_text(f'{source}\n{setup}\nreturn {end}')
+    else:
+        shutil.copyfile(archive, mods / archive.name)
     shutil.copyfile(fixture, probe / 'control.lua')
     (probe / 'info.json').write_text(json.dumps(dict(name='tg-smoke', title='TG smoke',
         author='TG', version='0.0.1', factorio_version=INFO['factorio_version'],
@@ -92,6 +102,9 @@ def run(root, engine, fixture, archive, mode, demo):
     server.write_text(json.dumps(settings))
     phase('warm', ['--start-server', scene, '--bind', '127.0.0.1:0',
                    '--server-settings', server], 'TG_SAVED')
+    if postal:
+        (mods / archive.stem).rename(case / 'warm-mod')
+        shutil.copyfile(archive, mods / archive.name)
     with ZipFile(cold) as save:
         assert save.testzip() is None
     phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', '800'], 'TG_DELIVERED')

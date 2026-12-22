@@ -72,50 +72,62 @@ runs; smaller stacks, sparse feed or contention reduce brigade throughput.
 
 Supply a wall without adding a stop to your ore shuttle. Research **Railway
 postal service** after automated rail transportation (50 red and green packs).
-Upgrade a cargo wagon with two steel plates and two electronic circuits. Its
-normal freight space stays available to inserters and train wait conditions.
-The four steel pockets on the roof are for mail only. Watch the sender's
-rollers lift a canvas sack onto the wagon and the receiver's open jaws pull
-it off. Press **Alt** to see which station sends and which receives.
+Craft a **Postal rack** from two steel plates and two electronic circuits.
+Each rack fits **two hooks on one side**. Fit a second rack on the other
+side for up to four canvas mailbags. Freight, fuel, fluid capacity and train
+wait conditions are independent of the mail. Press **Alt** to see which
+station sends and which receives.
 
 1. Use the **Postal routes and addresses** shortcut. On the shuttle's surface,
    type `Wall` and click **Add address**. Type `Perimeter`, click **Add route**,
    tick **Serve** beside Wall and **Save coverage**. Use **Edit stops** to
-   change coverage for every wagon assigned to a route. This never edits a
+   change coverage for every rack assigned to a route. This never edits a
    train schedule. Names and assignments belong to your force and surface.
-2. Replace one empty wagon with a **Postal cargo wagon**. Open it, select
-   Perimeter and **Apply**. Each wagon chooses independently. A route permits
-   pickup; it doesn't check that the train will visit the wall.
-3. Power two **Postal stations** beside a straight east–west railway. For
+2. Stop the train. Hold a rack and click the **south half** of a nearby
+   **locomotive, cargo wagon or fluid wagon** for this example. Avoid the
+   center line. Keep the vehicle loaded and coupled. With an empty cursor,
+   open that vehicle, select Perimeter and **Apply**. Both sides share the
+   vehicle's route. A route permits pickup; it doesn't check that the train
+   will visit the wall.
+3. Place two **Postal stations** beside a straight east–west railway. For
    example, with rail centers at `(-5,1)` and `(5,1)`, put both stations south
    of the track at `(-5,4)` and `(5,4)`. Rotate **before** placing so the
    turquoise marker points north onto the rail center, three tiles away.
-   Only one fork can claim a point per layer. For overlapping tracks, choose
+   Only one post can claim a point per layer. For overlapping tracks, choose
    elevated placement in the manager first, or switch layers at the station.
 4. Open the first station, choose **Send → Wall** and **Apply**. Set the other
    to **Receive → Wall**, optionally filter for firearm magazines, and apply.
    Feed eight magazines to the sender with an inserter before the train
    passes. Put a copper plate in the receiver to block the first pass. Take
-   it out after the wagon clears the fork. The stack comes back on the next
+   it out after the wagon clears the post. The stack comes back on the next
    pass. Drain the receiver with an inserter to keep the service running.
 
-Each fork exchanges **one whole stack per moving passage**, in either
-direction. It needs about a second of powered recovery (30 kJ at 30 kW).
-Low power slows the return. A positive virtual red signal on the two wires
+The passing train slips the bag from one hook to the other. The post needs
+**no electricity**. Its spring resets one second after a catch. Each post
+exchanges **one whole stack per moving passage**, using the first eligible
+hook on the facing side, even in reverse. A missing or full rack on that
+side means a missed pickup, regardless of space on the far side.
+
+A positive virtual red signal on the two wires
 combined blocks a catch; optionally require positive green as well. A miss
-is final until the wagon clears the fork and passes again. A receiver must
+is final until the wagon clears the post and passes again. A receiver must
 be empty, even if it holds the right item. Multiple receivers can share Wall.
 
 Missing receivers or lost coverage raise a map warning. Mail stays aboard
-and continues to spoil. Restore coverage or open the wagon within reach,
+and continues to spoil. Restore coverage or open the vehicle within reach,
 **Refresh** and **Retrieve** into a free inventory slot. Renaming an address
 keeps its mail; changing one station's address doesn't redirect existing mail.
-Blueprints carry settings and route definitions, not mail. Conflicting routes
-import under a numbered name. Mining recovers cargo; if a wreck can't spill,
-clear ground near the reported position for an automatic retry.
+Stop the train, empty both hooks on the side you want to remove, then click
+**Remove rack** on that side with a free inventory slot. The kit keeps its
+quality. The other rack keeps its mail and route. Removing the last rack
+clears the route. Mining returns all fitted kits and mail. If a wreck can't
+spill, clear ground near the reported position for an automatic retry.
+
+Blueprints keep station settings and wires, not mail, racks or postal routes.
+Fit each copied vehicle by hand and select its route.
 
 Turn off **Railway postal service** in startup settings to stop crafting,
-catches and alerts. Freight, manual retrieval and mining remain available.
+fitting, catches and alerts. Freight, retrieval, removal and mining still work.
 Re-enable to resume service. Back up the save before removing the mod itself.
 
 ## Clockwork couriers
@@ -533,10 +545,13 @@ Use `python3 -B tools/smoke.py tests/brigade-midpoint.lua` to interrupt a
 input conflict and the native alert through repair and removal.
 
 For the postal shuttle run `python3 -B tools/smoke.py tests/postal.lua`.
-The fixture revives configured ghosts, seeds the slots, drives the mixed
-train and saves after the blocked pass. It checks all eight magazines,
-the partial magazine's remaining rounds and both wagons' ore through the
-return trip. Add `--demo` for the same scene in the base client. Regenerate
+The playerless server uses a test-only setup in a disposable copy to fit
+three shuttles, one per vehicle type. After the blocked pass it reloads the
+save with the unchanged player ZIP, recouples each train and checks the eight
+magazines, partial rounds and both ore loads on return. A fourth shuttle
+tests the trailing hook at speed and a cold reload during spring reset.
+All four run off-grid. Add `--demo` for
+the cargo view in the base client. Regenerate
 the postal artwork with `blender -b --python-exit-code 1 -P art/postal/model.py -- "$frames"`
 and `python3 art/postal/pack.py "$frames"` using an empty temporary directory.
 

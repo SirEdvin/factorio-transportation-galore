@@ -109,7 +109,7 @@ function net.problem(w, addr)
   if addr.count == 0 then return 'missing' end
 end
 
-local icon = {type='item', name='tg-postal-wagon'}
+local icon = {type='item', name='tg-postal-rack-kit'}
 function net.alert(w, player)
   if w.warning and w.entity.valid and player.force == w.entity.force then
     player.add_custom_alert(w.entity, icon, w.warning, true)
