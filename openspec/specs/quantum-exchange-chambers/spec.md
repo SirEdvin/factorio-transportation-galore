@@ -1,0 +1,148 @@
+# quantum-exchange-chambers Specification
+
+## Purpose
+
+Let two factories trade entire loads across a surface by balancing return cargo, electrical cost and independently controlled readiness.
+
+## Requirements
+
+### Requirement: Independent mid-game availability
+Quantum Exchange SHALL be independently switchable at startup and available at chemical science after logistic robotics, processing units and accumulators in both Factorio 2.1 base and Space Age, without changing unrelated vanilla behavior.
+
+#### Scenario: Research and build from scratch
+- **WHEN** a force completes Quantum Exchange research with the method enabled in either edition
+- **THEN** it can craft, place and use chambers and reusable counterweights without off-world ingredients, utility science or expansion-only prerequisites
+
+#### Scenario: Disabled at map creation
+- **WHEN** a new map starts with only this method switched off
+- **THEN** its research and crafting routes are unavailable and other enabled transport remains usable
+
+### Requirement: Frequency membership
+A chamber SHALL start untuned at 0000 and pair only with exactly one other built chamber on the same nonzero four-digit frequency, force and surface. Neither distance nor separate electric grids SHALL prevent pairing. More than two members SHALL cause interference for every member.
+
+#### Scenario: Isolated frequencies
+- **WHEN** two chambers on independent grids tune to 0427 and other chambers use 0427 on a different surface or force
+- **THEN** only the original two form this pair and no cargo or partner signals cross those boundaries
+
+#### Scenario: Third member during synchronization
+- **WHEN** a third chamber joins the pair's frequency before completion
+- **THEN** all three report interference, identify the conflict and exchange nothing
+- **AND** once exactly two remain they must qualify and synchronize anew before delivery
+
+#### Scenario: Untuning or replacing an endpoint
+- **WHEN** a partner is untuned, removed, replaced or moved outside the pairing scope
+- **THEN** the old attempt cannot commit or route to a replacement, even at the same coordinates
+
+### Requirement: Blueprint and robot construction
+Blueprints and settings paste SHALL preserve frequency, selected readiness checks and output settings, never cargo, energy, partner identity or in-progress work. Robot construction SHALL follow the same membership rules as manual construction.
+
+#### Scenario: Blueprint duplicates a tuned chamber
+- **WHEN** a blueprint of a loaded chamber is placed on its existing frequency
+- **THEN** the ghost does not interfere, but robot completion creates an empty, freshly initialized member with the copied settings and triggers interference if it is the third
+
+#### Scenario: Paste during operation
+- **WHEN** settings paste changes a chamber's frequency
+- **THEN** it leaves the old group without moving either inventory or importing the source's charge or pending exchange
+
+### Requirement: Capacity and reciprocal mass
+Every building quality SHALL enforce the same finite slot and cargo weight limits. Both inventories MUST have positive native weight and the lighter MUST weigh at least 90% of the heavier before display rounding. All cargo, including identical reusable ballast on both sides, SHALL count toward capacity, equilibrium and price.
+
+#### Scenario: Refuse unsafe loads
+- **WHEN** either load is empty, weight cannot be determined, either limit is exceeded or the true ratio falls below 90% even though the display rounds up
+- **THEN** the pair reports the blocking condition and does not exchange or consume a trip payment
+
+#### Scenario: Independent capacity limits
+- **WHEN** an insertion requires an extra slot with all slots occupied or would exceed the weight limit despite available slots
+- **THEN** no excess is accepted and rejected items remain recoverable by the sender
+
+#### Scenario: Permanent ballast at the threshold
+- **WHEN** each side contains 90 kg of ballast, one adds 10 kg of goods and all other gates pass
+- **THEN** the pair exchanges the full 100 kg and 90 kg loads, bills all 190 kg and returns the ballast intact for reuse
+
+### Requirement: Mutual readiness and rearming
+Each chamber SHALL independently combine all enabled built-in item quantity, minimum mass and optional circuit conditions with logical AND, defaulting to nonempty cargo without conditions. Both requests MUST be true. After success each endpoint MUST observe its own request false and then true before another exchange.
+
+#### Scenario: Local automation without wires
+- **WHEN** cargo is balanced but one workshop has not reached its selected item threshold
+- **THEN** the pair waits and identifies the unmet threshold; reaching it permits operation without an external circuit
+
+#### Scenario: Held request cannot oscillate
+- **WHEN** both circuit requests stay high after delivery, or just one side goes low and returns high
+- **THEN** no further delivery occurs, even across a power interruption or reload
+- **AND** the other side can rearm later without simultaneous low signals, allowing one new exchange when all checks pass
+
+### Requirement: Independent funding and resonance pricing
+Chambers SHALL precharge locally, fund equal shares before local quality bonuses and accumulate paid excess on demand beyond buffer capacity. At equal quality, pair cost SHALL increase with distance, combined mass and worsening equilibrium, holding the other factors fixed. Higher building quality SHALL improve both input power and efficiency at that end only.
+
+#### Scenario: Beyond one buffer
+- **WHEN** a valid route costs more than either local capacitor can store and one end loses supply before paying its share
+- **THEN** the funded end cannot pay for the other; progress persists and delivery can complete once the deficit is supplied without a range cutoff or duplicate debit
+
+#### Scenario: Pricing and mixed quality
+- **WHEN** otherwise identical routes vary distance, total weight, imbalance and building quality separately under adequate power
+- **THEN** longer, heavier or less balanced trips each draw more energy, and upgrading one end increases its charging rate and lowers only its own bill without changing synchronization duration or capacity
+
+#### Scenario: Change partners with excess credit
+- **WHEN** a chamber retunes or loses its partner after funding beyond the capacitor
+- **THEN** it keeps its physical charge but cannot spend the old pair's excess with a new partner
+
+### Requirement: Visible synchronization and live validation
+Funded, eligible chambers SHALL visibly synchronize before exchanging. Cargo MUST remain available to players and inserters and continue normal spoilage. Both ends SHALL revalidate the live pair, readiness, loads, capacity and payment at completion. An interrupted attempt MUST NOT consume a trip or reset readiness.
+
+#### Scenario: Live load changes
+- **WHEN** an inserter changes the shipment during ring acceleration and the new load remains eligible and funded
+- **THEN** only the final live cargo is exchanged at the recomputed price and the success flash coincides with delivery
+
+#### Scenario: Eligibility lost before delivery
+- **WHEN** spoilage, extraction, extra cargo, a circuit change or insufficient funds invalidate the final check
+- **THEN** synchronization winds down without a success flash, pulse or transfer; paid charge remains available for the same pair and eligibility must be restored before synchronizing again
+
+### Requirement: All-or-nothing cargo preservation
+A successful exchange MUST transfer both entire inventories exactly once in one simulation update, preserving item quality, spoilage deadline, durability, health, ammunition, tags, equipment and nested contents. A refused exchange MUST leave both loads as they were immediately before the attempt, without loss, duplication, trip debit or completion notification.
+
+#### Scenario: Full dissimilar inventories
+- **WHEN** two eligible inventories are full with different stack weight distributions and distinct item metadata, including different building qualities where available
+- **THEN** each receives the other's complete load with the original metadata and no observable intermediate inventory, including when a naive slot-by-slot exchange would exceed a weight limit
+
+#### Scenario: Failure partway through movement
+- **WHEN** a transfer operation is refused after some stacks have moved
+- **THEN** both original loads and their metadata are restored before the update ends, nothing is stranded outside the chambers and a later successful retry accounts for exactly one trip
+
+### Requirement: Circuit observability without signal forwarding
+Each endpoint SHALL supply local and partner mass, signed local-minus-partner difference, equilibrium, local funding percentage, both readiness states, interference and a one-tick completion pulse. Optional remote item counts SHALL distinguish quality and remain separate from local contents. Arbitrary input signals MUST NOT be relayed.
+
+#### Scenario: Partner reporting is opt-in
+- **WHEN** a user enables partner contents with the same item on both ends and multiple qualities where available
+- **THEN** the chosen partner output reports only the partner's item counts by quality, not local counts or unrelated input signals, and disabling it clears those counts
+
+#### Scenario: Invalid partner and recovery
+- **WHEN** a frequency loses its unique partner
+- **THEN** partner-derived readings clear on the next status update and no success pulse appears
+- **AND** after recovery a successful exchange emits one pulse at both ends for one tick only
+
+### Requirement: Safe lifecycle and shutdown
+The method SHALL preserve cargo ownership through reload, deconstruction and disablement. A pending exchange MUST NOT run against a marked or invalid endpoint. The startup switch MUST leave existing inventories and counterweights recoverable without operating the method or affecting other transport.
+
+#### Scenario: Save at each transition
+- **WHEN** a save is reloaded during excess charging, synchronization or immediately after success
+- **THEN** the same valid attempt resumes with its paid energy and timing or the finished pair remains disarmed, with no lost stacks, duplicate payments, deliveries or repeated completion pulses
+
+#### Scenario: Removal before commit
+- **WHEN** either chamber is marked for deconstruction, mined by a player or robot, or destroyed before exchange
+- **THEN** no exchange commits, the survivor retains its cargo, and the removed end follows normal game recovery or destruction rules without script-caused losses or duplicates
+
+#### Scenario: Disable and re-enable on a populated save
+- **WHEN** the feature is switched off on a copy of a working factory
+- **THEN** pending trips, power demand and outputs stop while players can recover stored items and unrelated transport continues
+- **AND** re-enabling requires fresh readiness and cannot replay a cancelled trip
+
+### Requirement: Bounded simulation cost
+The method SHALL have negligible update impact with no units or only idle units against the same factory without the method. Ongoing work MUST be limited to necessary observations, active exchanges and lifecycle events, not repeated world scans.
+
+#### Scenario: Empty and idle workloads
+- **WHEN** the same engine and factory are benchmarked repeatedly without the method, with no chambers, then with idle untuned, paired and wired chambers
+- **THEN** the empty case has no recurring chamber work and neither unused case shows a repeatable median update-time increase beyond measured baseline variation
+
+#### Scenario: Small active installation
+- **WHEN** a small installation repeatedly exchanges and rearms alongside idle chambers with remote reporting enabled
+- **THEN** deliveries and status updates continue correctly, completed work retires, and engine version, counts, delivered loads and update time are reported against the matched controls

@@ -1,0 +1,183 @@
+# domesticated-cargo-biters Specification
+
+## Purpose
+
+Let players supply scattered stock targets with nest-owned, armored animals that walk linked ground routes, eat locally and return home when demand subsides.
+
+## Requirements
+
+### Requirement: Independent colony bootstrap
+Players SHALL be able to establish and sustain a colony after early oil processing in Factorio 2.1 base and Space Age without wild specimens, combat, another transport method or expansion research.
+
+#### Scenario: No hostile nests
+- **WHEN** a player researches domestication on a peaceful map or a map without enemy bases
+- **THEN** an artificial nest with its own starter culture, armored saddles and non-spoiling feed made from water, coal and petroleum gas in a chemical plant suffices to hatch the first worker and its successors
+- **AND** the player can build and operate the entire route before unlocking logistic robots
+
+#### Scenario: Optional biological feed
+- **WHEN** Space Age biology is available
+- **THEN** a nutrients recipe produces the same feed for breeding and troughs without replacing synthetic production
+- **AND** without Space Age the synthetic chain remains complete with no missing ingredient or technology references
+
+### Requirement: Nest-owned workforce
+Each nest SHALL automatically hatch up to its configured target within housing capacity, spending feed and one saddle per hatch. Incubating, deployed and resting workers count toward the target. Workers SHALL retain their home while sharing work across the connected colony.
+
+#### Scenario: Population control
+- **WHEN** a supplied nest reaches its target, the target falls, or breeding is disabled
+- **THEN** it starts no further incubation, finishes paid incubation once and kills no surplus animal
+- **AND** a later loss below the target allows replacement only with breeding enabled, space and supplies
+
+#### Scenario: Repeatable working day
+- **WHEN** a fed worker finishes unloading and another reachable job is ready
+- **THEN** it can proceed to another loader without going home first
+- **AND** when work ends it returns to rest inside its own reachable nest, ready for the next request without a new hatch, food drain or aimless wandering
+
+### Requirement: Explicit pheromone links
+Players SHALL be able to connect and disconnect same-force, same-surface colony buildings with a linking tool. Links are bidirectional; direct links need no intermediate dispenser. Players SHALL be able to inspect links and suspended connections without a permanent overlay.
+
+#### Scenario: Crossing routes
+- **WHEN** two routes cross, nearby buildings are placed or an invalid cross-force or cross-surface link is attempted
+- **THEN** no implicit connection, worker sharing or cargo exchange occurs between those networks
+
+#### Scenario: Guided ground travel
+- **WHEN** a player routes a delivery through dispensers around a factory
+- **THEN** the worker visits the linked waypoints in order, walks around obstacles between them and only services a stop on physical arrival
+- **AND** it cannot pass through an impassable wall or water, destroy obstacles, or take an unlinked shortcut to skip a waypoint
+
+### Requirement: Demand and dispatch
+Multiple loaders SHALL serve multiple unloaders by exact item and quality stock targets without wiring. New assignments MUST subtract local stock and outstanding commitments, reserve available supply and demand once, and recheck them at pickup. Equally eligible requests SHALL make progress under sustained supply.
+
+#### Scenario: Competing sources
+- **WHEN** multiple nests and loaders see the same shortfall while stock is already incoming
+- **THEN** they jointly reserve no more than the remaining shortfall and never promise the same available items twice
+- **AND** a cancelled pickup, lost worker, changed stock or short transfer frees only the unfulfilled commitment that no longer has a carrier
+
+#### Scenario: Adaptive partial loads
+- **WHEN** matching stock is available and the saddle is full, the batch covers remaining demand, the loader's configured maximum wait expires or emergency dispatch is active
+- **THEN** an eligible worker takes the available permitted batch without waiting for more
+- **AND** otherwise the partial batch waits from first eligible stock without restarting the timer on each addition or dispatching empty
+
+#### Scenario: Replenishment after consumption
+- **WHEN** an unloader reaches its target and inserters later remove stock
+- **THEN** dispatch stops at satisfaction and resumes for the new deficit without manual reset, including across successive delivery cycles
+
+### Requirement: Physical saddle limits
+Each delivery SHALL carry one item type and quality subject to both weight and count limits. Increasing load SHALL slow movement and raise food cost per unit distance. Carrying capacity SHALL be researchable and the loaded saddle visually distinguishable.
+
+#### Scenario: Light and heavy loads
+- **WHEN** dispatching abundant light items, heavier items, or mixed qualities
+- **THEN** the first applicable limit stops loading without mixing qualities, and researching capacity improves eligible loads without bypassing the count ceiling
+
+#### Scenario: Indivisible overweight cargo
+- **WHEN** one requested item alone exceeds the weight allowance
+- **THEN** it can travel alone at an additional speed and food penalty without permitting another item in that trip
+
+### Requirement: Distributed feeding and recovery
+Workers SHALL spend energy for travel, seek reachable stocked troughs when hungry and take time to eat. Exhaustion SHALL slow movement without causing starvation death, cargo disposal or free ongoing work. Troughs SHALL accept direct replenishment and request deliveries of feed from connected loaders.
+
+#### Scenario: Remote trough runs dry
+- **WHEN** a remote trough needs feed and a supplied worker can make the run without relying on the empty trough
+- **THEN** the colony reserves and delivers feed even under competing ordinary demand, without consuming the shipment in transit
+- **AND** hungry workers can refill there and resume work
+
+#### Scenario: Total outage
+- **WHEN** every accessible trough empties and a worker exhausts its reserve
+- **THEN** it takes no new ordinary work, retains custody and can finish or seek recovery slowly without repeatedly visiting empty troughs
+- **AND** a player can restart service by directly stocking a reachable trough without replacing workers or resetting the network
+
+### Requirement: Minimal station automation
+Manual settings SHALL suffice. Optional circuits SHALL gate new nest incubation, loader dispatch and unloader requests, permit emergency departure at the loader and expose trough feed contents. No per-worker schedule or programmable dispenser SHALL be necessary.
+
+#### Scenario: Conflicting signals
+- **WHEN** a loader receives emergency dispatch while its dispatch gate or the destination request gate is closed
+- **THEN** it starts no delivery; emergency overrides batching only, not stock, demand, feeding, capacity or safety checks
+- **AND** reopening the gates permits an eligible partial batch to leave immediately on the next dispatch evaluation
+
+#### Scenario: Gate changes during work
+- **WHEN** a gate closes after pickup or incubation starts
+- **THEN** already loaded deliveries and paid hatches can finish once, no new gated work starts, and trough contents remain readable independently
+
+### Requirement: Shared route failure handling
+Workers SHALL tolerate ordinary detours and transient queues. Repeated navigation failures SHALL suspend the affected connection for the colony, divert work over available linked alternatives and leave unaffected routes working.
+
+#### Scenario: Impassable segment
+- **WHEN** multiple workers encounter a persistently blocked link
+- **THEN** only one recovery attempt at a time is allowed for that link at progressively increasing intervals, independent of waiting population
+- **AND** after a finite retry budget the link stays suspended with a map alert and no automatic attempts until player intervention
+
+#### Scenario: Repair or diversion
+- **WHEN** a different linked path is available or the player repairs and reactivates the link
+- **THEN** new work can use the alternative or the verified repaired connection, the resolved alert clears and held cargo is not loaded twice
+- **AND** a brief queue alone does not permanently close a healthy route
+
+### Requirement: Armored noncombatants
+Workers SHALL belong to the owning force, resist damage through their armor and remain vulnerable to hostile attacks. They MUST NOT attack, retaliate, join raids, change wild units or change force diplomacy.
+
+#### Scenario: Passing a defensive line
+- **WHEN** a worker passes its own turrets and encounters hostile units
+- **THEN** friendly defenses do not deliberately target it, enemy attacks can kill it and it inflicts no attack damage even while idle or hit
+- **AND** ordinary defenses still engage wild enemies under the world's normal rules
+
+#### Scenario: Dangerous route
+- **WHEN** combat repeatedly kills workers on a connection
+- **THEN** the colony suspends that connection, alerts the player and sends no automatic replacement through the danger until manual reactivation, even if the nest breeds replacements
+
+### Requirement: Exact cargo custody
+Every item SHALL have one recoverable owner throughout transport. Transfers MUST preserve native stack properties and normal spoilage effects, count only actual deliveries and retain any remainder. Unsupported cargo MUST be refused visibly before pickup rather than silently altered.
+
+#### Scenario: Destination fills or disappears
+- **WHEN** a destination accepts only part of a load or becomes full
+- **THEN** the worker keeps the remainder reserved, pauses further deliveries to that blocked target and finishes only against available space
+- **AND** if the destination disappears it returns the remainder to the source when possible, otherwise alerts and retains it for local recovery
+
+#### Scenario: Exceptional stacks
+- **WHEN** a shipment has quality, partial ammunition, durability, tags, equipment, nested contents or a spoil timer
+- **THEN** the delivered or recovered stacks match the actual accepted contents including elapsed spoilage, with no reset, recreation or credit for spoiled-away requests
+
+### Requirement: Local salvage and removal
+Deaths SHALL produce persistent, locatable saddle wrecks with recoverable cargo and a recyclable damaged saddle. Stranded workers SHALL be collectable alive with their cargo. Recovery MUST NOT require another animal to enter danger.
+
+#### Scenario: Salvaging a casualty
+- **WHEN** a loaded worker dies
+- **THEN** its reservation closes once, a map alert locates the non-expiring wreck and a player or inserter can retrieve cargo, or construction robots can recover it through deconstruction
+- **AND** the damaged saddle can contribute to a replacement without granting a free animal
+
+#### Scenario: No room to recover
+- **WHEN** a wreck cannot be placed, a receiving inventory fills, or a recovery object is removed with contents
+- **THEN** undelivered contents remain locally recoverable with an alert, never silently deleted or returned a second time
+
+#### Scenario: Abandoned worker or building
+- **WHEN** a home, station or dispenser is mined, destroyed or deconstructed, or a route is severed mid-trip
+- **THEN** invalid assignments stop, affected workers reroute, return or become visibly recoverable with cargo, and stored workers, committed breeding inputs and station contents are accounted for once
+- **AND** collecting a living worker removes its old assignment and permits redeployment without duplicating population or cargo
+
+### Requirement: Blueprint and robot construction
+Blueprints SHALL copy building settings and internal pheromone links, not live logistics state. Players and construction robots SHALL be able to build and remove infrastructure without creating links to the original colony.
+
+#### Scenario: Rotated or partial copy
+- **WHEN** robots place a rotated blueprint out of order or build only part of a colony
+- **THEN** completed endpoint pairs restore only their intended internal links, missing endpoints stay disconnected, and copied settings contain no workers, stock, trips, reservations or failure history
+
+### Requirement: Durable and independently switchable operation
+A dedicated startup setting SHALL disable this method without affecting other transport. Save transitions MUST preserve custody, population, feeding, commitments and safety state without replaying completed work.
+
+#### Scenario: Cold reload
+- **WHEN** a save reloads during incubation, batching, movement, partial unloading, feeding, a suspended route or recovery
+- **THEN** outstanding work resumes or remains safely suspended with the same remaining obligations, without duplicate charges, hatches, retries or transfers
+
+#### Scenario: Disable and re-enable on a populated save
+- **WHEN** this method is disabled with active trips, stocked stations, resting animals and wrecks
+- **THEN** production, breeding, movement and dispatch stop, existing goods and workers remain recoverable, and unrelated methods continue working
+- **AND** re-enabling restores eligible operation without reclaiming recovered items or replaying old jobs
+
+### Requirement: Bounded colony work
+The method SHALL have negligible update impact when unused or resting. Active scheduling SHALL scale with relevant changes and due work, not repeated world searches, continuous route recalculation or repeated commands for unchanged journeys.
+
+#### Scenario: No colony and resting colony
+- **WHEN** the same factory runs without this feature, enabled with nothing built, and with an established fully resting colony
+- **THEN** neither enabled case shows material repeatable update-time overhead against baseline, the empty case performs no periodic colony work and the resting case performs no per-animal movement, hunger or path checks
+
+#### Scenario: Small active installation
+- **WHEN** a small colony sustains deliveries while another connection is blocked
+- **THEN** healthy deliveries continue, unchanged active legs receive no redundant orders and unreachable-path retries stop as specified
+- **AND** total update time, worker counts and delivered work can be compared on the same factory and engine as the idle cases
