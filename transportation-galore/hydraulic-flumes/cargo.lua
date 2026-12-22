@@ -13,7 +13,7 @@ end
 -- Never split an aging batch into more slots than the hold actually has.
 local function batch(slot)
   local p=slot.prototype
-  local count=math.min(slot.count,p.stack_size,30)
+  local count=math.min(slot.count,p.stack_size,48)
   if not p.spoil_result then return count end
   local seen={}
   while p and not seen[p.name] do
@@ -25,6 +25,7 @@ local function batch(slot)
 end
 
 function cargo.load(n)
+  if (n.next_launch or 0)>game.tick then return end
   local boat,empty,src,count=n.boat
   if boat and boat.slot.valid_for_read then return end
   n.refused=false
@@ -54,9 +55,21 @@ function cargo.load(n)
     end
     return
   end
+  local slot=boat.slot
+  local limit=math.min(48,slot.prototype.stack_size)
+  -- Let the engine merge compatible stacks; don't average different spoil deadlines.
+  if slot.count<limit and slot.spoil_tick==0 then
+    for i=1,#n.inv do
+      local s=n.inv[i]
+      if s.valid_for_read and s.name==slot.name and s.quality==slot.quality then
+        slot.transfer_stack(s,math.min(s.count,limit-slot.count))
+        if slot.count==limit then break end
+      end
+    end
+  end
   if not n.boat then n.group.free=n.group.free-1 end
   n.boat=boat
-  n.next_launch=game.tick+60
+  n.next_launch=game.tick+4*n.group.period
   return true
 end
 

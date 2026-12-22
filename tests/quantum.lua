@@ -70,12 +70,13 @@ script.on_event(defines.events.on_tick,function(event)
   local held=storage.unload and storage.unload.get_item_count() or 0
   assert(left+ib+(storage.holding==iron and held or 0)==40 and right+ca+(storage.holding==copper and held or 0)==40)
   if cold and not storage.resumed then
-    check(); assert(t==storage.saved+1 and status(a)=='tg-q.sync' and left==40 and right==40)
+    check(); assert(t==storage.saved+1 and status(a)=='tg-q.sync' and left==40 and right==40,
+      status(a)..'/'..status(b)..' '..left..'/'..right..' saved='..storage.saved..' J='..a.bank.energy)
     storage.resumed=true; log('TG_COLD '..t..' '..serpent.line(script.active_mods))
   end
   if t==290 then
     assert(status(a)=='tg-q.sync' and status(b)=='tg-q.sync',status(a)..' '..status(b)..' '..a.bank.energy)
-    assert(a.bank.electric_network_id~=b.bank.electric_network_id and a.bank.energy>=3600000 and b.bank.energy>=3600000)
+    assert(a.bank.electric_network_id~=b.bank.electric_network_id and a.bank.energy>=4000000 and b.bank.energy>=4000000)
     assert(a.pole.get_signal({name=copper},wire.circuit_green)==40 and a.pole.get_signal({name=iron},wire.circuit_green)==0)
     assert(b.e.order_deconstruction(f)); log('TG_MARK '..t..' charged='..a.bank.energy..'/'..b.bank.energy)
   elseif t==440 then
@@ -92,7 +93,11 @@ script.on_event(defines.events.on_tick,function(event)
   if not storage.traded and left==0 then
     assert(storage.sync and t==storage.sync+180 and ca==40 and ib==40 and right==0)
     assert(status(a)=='tg-q.success' and status(b)=='tg-q.success')
-    for _,n in ipairs{a,b} do assert(math.abs(n.bank.energy-6400000)<17000,n.bank.energy) end
+    local share=8000000/2
+    for _,n in ipairs{a,b} do
+      local residual=n.bank.energy-(n.bank.electric_buffer_size-share)
+      assert(residual>=0 and residual<=1000000/60+.001,residual)
+    end
     storage.traded=t; log('TG_SWAP '..t..' copper='..ca..' iron='..ib..' J='..a.bank.energy..'/'..b.bank.energy)
   end
   check_pulse(a); check_pulse(b)

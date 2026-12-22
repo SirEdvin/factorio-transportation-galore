@@ -4,12 +4,11 @@ local traffic={}
 local wires=defines.wire_connector_id
 local signal={type='virtual',name='signal-S'}
 
--- Admissions own the downstream seat immediately. The motor has already paid for
--- these 15 ticks; interpolate only the occupied edges, not the installed route.
+-- Admissions own the downstream seat and its paid duration, even across upgrades.
 function traffic.move()
   local moving=storage.flumes.moving
   for id,b in pairs(moving) do
-    local p=math.min(1,(game.tick-b.start)/15)
+    local p=math.min(1,(game.tick-b.start)/(b.period or 15))
     if b.box.valid then assert(b.box.teleport({b.x+p*b.dx,b.y+p*b.dy},nil,false,false)) end
     if p==1 or not b.box.valid then moving[id]=nil end
   end
@@ -17,6 +16,7 @@ end
 local function depart(n,target)
   local b=n.boat
   b.x,b.y,b.start=n.x,n.y,game.tick
+  b.period=n.group.period
   b.dx,b.dy=target.x-n.x,target.y-n.y
   storage.flumes.moving[b.id]=b
   n.boat,n.wait=nil,nil
@@ -40,6 +40,7 @@ local function gate(n)
 end
 local function service(n)
   local b=n.boat
+  if storage.flumes.moving[b.id] then return 'resuming' end
   if b.paused then
     b.start,b.paused=game.tick-b.paused,nil
     storage.flumes.moving[b.id]=b
@@ -54,7 +55,7 @@ local function service(n)
   end
 end
 local function launch(n,g)
-  if n.boat or g.free<=1 or (n.next_launch or 0)>game.tick then return end
+  if n.boat or g.free<=1 then return end
   local back,front=n.inputs[1],n.outputs[1]
   if back.boat or front.boat then return end
   if cargo.load(n) then

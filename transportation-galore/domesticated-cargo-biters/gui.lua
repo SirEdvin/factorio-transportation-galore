@@ -78,6 +78,81 @@ function ui.close(p)
     storage.colony.views[p.index]=nil
   end
 end
+local function station(n)
+  if not net.live(n) then return text('missing') end
+  return text(n.role,n.x,n.y)
+end
+local function render(v,rows)
+  v.list.clear();v.rows={}
+  for i,row in ipairs(rows) do
+    local line=v.list.add{type='flow',direction='horizontal'}
+    local n=storage.colony.nodes[row.id]
+    local entry={id=row.id,role=row.role}
+    v.rows[i]=entry
+    local label=line.add{type='label',caption=station(n)}
+    label.style.width=153
+    if row.role~='trough' then
+      local quality=script.feature_flags.quality
+      entry.item=line.add{type='choose-elem-button',elem_type=quality and 'item-with-quality' or 'item'}
+      if row.item then entry.item.elem_value=quality and row.item or row.item.name end
+      entry.amount=line.add{type='textfield',numeric=true,allow_negative=false,allow_decimal=false,text=tostring(row.amount or 1)}
+      entry.amount.style.width=67
+    end
+    entry.up=line.add{type='button',caption='↑',tooltip=text('up')}
+    entry.up.style.width=34;entry.up.enabled=i>1
+    entry.remove=line.add{type='sprite-button',sprite='utility/trash',tooltip=text('remove')}
+  end
+end
+local function draft(v)
+  local rows={}
+  for i,entry in ipairs(v.rows) do
+    local item=entry.item and entry.item.elem_value
+    if type(item)=='string' then item={name=item,quality='normal'} end
+    rows[i]={id=entry.id,role=entry.role,item=item,amount=entry.amount and tonumber(entry.amount.text) or 0}
+  end
+  return rows
+end
+local function editor(n,v)
+  v.route=n.route
+  local root=v.root
+  root.add{type='line'}
+  v.enabled=root.add{type='checkbox',state=n.route_enabled or false,caption=text('repeat-route'),tooltip=text('route-help')}
+  v.list=root.add{type='scroll-pane',direction='vertical'}
+  v.list.style.maximal_height=270
+  render(v,n.route or {})
+  local labels={}
+  v.choices={}
+  for _,node in ipairs(n.group.all) do
+    if node.role~='nest' and node.role~='vent' and net.live(node) then
+      v.choices[#v.choices+1]=node
+      labels[#labels+1]=station(node)
+    end
+  end
+  local line=root.add{type='flow'}
+  if #labels>0 then
+    v.choice=line.add{type='drop-down',items=labels,selected_index=1}
+    v.add=line.add{type='button',caption=text('add')}
+  end
+end
+local function route_click(v,p,button)
+  local n=v.node
+  if button==v.add then
+    local target=v.choices[v.choice.selected_index]
+    if not net.live(target) or target.group~=n.group then p.print(text('invalid'));return end
+    local rows=draft(v)
+    rows[#rows+1]={id=target.id,role=target.role,item=target.cfg.item,amount=target.cfg.target}
+    render(v,rows);v.list.scroll_to_bottom()
+  else
+    for i,entry in ipairs(v.rows) do
+      if button==entry.up or button==entry.remove then
+        local rows=draft(v)
+        if button==entry.remove then table.remove(rows,i)
+        elseif i>1 then rows[i-1],rows[i]=rows[i],rows[i-1] end
+        render(v,rows);return
+      end
+    end
+  end
+end
 function ui.open(p,n)
   ui.close(p)
   if not n or not access(p,n) or not allowed(p,'open_gui') then return end
@@ -107,6 +182,7 @@ function ui.open(p,n)
     if n.role=='loader' then value('wait','wait'); check('emergency')
     else value('target',n.role=='nest' and 'population' or 'stock') end
     check('disabled'); check('gate')
+    if n.role=='nest' then editor(n,v) end
     v.apply=root.add{type='button',style='confirm_button',caption=text('apply')}
   end
   root.add{type='label',caption=text('apron')}
@@ -124,18 +200,25 @@ function ui.click(event)
   if not v then return end
   local n=v.node
   if not access(p,n) or not allowed(p,'open_gui') or p.opened~=n.entity then ui.close(p); return end
-  if v.cfg~=n.cfg then ui.open(p,n); return end
+  if v.cfg~=n.cfg or v.route~=n.route then ui.open(p,n); return end
   if event.element==v.apply then
     local field=v.wait or v.target
     local amount=tonumber(field.text)
     local limit=v.wait and 3600 or n.role=='nest' and 8 or 1000000
     if not amount or amount>limit or amount<0 then p.print(text('limit',limit)); return end
+    if v.rows then
+      local rows=draft(v)
+      if (#rows>0 or v.enabled.state) and not plans.valid(n,rows) then p.print(text('invalid'));return end
+      n.route_enabled,n.route=v.enabled.state,#rows>0 and rows or nil
+      plans.check(n)
+    end
     local item=v.item and v.item.elem_value
     if type(item)=='string' then item={name=item,quality='normal'} end
     n.cfg=plans.settings(n.role,{target=amount,wait=amount,gate=v.gate.state,disabled=v.disabled.state,
       emergency=v.emergency and v.emergency.state,item=item})
     net.wake(n); ui.open(p,n); return
   end
+  if v.rows then route_click(v,p,event.element) end
   for _,entry in ipairs(v.buttons) do
     if event.element==entry.button and n.edges[entry.id]==entry.edge and access(p,c.nodes[entry.id]) then
       net.retry(entry.edge); ui.open(p,n); return

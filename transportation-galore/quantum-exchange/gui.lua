@@ -7,11 +7,16 @@ end
 local function gate_index(value)
   for i,key in ipairs(gates) do if key==value then return i+1 end end
 end
+function ui.unlocked(force)
+  local tech=force.technologies['tg-quantum-planetary']
+  return tech and tech.researched
+end
 function ui.settings(t)
   if type(t)~='table' or not valid_number(t.frequency,9999) or not valid_number(t.mass or 0,1000)
     or t.item and (type(t.item)~='string' or not prototypes.item[t.item] or not valid_number(t.count,2147483647) or t.count==0)
     or t.gate and not gate_index(t.gate) then return end
-  return {frequency=t.frequency,mass=t.mass or 0,item=t.item or nil,count=t.item and t.count or 1,
+  if t.planetary~=nil and type(t.planetary)~='boolean' then return end
+  return {frequency=t.frequency,planetary=t.planetary or nil,mass=t.mass or 0,item=t.item or nil,count=t.item and t.count or 1,
     gate=t.gate or nil,remote=t.remote==true,contents=t.contents==true,flip=t.flip==true}
 end
 local function allowed(p,n)
@@ -37,8 +42,9 @@ local function refresh(v)
     local sites={}
     for id,other in pairs(n.group.members) do
       local e=other.entity
-      if id~=n.id and e.valid and e.force==n.entity.force and e.surface==n.entity.surface then
-        sites[#sites+1]=string.format('(%g, %g)',e.position.x,e.position.y)
+      if id~=n.id and e.valid and e.force==n.entity.force and (c.planetary or e.surface==n.entity.surface) then
+        local prefix=c.planetary and (e.surface.name..' ') or ''
+        sites[#sites+1]=prefix..string.format('(%g, %g)',e.position.x,e.position.y)
       end
     end
     if #sites>0 then line(text('sites',table.concat(sites,', '))) end
@@ -83,6 +89,9 @@ function ui.open(p,n)
   local options={text('none')}
   for _,key in ipairs(gates) do options[#options+1]=key..' > 0' end
   label('wire'); v.gate=grid.add{type='drop-down',items=options,selected_index=gate_index(c.gate) or 1}
+  if c.planetary or ui.unlocked(n.entity.force) then
+    v.planetary=root.add{type='checkbox',caption=text('planetary'),state=c.planetary or false}
+  end
   for _,key in ipairs{'contents','remote','flip'} do
     v[key]=root.add{type='checkbox',caption=text(key),state=c[key]}
   end
@@ -97,7 +106,9 @@ function ui.apply(event,update)
   if not v or not v.root.valid or event.element~=v.apply then return end
   local p=game.get_player(event.player_index)
   if not allowed(p,v.n) or v.cfg~=v.n.cfg then ui.close(p.index); return end
-  local cfg=ui.settings{frequency=tonumber(v.frequency.text),mass=tonumber(v.mass.text) or -1,
+  local planetary=v.planetary and v.planetary.state
+  if planetary and not ui.unlocked(p.force) then p.print(text('locked')); return end
+  local cfg=ui.settings{frequency=tonumber(v.frequency.text),planetary=planetary,mass=tonumber(v.mass.text) or -1,
     item=v.item.elem_value,count=tonumber(v.count.text),gate=gates[v.gate.selected_index-1],
     contents=v.contents.state,remote=v.remote.state,flip=v.flip.state}
   if not cfg then p.print(text('invalid')); return end

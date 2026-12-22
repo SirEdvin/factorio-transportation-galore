@@ -107,7 +107,7 @@ local function preview(v,back)
       if node.cfg.brake then
         k=E.brake(mass,k,node.cfg.speed,denied and gate-i-1 or nil)
         if k==0 then reason=denied and 'safe' or route[i+1].n.inv and 'caught' or 'stopped' end
-      else k=E.boost(mass,k,node.cfg.speed,3000000) end
+      else k=E.boost(mass,k,node.cfg.speed,E.cost(E.pulse)) end
     end
     local speed=E.speed(mass,k)/1000
     local stop=math.ceil(k/E.pulse)

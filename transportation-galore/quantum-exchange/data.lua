@@ -38,6 +38,14 @@ data:extend{{type='technology',name='tg-quantum-exchange',enabled=enabled,hidden
   icon=icon,icon_size=64,unit={count=200,time=30,ingredients={{'automation-science-pack',1},
     {'logistic-science-pack',1},{'chemical-science-pack',1}}}}}
 
+if mods['space-age'] then
+  data:extend{{type='technology',name='tg-quantum-planetary',enabled=enabled,hidden=not enabled,
+    prerequisites={'tg-quantum-exchange','electromagnetic-science-pack'},icon=icon,icon_size=64,
+    effects={{type='nothing',effect_description={'tg-q.unlock'}}},
+    unit={count=200,time=30,ingredients={{'automation-science-pack',1},{'logistic-science-pack',1},
+      {'chemical-science-pack',1},{'space-science-pack',1},{'electromagnetic-science-pack',1}}}}}
+end
+
 local private=require('private-entity')
 local bank=private('electric-energy-interface','tg-quantum-bank')
 bank.gui_mode,bank.energy_production,bank.energy_usage='none','0W','0W'

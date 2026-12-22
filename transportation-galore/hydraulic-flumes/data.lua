@@ -14,16 +14,18 @@ local function part(role,input,count)
     place_result=place and enabled and name or nil},
     {type='recipe',name=name,hidden=not enabled,enabled=false,ingredients=ingredients,
     results={{type='item',name=name,amount=count or 1}},allow_productivity=false}}
-  unlocks[#unlocks+1]={type='unlock-recipe',recipe=name}
+  if role~='advanced-pump' then unlocks[#unlocks+1]={type='unlock-recipe',recipe=name} end
   if not place then return end
   local picture={sheet={filename=art..role..'-base.png',size=128,scale=.5,frames=4}}
   local body={name=name,icon=icon(role),icon_size=64,max_health=160,
     flags={'placeable-player','player-creation','hide-alt-info'},
     collision_box={{-.4,-.4},{.4,.4}},selection_box={{-.5,-.5},{.5,.5}},
     minable={mining_time=.2,result=name},placeable_by={item=name,count=1}}
-  if role=='pump' then
+  if role=='pump' or role=='advanced-pump' then
     body.type='storage-tank'
-    body.fluid_box={volume=100,filter='water',pipe_connections={{position={0,0},direction=defines.direction.west}}}
+    body.fast_replaceable_group=prefix..'pump'
+    if enabled and role=='pump' then body.next_upgrade=prefix..'advanced-pump' end
+    body.fluid_box={volume=100,pipe_connections={{position={0,0},direction=defines.direction.west}}}
     body.window_bounding_box={{0,0},{0,0}}
     body.flow_length_in_ticks,body.show_fluid_icon=1,false
     body.pictures={picture=picture}
@@ -47,10 +49,11 @@ local function part(role,input,count)
   end
   data:extend{body}
 end
-part('channel',{{'iron-plate',1}})
-part('pump',{{'pipe',4},{'iron-gear-wheel',4},{'electronic-circuit',2}})
+part('channel',{{'iron-plate',1}},2)
+part('pump',{{'pipe',4},{'iron-plate',20},{'iron-gear-wheel',38},{'electronic-circuit',4}})
+part('advanced-pump',{{'tg-flume-pump',1},{'electric-engine-unit',2},{'advanced-circuit',4}})
 for _,role in ipairs{'loader','collector'} do
-  part(role,{{'iron-plate',4},{'iron-gear-wheel',2},{'electronic-circuit',2}})
+  part(role,{{'iron-plate',18},{'iron-gear-wheel',14},{'electronic-circuit',4}})
 end
 part('sluice',{{'iron-gear-wheel',2},{'electronic-circuit',2}})
 for _,role in ipairs{'entrance','exit'} do part(role,{{'tg-flume-channel',1},{'iron-plate',2}}) end
@@ -59,8 +62,19 @@ data:extend{{type='technology',name='tg-hydraulic-flumes',icon=icon('pump'),icon
   hidden=not enabled,enabled=enabled,prerequisites={'logistics','fluid-handling'},effects=enabled and unlocks or {},
   unit={count=50,time=30,ingredients={{'automation-science-pack',1},{'logistic-science-pack',1}}}}}
 
+data:extend{
+  {type='technology',name='tg-flume-pump-engineering',icon=icon('advanced-pump'),icon_size=64,
+   hidden=not enabled,enabled=enabled,prerequisites={'tg-hydraulic-flumes','electric-engine'},
+   effects=enabled and {{type='unlock-recipe',recipe='tg-flume-advanced-pump'}} or {},
+   unit={count=100,time=30,ingredients={{'automation-science-pack',1},{'logistic-science-pack',1},{'chemical-science-pack',1}}}},
+  {type='technology',name='tg-flume-lubricant',icon=icon('pump'),icon_size=64,
+   hidden=not enabled,enabled=enabled,prerequisites={'tg-hydraulic-flumes','lubricant'},
+   effects=enabled and {{type='nothing',effect_description={'tg-flume.lubricant-effect'}}} or {},
+   unit={count=100,time=30,ingredients={{'automation-science-pack',1},{'logistic-science-pack',1}}}},
+}
+
 local motor=private('electric-energy-interface',prefix..'motor')
-motor.energy_source={type='electric',buffer_capacity='30kJ',input_flow_limit=enabled and '60kW' or '0W',
+motor.energy_source={type='electric',buffer_capacity='30kJ',input_flow_limit=enabled and '120kW' or '0W',
   usage_priority='secondary-input',drain='0W',output_flow_limit='0W'}
 motor.gui_mode,motor.energy_production,motor.energy_usage='none','0W','0W'
 local float=private('container',prefix..'float')
@@ -72,13 +86,14 @@ local wreck={type='container',name=prefix..'salvage',icon=icon('crate'),icon_siz
   selection_priority=70,minable={mining_time=.2,results={}},
   flags={'placeable-player','player-creation','not-blueprintable','no-automated-item-insertion'},
   picture={filename=art..'crate.png',size=128,scale=.5}}
-data:extend{motor,float,wreck}
+data:extend{motor,float,wreck,{type='custom-input',name='tg-open-flume-pump',key_sequence='',
+  linked_game_control='open-gui',consuming='none'}}
 for _,role in ipairs{'bed','rim','channel-mark','sluice-mark','sluice-vertical','crate'} do
   data:extend{{type='sprite',name=prefix..role,filename=art..role..'.png',size=128,scale=.5}}
 end
 data:extend{{type='animation',name=prefix..'water',filename=art..'water.png',size=128,scale=.5,
   frame_count=24,line_length=24,allow_reducing_frames=false}}
-for _,role in ipairs{'entrance','exit','pump','loader','collector','sluice'} do
+for _,role in ipairs{'entrance','exit','pump','advanced-pump','loader','collector','sluice'} do
   for i=0,3 do
     local name=i==0 and role or role..'-'..i
     local part={type='sprite',name=prefix..name,filename=art..name..'.png',size=128,scale=.5}

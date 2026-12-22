@@ -1,0 +1,128 @@
+-- Client: cancel then confirm at the mixed pump. Choose lubricant and reload the changeover autosave.
+local check=require('profile')
+local cold
+local ore,crate='iron-ore','tg-flume-crate'
+script.on_init(function()
+  check()
+  remote.call('freeplay','set_skip_intro',true)
+  remote.call('freeplay','set_disable_crashsite',true)
+  local s=game.surfaces[1]
+  s.always_day=true; s.daytime=0
+  s.request_to_generate_chunks({0,0},2); s.force_generate_chunk_requests()
+  local tiles={}
+  for x=-21,21 do for y=-11,11 do tiles[#tiles+1]={name='stone-path',position={x,y}} end end
+  s.set_tiles(tiles,true,true,true)
+  for _,e in pairs(s.find_entities_filtered{area={{-21,-11},{22,12}},type={'tree','resource','simple-entity'}}) do e.destroy() end
+  log('TG_SCENE_READY '..serpent.line(script.active_mods))
+end)
+script.on_load(function() cold=storage.saved end)
+local function make(name,x,y,d)
+  return assert(game.surfaces[1].create_entity{name=name,position={x+.5,y+.5},direction=d or 0,force='player',raise_built=true})
+end
+local function tile(x,y,d,role) return make('tg-flume-'..(role or 'channel'),x,y,d) end
+local function loop(x)
+  local line={}
+  for i=0,8 do
+    local n=tile(x+i,-2,i==8 and 8 or 4,i==2 and 'loader' or i==7 and 'collector' or i==4 and 'sluice' or nil)
+    if i==4 then line.gate=n end
+    if i==2 then line.src=n elseif i==7 then line.dst=n elseif i==6 then line.cut=n end
+    if i~=4 and i~=5 then tile(x+i,2,i==0 and 0 or 12,i==6 and 'entrance' or i==3 and 'exit' or nil) end
+  end
+  for y=-1,1 do
+    local n=tile(x,y,0,y==0 and 'pump' or nil)
+    if y==0 then line.pump=n end
+    tile(x+8,y,8)
+  end
+  line.pipe=make('pipe',x-1,0)
+  assert(line.pipe.add_fluid_segment_fluid(1,{name='water',amount=116})==116)
+  return line
+end
+local function setup(s)
+  check()
+  local p=game.connected_players[1]
+  if p then assert(p.teleport({3.5,.5}));p.zoom=1 end
+  local tech=game.forces.player.technologies
+  for _,name in ipairs{'tg-hydraulic-flumes','tg-flume-pump-engineering','tg-flume-lubricant'} do tech[name].researched=true end
+  make('electric-energy-interface',-5,5);make('substation',-2,4);make('substation',11,4);make('substation',-2,-7)
+  storage.a,storage.other=loop(0),loop(11)
+  for i=0,8 do
+    tile(i,-9,i==0 and 8 or 12)
+    tile(i,-5,i==8 and 0 or 4,i==5 and 'sluice' or nil)
+  end
+  for y=-8,-6 do
+    if y~=-7 then tile(0,y,8) end
+    tile(8,y,0)
+  end
+  local ghost=assert(s.create_entity{name='entity-ghost',inner_name='tg-flume-pump',position={.5,-6.5},direction=8,
+    force='player',tags={tg_flume='lubricant'}})
+  local _,pump=ghost.revive{raise_revive=true};storage.b=assert(pump)
+  local pipe=make('pipe',1,-7)
+  assert(pipe.add_fluid_segment_fluid(1,{name='lubricant',amount=91.25})==91.25)
+  local red=defines.wire_connector_id.circuit_red
+  local ctrl=make('constant-combinator',4,-1)
+  assert(ctrl.get_wire_connector(red,true).connect_to(storage.a.gate.get_wire_connector(red,true)))
+  storage.signal=ctrl.get_or_create_control_behavior().get_section(1)
+  storage.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=-1})
+end
+local function status(e,name) assert(e.custom_status.label[1]=='tg-flume.'..name,serpent.line(e.custom_status)) end
+script.on_event(defines.events.on_tick,function(event)
+  local t,s=event.tick,game.surfaces[1]
+  if t<2 or storage.done then return end
+  if t==2 then setup(s) end
+  local a,other=storage.a,storage.other
+  if t==150 then
+    status(a.pump,'flow');status(other.pump,'flow');status(storage.b,'dry-lubricant')
+    assert(a.pipe.get_fluid_segment_fluid(1).amount==20)
+    assert(a.cut.destroy{raise_destroy=true});status(a.pump,'open')
+    tile(6,-2,4)
+    assert(a.pump.destroy{raise_destroy=true})
+    a.pump=tile(0,0,0,'advanced-pump')
+  elseif t==270 then
+    status(a.pump,'flow')
+    assert(a.pipe.get_fluid_segment_fluid(1).amount==12)
+    assert(a.src.insert{name=ore,count=30}==30 and a.src.insert{name=crate,count=1}==1)
+  end
+  if t<=270 then return end
+  local b=s.find_entities_filtered{name='tg-flume-float'}[1]
+  if not b then assert(t<340);return end
+  assert(b.get_item_count(crate)==1 and b.get_item_count(ore)+a.dst.get_item_count(ore)==30)
+  status(other.pump,'flow');assert(other.pipe.get_fluid_segment_fluid(1).amount==20)
+  if not storage.boat and b.position.x>2.65 and b.position.x<3.4 then
+    storage.boat,storage.x=b,b.position.x
+    assert(a.gate.get_signal({type='virtual',name='signal-S'},defines.wire_connector_id.circuit_red)==-1)
+    tile(5,-4,8);tile(5,-3,8);status(a.pump,'conflict')
+    assert(storage.b.destroy{raise_destroy=true});status(a.pump,'mixed')
+    if game.is_multiplayer() then remote.call('tg-flume-test','change',a.pump)
+    else log('TG_MIXED x='..storage.x) end
+    storage.when=t
+  elseif storage.boat then
+    assert(storage.boat==b)
+    if not storage.refilled then
+      assert(b.position.x==storage.x and b.get_item_count(ore)==30)
+      local supply=a.pipe.get_fluid_segment_fluid(1)
+      assert(supply.name=='water' and supply.amount==12)
+      if not storage.saved and t>storage.when+60 and a.pump.custom_status.label[1]=='tg-flume.wrong' then
+        storage.saved=t
+        if game.is_multiplayer() then game.server_save('tg') else game.auto_save('changeover') end
+        log('TG_SAVED '..t)
+      elseif cold then
+        check();assert(t==storage.saved+1);status(a.pump,'wrong')
+        assert(a.pipe.remove_fluid_segment_fluid(1,12).amount==12)
+        assert(a.pipe.add_fluid_segment_fluid(1,{name='lubricant',amount=110})==110)
+        storage.refilled=t;log('TG_COLD '..t..' x='..storage.x)
+      elseif storage.saved then
+        -- Client autosaves are queued. Record the last simulated tick, not the request.
+        storage.saved=t
+      end
+    elseif not storage.release and a.gate.custom_status.label[1]=='tg-flume.gate' then
+      assert(b.position.x==4.5 and b.get_item_count(ore)==30)
+      storage.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=1})
+      storage.release=t;log('TG_GATE '..t)
+    elseif a.dst.get_item_count(ore)==30 then
+      assert(storage.release and t>storage.release)
+      assert(a.pipe.get_fluid_segment_fluid(1).amount==14);status(a.pump,'flow')
+      assert(other.src.get_item_count(crate)==0 and other.src.get_item_count(ore)==0)
+      storage.done=true;log('TG_DELIVERED loaded changeover');script.finish_test(true)
+    end
+  end
+end)

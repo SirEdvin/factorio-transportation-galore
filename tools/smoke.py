@@ -14,23 +14,34 @@ VERSION = '2.1.25'
 EXPANSIONS = ('quality', 'elevated-rails', 'recycler', 'space-age')
 
 
-def run(root, engine, fixture, archive, mode, demo):
+def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
     case = root / mode
     mods = case / 'mods'
     probe = mods / 'tg-smoke_0.0.1'
     probe.mkdir(parents=True)
-    postal = fixture.resolve() == ROOT / 'tests/postal.lua'
-    if postal:
+    warm_setup = {ROOT / 'tests/postal.lua': ('railway-postal-service', 'postal-setup.lua'),
+                  ROOT / 'tests/flume-changeover.lua': ('hydraulic-flumes', 'flume-setup.lua')}.get(fixture.resolve())
+    changeover = fixture.resolve() == ROOT / 'tests/flume-changeover.lua'
+    if demo and changeover:
+        warm_setup = None
+    if warm_setup:
         # A playerless server cannot click. Instrument only the disposable warm copy.
         with ZipFile(archive) as package:
             package.extractall(mods)
-        controller = mods / archive.stem / 'railway-postal-service/control.lua'
+        method, setup_file = warm_setup
+        controller = mods / archive.stem / method / 'control.lua'
         source, end = controller.read_text().rsplit('\nreturn ', 1)
-        setup = (ROOT / 'tests/postal-setup.lua').read_text()
+        setup = (ROOT / 'tests' / setup_file).read_text()
         controller.write_text(f'{source}\n{setup}\nreturn {end}')
     else:
         shutil.copyfile(archive, mods / archive.name)
     shutil.copyfile(fixture, probe / 'control.lua')
+    if fixture.name.startswith('biter-'):
+        shutil.copyfile(ROOT / 'tests/biter-scene.lua', probe / 'biter-scene.lua')
+    if fixture.name.startswith('courier-'):
+        shutil.copyfile(ROOT / 'tests/courier-scene.lua', probe / 'courier-scene.lua')
+    if fixture.name == 'courier-service.lua':
+        shutil.copyfile(ROOT / 'tests/courier-fuel.lua', probe / 'data.lua')
     (probe / 'info.json').write_text(json.dumps(dict(name='tg-smoke', title='TG smoke',
         author='TG', version='0.0.1', factorio_version=INFO['factorio_version'],
         dependencies=[INFO['name']])))
@@ -88,7 +99,23 @@ def run(root, engine, fixture, archive, mode, demo):
 
     scene = case / 'scene.zip'
     phase('create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+    if direct_ticks is not None:
+        phase('cold', ['--test-save', scene, '--test-arg', mode, '--test-ticks', str(direct_ticks)], 'TG_DELIVERED')
+        return
     if demo:
+        if changeover:
+            print('Open the mixed pump, cancel then confirm the flush, select lubricant and close after autosave.')
+            args = ['--disable-audio', '--window-size', '1280x720']
+            phase('flush', ['--load-game', scene, *args], 'TG_SAVED')
+            scene = case / 'saves/_autosave-changeover.zip'
+            phase('refill', ['--load-game', scene, *args], 'TG_DELIVERED')
+            return
+        if fixture.name == 'biter-editor.lua':
+            print('Keep the nest open. Enable the route, move plates up after pickup, disable after the next pickup. Apply each edit.')
+        if fixture.name == 'quantum-panel.lua':
+            print('Set 0427 and 40 kg in both panels. Check Interplanetary on both in Space Age. Apply each.')
+        if fixture.name == 'quantum-copy.lua':
+            print('Follow the prompts: Shift-right-click the source, then Shift-left-click the middle chamber.')
         print('Close Factorio after the delivery.', flush=True)
         phase('demo', ['--load-game', scene, '--disable-audio', '--window-size', '1280x720'],
               'TG_DELIVERED')
@@ -102,12 +129,13 @@ def run(root, engine, fixture, archive, mode, demo):
     server.write_text(json.dumps(settings))
     phase('warm', ['--start-server', scene, '--bind', '127.0.0.1:0',
                    '--server-settings', server], 'TG_SAVED')
-    if postal:
+    if warm_setup:
         (mods / archive.stem).rename(case / 'warm-mod')
         shutil.copyfile(archive, mods / archive.name)
     with ZipFile(cold) as save:
         assert save.testzip() is None
-    phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', '800'], 'TG_DELIVERED')
+    ticks = {'flumes.lua': '1100', 'biters.lua': '3500', 'biter-returns.lua': '4000'}.get(fixture.name, '800')
+    phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
 
 
 def main():
@@ -115,14 +143,19 @@ def main():
     parser.add_argument('fixture', type=Path, nargs='?', default=ROOT / 'tests/brigade.lua')
     parser.add_argument('--engines', type=Path,
                         default=Path.home() / '.local/share/factorio-engines' / VERSION)
-    parser.add_argument('--demo', action='store_true', help='use the graphical base client')
+    runs = parser.add_mutually_exclusive_group()
+    runs.add_argument('--demo', action='store_true', help='use the graphical base client')
+    runs.add_argument('--demo-space-age', action='store_true', help='use the graphical Space Age client')
+    runs.add_argument('--direct-ticks', type=int, help='test a fresh scene without a mid-trip server save')
     args = parser.parse_args()
     root = Path(tempfile.mkdtemp(prefix='tg-smoke-'))
     print(root, flush=True)
     archive = build()
-    for mode in (['base'] if args.demo else ['base', 'space-age']):
-        engine = args.engines.resolve() / ('base' if args.demo else 'headless')
-        run(root, engine, args.fixture, archive, mode, args.demo)
+    demo = args.demo or args.demo_space_age
+    profiles = ['space-age' if args.demo_space_age else 'base'] if demo else ['base', 'space-age']
+    for mode in profiles:
+        engine = args.engines.resolve() / (mode if demo else 'headless')
+        run(root, engine, args.fixture, archive, mode, demo, args.direct_ticks)
 
 
 if __name__ == '__main__':

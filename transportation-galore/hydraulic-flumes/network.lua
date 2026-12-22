@@ -77,9 +77,12 @@ local function refresh(g)
     local reason
     if not storage.flumes.enabled then reason='off'
     elseif g.conflict then reason='conflict'
+    elseif g.mixed then reason='mixed'
+    elseif g.locked then reason='locked'
     elseif not n.route then reason='open'
+    elseif g.stop then reason=g.stop
     elseif not g.power then reason='power'
-    elseif not n.wet then reason='dry' end
+    elseif not n.wet then reason=g.wrong and 'wrong' or g.pump.mode=='lubricant' and 'dry-lubricant' or 'dry' end
     n.fault,n.wait=reason,nil
     if reason and n.boat and storage.flumes.moving[n.boat.id] then
       -- Keep the exact partial edge while the return path or method is disabled.
@@ -100,6 +103,11 @@ local function component(first)
   local i=1
   while g.nodes[i] do
     local n=g.nodes[i]; i=i+1
+    if n.fill>0 then
+      n.fluid=n.fluid or 'water'
+      if g.fluid and g.fluid~=n.fluid then g.mixed=true end
+      g.fluid=n.fluid
+    end
     if n.role=='pump' then
       if g.pump then g.conflict=true end
       g.pump=n
@@ -112,8 +120,18 @@ local function component(first)
     end
   end
   if g.pump and not g.conflict then
+    local pump=g.pump
+    local upgrades=(pump.advanced and 1 or 0)+(pump.mode=='lubricant' and 1 or 0)
+    g.period=48/(2+upgrades)
+    -- Check on the first even tick at or after a legacy 15-tick payment ends.
+    g.due=pump.paid_until or game.tick
+    local tech=pump.force.technologies
+    g.locked=pump.advanced and not tech['tg-flume-pump-engineering'].researched
+    if not pump.mode then g.stop='select'
+    elseif pump.mode=='lubricant' and not tech['tg-flume-lubricant'].researched then g.stop='research'
+    elseif g.fluid and g.fluid~=pump.mode then g.stop='incompatible' end
     paths(g,false)
-    if g.pump.route then
+    if g.pump.route and not g.locked and not g.stop and not g.mixed then
       g.power=(g.pump.paid_until or 0)>game.tick
       paths(g,true)
       table.sort(g.dry,function(a,b) return a.y<b.y or a.y==b.y and a.x<b.x or a.y==b.y and a.x==b.x and a.dir<b.dir end)
@@ -173,27 +191,47 @@ function net.rebuild(seed)
   for _,n in ipairs(queue) do if state.nodes[n.id] and not n.group then component(n) end end
 end
 
+function net.select(pump,mode)
+  if mode~='water' and mode~='lubricant' then return end
+  if mode=='lubricant' and not pump.force.technologies['tg-flume-lubricant'].researched then return end
+  local g=pump.group
+  if g.mixed or g.fluid and g.fluid~=mode or pump.mode==mode then return end
+  pump.mode=mode
+  net.rebuild({pump})
+end
+
+function net.flush(pump)
+  for _,n in ipairs(pump.group.nodes) do
+    n.fill,n.fluid=0,nil
+    -- Require a fresh choice, even if the old supply is still connected.
+    if n.role=='pump' then n.mode=false end
+  end
+  net.rebuild({pump})
+end
+
 function net.pulse(g)
   local pump=g.pump
   local motor=pump.motor
-  -- One paid quarter second, independent of flow, length and number of crates.
-  local paid=motor.valid and pump.entity.valid and motor.energy>=15000
+  local paid=motor.valid and pump.entity.valid and motor.energy>=24000
   local changed=g.power~=paid
   g.power=paid
   if paid then
-    motor.energy=motor.energy-15000
-    pump.paid_until=game.tick+15
+    motor.energy=motor.energy-24000
+    pump.paid_until=g.due
     local n=g.dry[g.cursor]
     if n then
       local e=pump.entity
       local supply=e.get_fluid_segment_fluid(1)
-      if supply and supply.name=='water' then
+      local wrong=supply and supply.name~=pump.mode or false
+      if wrong~=g.wrong then g.wrong=wrong; changed=true end
+      if supply and not wrong then
         local removed=e.remove_fluid_segment_fluid(1,math.min(g.need,32,supply.amount))
         local left=removed and removed.amount or 0
         g.need=g.need-left
         local completed=false
         while n and left>0 do
           local take=math.min(left,volume-n.fill)
+          n.fluid,g.fluid=pump.mode,pump.mode
           n.fill,left=n.fill+take,left-take
           if n.fill==volume then
             completed=true

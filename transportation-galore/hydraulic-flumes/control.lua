@@ -2,17 +2,14 @@ local net=require('hydraulic-flumes.network')
 local traffic=require('hydraulic-flumes.traffic')
 local cargo=require('hydraulic-flumes.cargo')
 local view=require('hydraulic-flumes.display')
+local ui=require('hydraulic-flumes.gui')
 local enabled=settings.startup['tg-enable-hydraulic-flumes'].value
 local ev=defines.events
 local roles={}
+roles['tg-flume-advanced-pump']='pump'
 for _,role in ipairs{'pump','channel','loader','collector','sluice','entrance','exit'} do roles['tg-flume-'..role]=role end
 local private={['tg-flume-float']=true,['tg-flume-motor']=true,['tg-flume-salvage']=true}
-local listen,watching,moving
-local function glide()
-  if game.tick%15==0 then return end
-  traffic.move()
-  listen()
-end
+local listen,watching
 local function beat()
   local state=storage.flumes
   traffic.move()
@@ -24,17 +21,18 @@ local function beat()
     end
   end
   for _,g in pairs(state.pumps) do
-    if net.pulse(g) then traffic.step(g) end
+    if game.tick>=g.due then
+      g.due=game.tick+g.period
+      if net.pulse(g) then traffic.step(g) end
+    end
   end
   listen()
 end
 listen=function()
   local state=storage.flumes
   if not state then return end
-  local p=enabled and (next(state.pumps)~=nil or next(state.expiry)~=nil)
-  local m=enabled and next(state.moving)~=nil
-  if watching~=p then watching=p; script.on_nth_tick(15,p and beat or nil) end
-  if moving~=m then moving=m; script.on_nth_tick(2,m and glide or nil) end
+  local p=enabled and (next(state.pumps)~=nil or next(state.expiry)~=nil or next(state.moving)~=nil)
+  if watching~=p then watching=p; script.on_nth_tick(2,p and beat or nil) end
 end
 
 local function build(event)
@@ -50,6 +48,10 @@ local function build(event)
     if event.source then n.inv.clear() end
   else e.operable=false end
   if role=='pump' then
+    n.advanced=e.name=='tg-flume-advanced-pump'
+    local source=event.source and state.nodes[event.source.unit_number]
+    local mode=source and source.mode or event.tags and event.tags.tg_flume
+    n.mode=mode=='lubricant' and 'lubricant' or 'water'
     n.motor=cargo.helper(n,'motor'); n.motor.energy=0
     if event.source then e.clear_fluid(1) end
   end
@@ -61,9 +63,15 @@ local function remove(n,buffer,relocating)
   if not n then return end
   local state=storage.flumes
   state.nodes[n.id],state.regs[n.reg]=nil,nil
-  if n.force.valid and n.surface.valid then state.grid[net.key(n,n.x,n.y)]=nil end
+  if n.force.valid and n.surface.valid then
+    local key=net.key(n,n.x,n.y)
+    if state.grid[key]==n then state.grid[key]=nil end
+  end
   view.clear(n)
-  if n.motor and n.motor.valid then n.motor.destroy() end
+  if n.motor then
+    for index,v in pairs(state.views) do if v.pump==n then ui.close(index) end end
+    if n.motor.valid then n.motor.destroy() end
+  end
   if n.surface.valid then
     cargo.rescue(n,buffer,not buffer and not relocating and n.inv)
     if n.span then net.discard(n,buffer) end
@@ -86,11 +94,14 @@ end
 local function configure()
   storage.flumes=storage.flumes or {nodes={},regs={},moving={},pumps={}}
   local state=storage.flumes
+  for index in pairs(state.views or {}) do ui.close(index) end
+  state.views={}
   state.enabled,state.grid,state.pumps=enabled,{},{}
   state.expiry={}
   for id,n in pairs(state.nodes) do
     if n.entity.valid then
       n.force,n.dir=n.entity.force,n.entity.direction/4
+      if n.motor and n.mode==nil then n.mode='water' end
       state.grid[net.key(n,n.x,n.y)]=n
       if n.motor and not n.motor.valid then n.motor=cargo.helper(n,'motor'); n.motor.energy=0 end
       if n.span then for _,seat in ipairs(n.span) do seat.force=n.force end end
@@ -106,7 +117,13 @@ local function configure()
   for _,force in pairs(game.forces) do
     local tech=force.technologies['tg-hydraulic-flumes']
     tech.enabled=enabled
-    for name in pairs(roles) do force.recipes[name].enabled=enabled and tech.researched end
+    local pump=force.technologies['tg-flume-pump-engineering']
+    pump.enabled=enabled
+    force.technologies['tg-flume-lubricant'].enabled=enabled
+    for name in pairs(roles) do
+      local unlock=name=='tg-flume-advanced-pump' and pump or tech
+      force.recipes[name].enabled=enabled and unlock.researched
+    end
     force.recipes['tg-flume-crate'].enabled=enabled and tech.researched
   end
   listen()
@@ -149,5 +166,32 @@ register(ev.on_player_rotated_entity,changed)
 register(ev.on_player_flipped_entity,changed)
 register(ev.on_object_destroyed,function(event) remove(storage.flumes.regs[event.registration_number]) end)
 register(ev.on_forces_merged,configure)
--- All public layout, orientation and wire data are native. No stock or turns in tags.
-return {configure=configure,load=listen,blueprint=function() end}
+for _,event in ipairs{ev.on_research_finished,ev.on_research_reversed} do
+  register(event,function(data)
+    local name=data.research.name
+    if name~='tg-flume-pump-engineering' and name~='tg-flume-lubricant' then return end
+    local pumps={}
+    for _,n in pairs(storage.flumes.nodes) do
+      if n.motor and n.force==data.research.force then pumps[n.id]=n end
+    end
+    net.rebuild(pumps)
+  end)
+end
+register(ev.on_entity_settings_pasted,function(event)
+  local a,b=event.source,event.destination
+  if not enabled or not a.valid or not b.valid or a.force~=b.force then return end
+  local nodes=storage.flumes.nodes
+  local src,dst=nodes[a.unit_number],nodes[b.unit_number]
+  if src and dst and src.motor and dst.motor then net.select(dst,src.mode) end
+end)
+script.on_event('tg-open-flume-pump',ui.open)
+register(ev.on_gui_click,ui.click)
+for _,event in ipairs{ev.on_gui_closed,ev.on_player_changed_force,ev.on_player_changed_surface,
+    ev.on_player_left_game,ev.on_player_removed,ev.on_player_died} do
+  register(event,function(data) ui.close(data.player_index) end)
+end
+local function blueprint(e,plan,index)
+  local n=e.unit_number and storage.flumes.nodes[e.unit_number]
+  if n and n.motor and n.mode then plan.set_blueprint_entity_tag(index,'tg_flume',n.mode) end
+end
+return {configure=configure,load=listen,blueprint=blueprint}

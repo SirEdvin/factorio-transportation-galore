@@ -16,6 +16,7 @@ end
 local function recipes(force)
   local tech = force.technologies['tg-mechanical-bucket-brigade']
   tech.enabled = enabled
+  force.technologies['tg-brigade-speed'].enabled = enabled
   for name in pairs(modes) do force.recipes[name].enabled = enabled and tech.researched end
 end
 

@@ -74,14 +74,14 @@ local function station(v,c,wired)
   if n.winder then
     v.mode=list(frame,wired and cfg.modes or {'wind','deploy','collect'},c.mode)
     if wired then label(frame,'commands') end
-    frame.add{type='label',caption=text('energy',n.kj)}
+    frame.add{type='label',caption=text('energy',n.kj,2*n.spring/1000)}
   else
     line=row(frame)
     label(line,'filter')
     v.filter=filter(line,c.filter)
     line=row(frame)
     label(line,n.role=='loader' and 'minimum' or 'target')
-    v.limit=line.add{type='textfield',numeric=true,allow_negative=false,allow_decimal=false,text=tostring(c.limit)}
+    v.limit=line.add{type='textfield',numeric=true,allow_negative=false,allow_decimal=false,text=c.full and '' or tostring(c.limit)}
     v.limit.style.width=100
   end
   if not wired then return end
@@ -142,7 +142,10 @@ function ui.click(event)
   else
     c.pass=v.pass.state
     if v.mode then c.mode=cfg.modes[v.mode.selected_index]
-    else c.filter,c.limit=read_filter(v.filter),tonumber(v.limit.text) end
+    else
+      c.filter,c.limit=read_filter(v.filter),tonumber(v.limit.text)
+      if n.role=='loader' then c.full=v.limit.text=='' end
+    end
     if v.outputs and cfg.wired(n) then
       for k,elem in pairs(v.outputs) do c[k]=elem.state end
       for k,elem in pairs(v.signals) do c.signals[k]=letters[elem.selected_index] end

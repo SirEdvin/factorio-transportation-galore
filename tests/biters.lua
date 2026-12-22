@@ -1,4 +1,4 @@
--- One colony, one shipment. The client records the same trip without restarting.
+-- A refused shipment returns once. Reopening the receiver renews demand.
 local check=require('profile')
 local cold
 local ammo,feed='firearm-magazine','tg-biter-feed'
@@ -73,6 +73,10 @@ script.on_event(defines.events.on_tick,function(event)
     assert(storage.nest.get_item_count()==0 and pellets==12 and u.force==game.forces.player)
     storage.worker=u; log('TG_HATCH '..t)
   end
+  if storage.returned and not u then storage.rested=true end
+  if u and storage.rested and u~=storage.worker then
+    assert(storage.repaired and not storage.worker.valid);storage.worker=u
+  end
   if u then assert(u==storage.worker) end
   if pellets<12 and not storage.fed then
     assert(u and math.abs(u.position.x+2)<1 and pellets==8 and a==4)
@@ -106,13 +110,20 @@ script.on_event(defines.events.on_tick,function(event)
       end
     end
   end
-  if storage.full and t==storage.full+150 then
-    assert(m==4 and z==0 and block==800 and u.disabled_by_script and u.position.x>6)
-    log('TG_WAIT '..t..' load='..m..' copper='..block)
-    assert(dst.remove_item{name='copper-plate',count=100}==100)
+  if storage.full and a==4 and not storage.returned then
+    assert(u and math.abs(u.position.x-1)<1 and z==0 and block==800)
+    storage.returned=t;log('TG_RETURN '..t)
+  end
+  if storage.returned and not storage.repaired then
+    assert(a==4 and z==0 and block==800)
+    if t==storage.returned+280 then
+      assert(storage.rested and not u)
+      assert(dst.remove_item{name='copper-plate',count=100}==100)
+      storage.repaired=t;log('TG_REPAIR '..t)
+    end
   end
   if z==4 and not storage.received then
-    assert(storage.full and t>storage.full+150 and block==700 and u and u.position.x>6)
+    assert(storage.repaired and t>storage.repaired and block==700 and u and u.position.x>6)
     storage.received=t; log('TG_RECEIPT '..t..' destination='..z)
   end
   if not game.is_multiplayer() and not cold and t%5==0 then
@@ -127,5 +138,5 @@ script.on_event(defines.events.on_tick,function(event)
     storage.done=true; log('TG_DELIVERED '..t..' magazines=0+0+4 copper=700+100 pellets=8 sleeping')
     if cold then script.finish_test(true) else game.print('Delivery complete. Close Factorio.') end
   end
-  assert(t<1900,'trip did not finish: '..serpent.line(u and u.position)..' stock='..a..' bag='..m..' food='..pellets)
+  assert(t<3500,'trip did not finish: '..serpent.line(u and u.position)..' stock='..a..' bag='..m..' food='..pellets)
 end)

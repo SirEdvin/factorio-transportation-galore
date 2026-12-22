@@ -91,8 +91,8 @@ function display.energy(n)
   if n.kj~=level or not n.art.wheel then
     n.kj=level
     n.art.wheel=n.art.wheel or animation(n,'wheel',0)
-    n.art.wheel.animation_speed=storage.couriers.enabled and value/1000000 or 0
-    status(n,storage.couriers.enabled and text('energy',level) or text('off'),level>=320)
+    n.art.wheel.animation_speed=storage.couriers.enabled and value/(2*n.spring)*.64 or 0
+    status(n,storage.couriers.enabled and text('energy',level,2*n.spring/1000) or text('off'),value>=n.spring)
   end
 end
 

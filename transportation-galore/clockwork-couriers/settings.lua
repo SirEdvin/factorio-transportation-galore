@@ -4,6 +4,12 @@ local cfg = {ops={'any','=','>=','>','<=','<','!='}, rules={'closed','item','loa
   local_keys={'occupied','spring','flywheel','reserve'}, fleet_keys={'total','moving','working','waiting','parked','collapsed'},
   signals={occupied='O',spring='S',flywheel='J',reserve='R',total='T',moving='M',working='W',waiting='Q',parked='P',collapsed='C'}}
 
+function cfg.factor(force,kind)
+  local tech=force.technologies
+  local key='tg-beetle-'..kind..'-'
+  return tech[key..2].researched and 4 or tech[key..1].researched and 2 or 1
+end
+
 local function choice(list,value)
   for i,name in ipairs(list) do if name==value then return i end end
   return 1
@@ -27,9 +33,11 @@ function cfg.read(n,tag)
   local t=type(tag)=='table' and tag or {}
   local c={pass=t.pass==true,sort=t.sort==true,mode=cfg.modes[choice(cfg.modes,t.mode)],
     filter=filter(t.filter),exits={},signals={}}
-  local maximum=n.role=='loader' and 12 or 2147483647
+  local maximum=n.role=='loader' and 48 or 2147483647
   local minimum=n.role=='loader' and 1 or 0
   c.limit=type(t.limit)=='number' and math.min(maximum,math.max(minimum,math.floor(t.limit))) or minimum*12
+  -- Old plans stored 12 for the default. New explicit 12 carries full=false.
+  if n.role=='loader' then c.full=t.full==true or (t.full==nil and c.limit==12) end
   for i=1,4 do
     local e=type(t.exits)=='table' and t.exits[i]
     if type(e)~='table' then e={} end

@@ -74,9 +74,15 @@ script.on_event(defines.events.on_tick,function(event)
   elseif cold and t==491 then
     assert(storage.bucket.get_item_count()==0)
     inspect('conflict',1)
+    game.forces.player.technologies['tg-mechanical-bucket-brigade'].researched=true
+    game.forces.player.technologies['tg-brigade-speed'].researched=true
   elseif cold and t==501 then
     assert(storage.extra.destroy{raise_destroy=true})
     inspect('repair',0)
+  elseif cold and t==529 then
+    assert(storage.bucket.get_item_count()==0)
+  elseif cold and t==531 then
+    assert(storage.bucket.get_item_count('iron-plate')==30)
   elseif cold and t==601 then
     assert(storage.bucket.get_item_count('iron-plate')==30)
     inspect('resumed',0)

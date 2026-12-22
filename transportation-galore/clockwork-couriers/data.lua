@@ -13,10 +13,13 @@ local beetle = {
   rotation_speed=.01, rotation_snap_angle=.01, energy_per_hit_point=1,
   braking_force=1, friction_force=.001,
 }
-local drive = private('electric-energy-interface','tg-beetle-drive')
-drive.energy_source = {type='electric',buffer_capacity='640kJ',input_flow_limit=enabled and '80kW' or '0W',
-  output_flow_limit='0W',usage_priority='secondary-input',drain='0W'}
-drive.energy_production, drive.energy_usage, drive.gui_mode = '0W','0W','none'
+for _,kw in ipairs{80,160,320} do
+  local drive = private('electric-energy-interface',kw==80 and 'tg-beetle-drive' or 'tg-beetle-drive-'..kw)
+  drive.energy_source = {type='electric',buffer_capacity='640kJ',input_flow_limit=enabled and kw..'kW' or '0W',
+    output_flow_limit='0W',usage_priority='secondary-input',drain='0W'}
+  drive.energy_production, drive.energy_usage, drive.gui_mode = '0W','0W','none'
+  data:extend{drive}
+end
 local output = private('constant-combinator','tg-beetle-output')
 output.picture, output.draw_circuit_wires, output.circuit_wire_max_distance = nil,false,9
 local points = {wire={red={-.37,-.25},green={.37,-.25}},shadow={red={0,.25},green={.74,.25}}}
@@ -24,7 +27,7 @@ output.circuit_wire_connection_points = {points,points,points,points}
 output.activity_led_light_offsets = {{0,0},{0,0},{0,0},{0,0}}
 local salvage = private('container','tg-beetle-salvage')
 salvage.inventory_size, salvage.quality_affects_inventory_size = 16,false
-data:extend{basket,drive,output,salvage}
+data:extend{basket,output,salvage}
 
 local function machine(role,plates,gears)
   local name = role=='beetle' and 'tg-beetle' or 'tg-beetle-'..role
@@ -70,6 +73,19 @@ machine('loader',2,2)
 machine('unloader',2,2)
 machine('burner',2,4)
 machine('electric',1,2)
+
+for _,kind in ipairs{'basket','winding','range'} do
+  local prefix='tg-beetle-'..kind..'-'
+  local icon=kind=='basket' and 'loader' or kind=='winding' and 'burner' or 'beetle'
+  for level=1,2 do
+    local packs={{'automation-science-pack',1}}
+    if level==2 then packs[2]={'logistic-science-pack',1} end
+    data:extend{{type='technology',name=prefix..level,icon=art..icon..'-icon.png',icon_size=64,
+      enabled=enabled,hidden=not enabled,prerequisites=level==2 and {prefix..'1','logistic-science-pack'} or {'automation-science-pack'},
+      effects={{type='nothing',effect_description={'tg-beetle.'..kind..'-'..level}}},
+      unit={count=25*level,time=level==1 and 15 or 20,ingredients=packs}}}
+  end
+end
 
 for _,name in ipairs{'walk0','walk1','walk2','walk3','fold0','fold1','fold2','fold3',
     'loader','unloader','wheel','chuck'} do

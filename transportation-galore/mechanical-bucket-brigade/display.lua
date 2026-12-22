@@ -61,10 +61,11 @@ local function distance(a, b)
   return math.abs(q.x-p.x) + math.abs(q.y-p.y)
 end
 
-function display.pose(node, phase, facing)
+function display.pose(node, phase, facing, reset_beat)
   if not node.entity.valid then return end
   local fill = node.slot.valid_for_read and 'full' or 'empty'
   local pair = node.pair
+  local beat = reset_beat or (pair and pair.beat) or 40
   local span = pair and distance(pair.a, pair.b) == 12 and 'long-' or ''
   local animation = 'tg-brigade-' .. phase .. '-' .. span .. direction[facing or node.entity.direction] .. '-' .. fill
   if phase == 'idle' and node.pose == animation and node.clip.valid then return end
@@ -73,8 +74,8 @@ function display.pose(node, phase, facing)
   node.clip = rendering.draw_animation{
     animation = animation,
     surface = node.entity.surface, target = node.entity, render_layer = 'above-inserters',
-    animation_frame = 0, animation_speed = phase == 'reset' and 0.25 or 1,
-    time_to_live = ({extend = 20, ['return'] = 20, reset = 40})[phase],
+    animation_frame = 0, animation_speed = (reset_beat and 10 or 40) / beat,
+    time_to_live = reset_beat or (pair and beat / 2),
   }
 end
 
