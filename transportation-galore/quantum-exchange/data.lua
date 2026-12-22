@@ -11,12 +11,15 @@ data:extend{
     inventory_weight_limit=1000000,quality_affects_inventory_size=false,
     collision_box={{-1.42,-1.42},{1.42,1.42}},selection_box={{-1.5,-1.5},{1.5,1.5}},
     circuit_wire_max_distance=9,circuit_connector={{points=points}},
-    picture={filename=art..'chamber.png',size=256,scale=.5}},
+    picture={layers={{filename=art..'chamber.png',size=384,scale=.5},
+      {filename=art..'shadow.png',size=384,scale=.5,draw_as_shadow=true}}}},
   {type='item',name=chamber,icon=icon,icon_size=64,hidden=not enabled,subgroup='transport',
     order='z[quantum]-a',stack_size=10,place_result=enabled and chamber or nil,localised_name={'entity-name.'..chamber}},
   {type='item',name=block,icon=art..'weight.png',icon_size=64,hidden=not enabled,subgroup='transport',
     order='z[quantum]-b',stack_size=100,weight=10000},
-  {type='animation',name='tg-quantum-rings',filename=art..'rings.png',size=256,scale=.5,
+  {type='animation',name='tg-quantum-shutters',filename=art..'shutters.png',size=96,scale=.5,
+    frame_count=36,line_length=6,allow_reducing_frames=false},
+  {type='animation',name='tg-quantum-rings',filename=art..'rings.png',size=192,scale=.5,
     frame_count=24,line_length=8,allow_reducing_frames=false},
 }
 

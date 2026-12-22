@@ -24,15 +24,15 @@ local function part(role,bill,count)
     minable={mining_time=.2,result=name},direction_count=4,inventory_size=station and 8 or 0,
     inventory_type='with_bar',quality_affects_inventory_size=false,
     collision_box={{.06-r,.06-r},{r-.06,r-.06}},selection_box={{-r,-r},{r,r}},
-    picture={sheet={filename=art..role..'.png',size=station and 256 or 128,scale=.5,frames=4}}}
+    picture={sheet={filename=art..role..'.png',size=station and 320 or 128,scale=.5,frames=4}}}
   if station then
     e.circuit_wire_max_distance,e.circuit_connector=9,{}
     for i=0,3 do
       local function post(x,shadow)
-        local y=shadow and 1.69 or .51
-        if shadow then x=x+.69 end
+        local y=1.2
         for _=1,i do x,y=-y,x end
-        return {x,y}
+        if shadow then return {x+.55,y+.39} end
+        return {x,y-.69}
       end
       e.circuit_connector[i+1]={points={wire={red=post(-.2),green=post(.2)},
         shadow={red=post(-.2,true),green=post(.2,true)}}}
@@ -59,7 +59,8 @@ data:extend{{type='technology',name='tg-magnetic-freight-rails',hidden=not enabl
   effects=enabled and effects or {},unit={count=150,time=30,ingredients={{'automation-science-pack',1},
     {'logistic-science-pack',1},{'chemical-science-pack',1}}}},
   {type='custom-input',name='tg-mag-panel',key_sequence='CONTROL + SHIFT + M'},
-  {type='sprite',name='tg-mag-shell',filename=art..'shell.png',size=128,scale=.5}}
+  {type='sprite',name='tg-mag-shell',filename=art..'shell.png',size=128,scale=.5},
+  {type='sprite',name='tg-mag-shoes',filename=art..'shoes.png',size=128,scale=.5}}
 for _,name in ipairs{'boost','regen'} do
   data:extend{{type='animation',name='tg-mag-'..name,filename=art..name..'.png',size=128,
     frame_count=8,line_length=8,scale=.5,allow_reducing_frames=false}}

@@ -5,23 +5,28 @@ A Factorio 2.1 mod exploring new ways to move items, fluids and players.
 ## Mechanical bucket brigade
 
 Research **Mechanical bucket brigade** with red and green science. Put the 2×2
-pedestals on a powered grid, **six tiles from center to center** (four clear
-tiles between footprints). Only the feet need ground. Swing over a belt, pipe,
-ground railway, cliff or narrow stretch of water without moving it.
+pedestals on a powered grid, **12 or 6 tiles from center to center**. Only
+the feet need ground. Swing over a belt, pipe, ground railway, cliff or narrow
+stretch of water without moving it.
+
+A pedestal at 6 tiles blocks the longer reach, even if it faces the wrong
+way. Removing it can connect the two ends automatically. Existing six-tile
+lines keep working. To link previously separate machines 12 tiles apart in
+an older save, rebuild one end.
 
 ### Try a right-angle crossing
 
-[Watch the 11-second in-game crossing](docs/brigade.gif)
+[Watch four loads make a U-turn and the arms return to rest](docs/brigade.gif)
 
-Use the following centers relative to your first station. Point **all five
-arrows east**, even the one at the end. Rotate with **R**. Hover over the last
-station while it's empty and press **Ctrl+B** to change it to Unload. **Alt**
-shows the modes and connected spans.
+For a shorter example, use these centers relative to your first station.
+Point **all five forks east**, even the one at the end. Rotate with **R**.
+Hover over the last station while it's empty and press **Ctrl+B** to change
+it to Unload. **Alt** shows the modes and connected spans.
 
 ```text
-(0,0) Load →   (6,0) Arm →   (12,0) Split →
-                                    ↓ right branch
-                             (12,6) Arm →    (18,6) Unload →
+(0,0) Load →   (12,0) Arm →   (24,0) Split →
+                                     ↓ right branch
+                              (24,12) Arm →   (36,12) Unload →
 ```
 
 Feed the first chest with an inserter. Try 60 iron plates. The first 30 go
@@ -34,10 +39,11 @@ plates each; make room and both loads arrive without touching the arms.
   available stack, up to 30 compatible items and never above the item's stack
   size. Partial loads depart too. The chest is accessible; the bucket isn't.
 * An ordinary arm sends forward and takes **one** rear or side input. If two
-  arrows feed it, remove one or use a junction. Opposing arrows don't link.
+  outputs feed it, an alert appears and both wait. Remove one or use a
+  junction. Opposing outputs don't link.
 * **Ctrl+B** also reverses an empty, idle junction. Split takes from behind and
   alternates left/right; Merge takes from the sides and sends forward. Sides
-  are relative to the arrow. A positive virtual **L** or **R** (red + green)
+  are relative to the forward fork. A positive virtual **L** or **R** (red + green)
   closes that splitter exit for new strokes. Zero or negative opens it.
 * Each neighbor spends 10 kJ to start. A paid exchange finishes even if power
   fails. The empty bucket comes back at the same contact. No extra bucket item
@@ -51,13 +57,13 @@ plates each; make room and both loads arrive without touching the arms.
 
 ### A straight 48-tile line
 
-Place stations at 0 and 48 with seven arms at 6, 12, 18, 24, 30, 36 and 42.
-Face all nine forward; set the last to Unload. With full batches, existing
+Place stations at 0 and 48 with three arms at 12, 24 and 36.
+Face all five forward; set the last to Unload. With full batches, existing
 power coverage and continuous feed and extraction, the design rate is 30
 plates per three 40-tick beats (receive, send, reset): **15 plates/s** at 60
 ticks/s. That's one unstacked yellow belt, not a measured benchmark. The line
-costs 68 iron and 3 copper versus 72 iron for 48 belts. Eight exchanges use
-160 kJ per load, or 80 kW at that rate. Belts need no power and win on short
+costs 44 iron and 3 copper versus 72 iron for 48 belts. Four exchanges use
+80 kJ per load, or 40 kW at that rate. Belts need no power and win on short
 runs; smaller stacks, sparse feed or contention reduce brigade throughput.
 
 ## Railway postal service
@@ -68,7 +74,9 @@ Supply a wall without adding a stop to your ore shuttle. Research **Railway
 postal service** after automated rail transportation (50 red and green packs).
 Upgrade a cargo wagon with two steel plates and two electronic circuits. Its
 normal freight space stays available to inserters and train wait conditions.
-The four dark pockets on the roof are for mail only.
+The four steel pockets on the roof are for mail only. Watch the sender's
+rollers lift a canvas sack onto the wagon and the receiver's open jaws pull
+it off. Press **Alt** to see which station sends and which receives.
 
 1. Use the **Postal routes and addresses** shortcut. On the shuttle's surface,
    type `Wall` and click **Add address**. Type `Perimeter`, click **Add route**,
@@ -112,28 +120,33 @@ Re-enable to resume service. Back up the save before removing the mod itself.
 
 ## Clockwork couriers
 
-[Watch a beetle cross a belt and wait for room](docs/couriers.gif)
+[Watch the winder, loading scoop and receiving crane in action](docs/couriers.gif)
 
 Before electricity, handcraft a beetle, a burner winder, a loader, an
 unloader, two arrows and a junction. The beetle walks straight until it
-hits an instruction. You only need to mark the turns. Try the loop in the
-clip (coordinates in tiles, east is right, south is down):
+hits an instruction. You only need to mark the turns. Press **Alt** to see
+the turn arrows, station exits and stopped beetles’ status. A solid bar
+marks a stop; a broken bar marks pass-through. Hover for cargo and range.
+Try this loop (coordinates in tiles, east is right, south is down):
 
 ```text
-(-5,-1) →            Loader →   Crossing +     Belt ↓    (4,-1) ↓
-                     (-2,-1)     (0,-1)          x=2
+(-7,-2) →            Loader →   Crossing +     Belt ↓    (7,-2) ↓
+                     (-4,-2)     (-2,-2)         x=3
 
-Winder ↑                                                 (4,2) ← Unloader
-(-5,2)
+Winder ↑                                                 (7,2) ← Unloader
+(-7,2)
 ```
 
 1. Rotate each piece before placement. Leave the junction in **Protected
    crossing** mode. Keep both lanes clear except for the belt. Stay out of
    the beetle's way: you count as an obstacle too.
-2. Put one coal in the winder, wait for at least 320 kJ and place the beetle
-   **on** the winder. Feed the loader 12 iron plates. The beetle walks north,
-   turns east, loads and crosses the junction and belt without riding the belt.
-3. For a jam, fill the unloader with eight stacks of copper before arrival.
+2. Set **Minimum load** to 3 and put three iron plates in the loader, as in
+   the clip, or leave the default and supply 12. Place the beetle **on**
+   the winder and feed it one coal. The beetle walks north, turns east and
+   takes the plates across the belt. The crane lifts them out of the basket.
+   The beetle returns to wind again and waits at the empty loader.
+3. For a jam, use the 12-plate batch and fill the unloader with eight stacks
+   of copper before arrival. Leave the output inserter off for this test.
    The beetle waits upright with all 12 plates. Take out one stack. The iron
    goes into that slot and the beetle heads west to wind again. Use inserters
    at the chests for repeat trips. The basket isn't an inserter target.
@@ -211,20 +224,24 @@ after agriculture as an alternative, not a requirement.
 2. Use the **Link colony buildings** shortcut. Select just the nest, then
    just the trough. Repeat for each adjacent pair. The links work both ways;
    repeat a pair to remove it. Shift-select one building to inspect its links.
-   Crossing routes do not connect. Leave ground access through walls or gates.
+   The large dot marks the building you inspected, smaller dots mark its
+   neighbors and an × marks a suspended link. Crossing routes do not connect.
+   Leave ground access through walls or gates.
 3. Open the unloader, choose **firearm magazine** (normal), set stock to **4**
-   and click **Apply**. Insert four magazines into the yellow loader and 12
-   normal pellets into the trough. Give the nest one armored saddle and two
+   and click **Apply**. Put four magazines in the loader under the open hoist
+   and 12 normal pellets in the trough. Give the nest one armored saddle and two
    normal pellets. With the default target of one it hatches a worker in
    three seconds. The animal eats at the trough before picking up its load.
-4. Pull ammunition from the teal unloader with an inserter. Feed the loader
+4. Pull ammunition from the ribbed steel unloader with an inserter. Feed the loader
    and trough from the north so the animal can keep supplying the wall. It
    can serve another connected loader before returning home. It sleeps with
    its remaining reserve when there is no work; consumption wakes it again.
 
-For the [recorded trip](docs/biters.gif), first fill the unloader with eight
-stacks of copper plates. The biter waits outside with the magazines still
-strapped on. Remove one stack and it unloads all four, then walks home.
+To reproduce the [Space Age demo](docs/biters.gif), fill the unloader with
+eight stacks of copper plates before the first trip. The hoist lowers a case
+onto the saddle. The biter waits at the full unloader with the magazine icon
+on the lid. Remove one stack of copper and the jaws pull the case onto the
+rollers in one motion. The biter walks home empty.
 
 ### Capacity, food and controls
 
@@ -279,7 +296,9 @@ home. For a short one-way trip, a belt saves water, power and space.
 
 Each symbol is one tile. Use channels for arrows. Point **P** (pump), **L**
 (loader), **S** (sluice) and **C** (collector) east. At the bottom junction
-use a west-facing channel, not another sluice. Rotate with **R**.
+use a west-facing channel, not another sluice. Rotate with **R**. Toggle
+**Alt** to check flow arrows, the sluice’s **+** and **−** exits, and labels
+for full collectors or blocked exits. Hover over a section for its status.
 
 ```text
   pipe
@@ -347,13 +366,15 @@ train tracks. [Watch the shuttle brake at a full receiver](docs/magnetic.gif).
 ### Build the 50-ore shuttle
 
 1. Put two 3×3 stations **16 tiles center to center** on a powered grid.
-   Face A east and B west. Looking out from either station, the left socket
-   sends and the right receives. Open A and set **Loader**, address **A**,
-   send to **B**. Set B to **Receiver**, address **B**. Apply each change.
+   Face A east and B west. Looking out from either station, the straight fork
+   on the left sends and the flared rollers on the right receive.
+   Set A to **Loader**, address **A**, send to **B**. Set B to **Receiver**,
+   address **B**. Apply each change.
 2. Fill the north and south rows of the gap as shown, leaving the middle
    row empty. Each lane is 13 pieces long. Rotate **every** piece to point
-   along its lane. Power all four coils. Hover over each coil or address
-   switch and press **Ctrl+Shift+M** to set it. Leave other addresses unset.
+   along its lane. Press **Alt** to check the arrows. Power all four coils.
+   Hover over each coil or address switch and press **Ctrl+Shift+M** to
+   set it. Leave other addresses unset.
 
    ```text
    A    Boost 12 → 5 straights → B: Straight → 5 straights → Brake 0    B
@@ -362,10 +383,12 @@ train tracks. [Watch the shuttle brake at a full receiver](docs/magnetic.gif).
 
 3. Before loading, fill B with 800 copper plates. Give A **one magnetic
    freight shell and 50 iron ore**. The shell launches after batching,
-   coasts through the switch and stops in B's free berth. The ore stays
-   aboard. Remove 100 copper to free a slot: B gets 50 ore and the same
-   empty shell heads back to A. Feed more ore at A and unload B with
-   ordinary inserters to repeat. No wires needed.
+   coasts through the switch and stops in B's free berth. Watch for a single
+   forward pulse at launch and paired lights sweeping back at the brake.
+   The **Receiver full** alert means the ore is still aboard. Remove 100
+   copper plates to free a slot: B gets 50 ore and the same empty shell
+   heads back to A. Feed more ore at A and unload B with ordinary inserters
+   to repeat. No wires needed.
 
 The public chest has eight slots. Wire it to a feeding inserter to meter
 stock; it doesn't count the sealed shell or its four cargo slots. A loader
@@ -378,12 +401,12 @@ keep settings, not live trips. Empty a berth before changing role or address.
 
 ### Plan for a stop
 
-* **Alt** shows addresses and coil targets. Reopen the loader after applying
-  settings. Choose an item and count or use the docked load. Compare **Loaded
-  run** and **Empty return**. Labels show speed, limit and how many full
-  brake tiles it takes to stop. The preview assumes full charge and clear
-  traffic unless you simulate denial at the first junction or berth. Warnings
-  do **not** prevent launch.
+* **Alt** shows addresses, coil targets (+ boost, − brake) and fault details.
+  Reopen the loader after applying settings. Choose an item and count or use
+  the docked load. Compare **Loaded run** and **Empty return**. Labels show
+  speed, limit and how many full brake tiles it takes to stop. The preview
+  assumes full charge and clear traffic unless you simulate denial at the
+  first junction or berth. Warnings do **not** prevent launch.
 * Switches route A–H straight or right. Merges accept traffic from behind
   and the left; crossings keep both directions straight. Keep elbows and
   turning switches at or below 30 tiles/s. For up to 75 tiles/s, use the
@@ -435,12 +458,15 @@ Use filtered unloading so the return load doesn't go back into the supply line.
    **0427**, set **Minimum kg** to **40**, leave the item and signal blank/off,
    and click **Apply settings**. No wiring is needed.
 2. Load **40 iron plates** on the left and **40 copper plates** on the right.
-   Each side needs 3.6 MJ. The cyan bar shows its 10 MJ capacitor. Once both
-   can pay, the rings accelerate for three seconds. To interrupt, mark one
-   chamber for deconstruction **away from construction robots**. The rings
-   stop without a flash or debit. Cancel the mark to start a fresh spin.
-3. On the flash, the left has 40 copper and the right has 40 iron. Nothing
-   bounces back. Unload the copper, wait at least 18 ticks, then put in the
+   The shutters open to show one item from each load. Press **Alt** to see
+   the frequency, status symbol and charge bar for each 10 MJ capacitor.
+   Once both sides have 3.6 MJ, the rings accelerate for three seconds.
+   To interrupt, mark one chamber for deconstruction **away from construction
+   robots**. The rings stop without a flash or debit. Cancel the mark to
+   start a fresh spin.
+3. The shutters close, the rims flash, then the shutters open to reveal
+   40 copper on the left and 40 iron on the right. Nothing bounces back.
+   Unload the copper, wait at least 18 ticks, then put in the
    next 40 iron. Do the reverse at the other end. Each request must go false
    and then true; the low periods don't need to overlap.
 
@@ -491,7 +517,7 @@ Restore the pre-upgrade save rather than uninstalling or downgrading in place.
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
 test profile's `mods/` directory. Enable **Transportation Galore**.
 
-`python3 -B tools/smoke.py` builds the same ZIP and runs the crossing above
+`python3 -B tools/smoke.py` builds the same ZIP and runs the six-tile crossing
 in isolated base and Space Age directories with Factorio 2.1.25. It expects
 `~/.local/share/factorio-engines/2.1.25/headless/bin/x64/factorio` and its
 matching bundled data. Override the directory containing `headless/` with
@@ -500,6 +526,11 @@ a loopback-only server to save before contact, then opens the save in a new
 process, checks every bucket and releases the jam. No player saves are used.
 With a graphical installation under `base/`, add `--demo` to capture the
 same scene without the reload. Close the client after delivery.
+
+Use `python3 -B tools/smoke.py tests/brigade-midpoint.lua` to interrupt a
+12-tile handoff, restore it, then check six-tile priority. Run
+`python3 -B tools/smoke.py tests/brigade-conflict.lua` to check a saved
+input conflict and the native alert through repair and removal.
 
 For the postal shuttle run `python3 -B tools/smoke.py tests/postal.lua`.
 The fixture revives configured ghosts, seeds the slots, drives the mixed
@@ -514,15 +545,15 @@ The same trip runs in both profiles. It saves halfway out of the junction,
 checks the basket after a cold restart, reads the blocked dock, frees one
 slot and checks all 12 plates and the empty beetle back at the winder.
 Use `--demo` for the continuous graphical replay. Regenerate the artwork with
-`blender -b --python-exit-code 1 -P art/couriers/model.py -- "$frames"` and
+`blender -b -t 1 --python-exit-code 1 -P art/couriers/model.py -- "$frames"` and
 `python3 art/couriers/pack.py "$frames"` in a fresh temporary frame directory.
 
 For the colony run `python3 -B tools/smoke.py tests/biters.lua`. It revives
 five linked ghosts out of order, hatches and feeds one worker, then restarts
 with four magazines in flight. It checks the full unloader, opens one slot
 and reconciles cargo, copper and pellets after the worker returns. Add
-`--demo` for the continuous base client replay without a restart. To rebuild
-its art, use `blender -b -t 3 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
+`--demo` for a shorter base-game route without a restart. To rebuild the
+hardware and editable scenes, run `blender -b -t 1 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
 then `python3 -B art/biters/pack.py "$frames"` with an empty frame directory.
 
 For the flume loop run `python3 -B tools/smoke.py tests/flumes.lua`. This
@@ -536,23 +567,29 @@ Run `python3 -B tools/smoke.py tests/magnetic.lua` for the shuttle above in
 both profiles. It restarts during the loaded coast, checks the brake and
 full receiver, then reconciles the ore, copper and returning shell. Add
 `--demo` for the continuous base client replay. Rebuild the art with
-`blender -b -t 3 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
+`blender -b -t 1 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
 and `python3 -B art/magnetic/pack.py "$frames"` in an empty frame directory.
 
 Run `python3 -B tools/smoke.py tests/quantum.lua` for the canal trade in both
 profiles. The fixture also wires readouts, marks and restores the partner,
 restarts mid-spin, checks one swap and both pulses, then staggers the resets
 using the same plates. Add `--demo` for the continuous base client replay.
-Regenerate the art in an empty frame directory with
-`blender -b -t 3 --python-exit-code 1 -P art/quantum/model.py -- "$frames"`
-and `python3 -B art/quantum/pack.py "$frames"`.
-
-The editable [Blender source](art/brigade/model.py) is outside the mod. To
-regenerate the sprites and sounds with Blender 4, Pillow and ffmpeg:
+To regenerate the chamber art, including the shadow pass:
 
 ```sh
 frames=$(mktemp -d)
-blender -b --python-exit-code 1 -P art/brigade/model.py -- "$frames" ewns
+blender -b -t 1 --python-exit-code 1 -P art/quantum/model.py -- "$frames"
+blender -b "$frames/vault.blend" -t 1 --python-exit-code 1 -P art/quantum/shadow.py
+python3 -B art/quantum/pack.py "$frames"
+```
+
+The brigade's [Blender source and editable scenes](art/brigade/) are outside
+the mod. Rebuild the sprites with Blender 4 and Pillow. To regenerate the
+sounds as well, install ffmpeg and append `--audio` to the last command.
+
+```sh
+frames=$(mktemp -d)
+blender -b -t 1 --python-exit-code 1 -P art/brigade/model.py -- "$frames" ewns
 python3 art/brigade/pack.py "$frames" ewns
 ```
 

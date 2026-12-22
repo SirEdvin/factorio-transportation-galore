@@ -16,17 +16,30 @@ local function clear(v)
   if v then for _,draw in ipairs(v.art) do draw.destroy() end end
 end
 local function overlay(p,n,v)
+  local ink={.025,.018,.012,.92}
+  local function socket(node,r,color)
+    for _,paint in ipairs{ink,color} do
+      table.insert(v.art,rendering.draw_circle{surface=n.surface,players={p},target=node.entity,
+        radius=r,filled=true,color=paint})
+      r=r-.075
+    end
+  end
   for id,edge in pairs(n.edges) do
     local z=storage.colony.nodes[id]
     if z and z.entity.valid then
-      table.insert(v.art,rendering.draw_line{surface=n.surface,from=n.entity,to=z.entity,players={p},width=4,
-        color=edge.fault and {1,.16,.03,.9} or {.2,1,.48,.9}})
+      local color=edge.fault and {1,.16,.03} or {.23,1,.69}
+      for _,paint in ipairs{ink,color} do
+        table.insert(v.art,rendering.draw_line{surface=n.surface,from=n.entity,to=z.entity,players={p},
+          width=paint==ink and 7 or 3,color=paint})
+      end
+      socket(z,.18,color)
       if edge.fault then
-        table.insert(v.art,rendering.draw_text{text='×',surface=n.surface,players={p},scale=2,color={1,.2,.04},
+        table.insert(v.art,rendering.draw_text{text='×',surface=n.surface,players={p},scale=2,color=color,
           target={(n.x+z.x)/2,(n.y+z.y)/2},alignment='center',vertical_alignment='middle'})
       end
     end
   end
+  socket(n,.25,{1,.72,.1})
 end
 function ui.cancel(p)
   clear(storage.colony.first[p.index]); storage.colony.first[p.index]=nil

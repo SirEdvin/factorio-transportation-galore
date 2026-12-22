@@ -29,9 +29,19 @@ end
 local function cargo_item(b)
   for i=b.stock and 1 or 2,#b.inv do if b.inv[i].valid_for_read then return b.inv[i].name end end
 end
+local function anchor(b)
+  -- The station deck sits higher than the guideway; keep the inventory on the ground.
+  return b.berth and {entity=b.box,offset={0,-.5}} or b.box
+end
 function C.draw(b)
+  local on_deck=b.berth~=nil
   if not b.hull or not b.hull.valid then
-    b.hull=rendering.draw_sprite{sprite='tg-mag-shell',target=b.box,surface=b.surface,render_layer='above-inserters'}
+    b.hull=rendering.draw_sprite{sprite='tg-mag-shell',target=anchor(b),surface=b.surface,render_layer='above-inserters'}
+  end
+  if b.on_deck~=on_deck then
+    b.on_deck=on_deck
+    b.hull.target=anchor(b)
+    if b.icon and b.icon.valid then b.icon.target=anchor(b); b.icon.x_scale,b.icon.y_scale=.81,.81 end
   end
   b.hull.orientation=(b.h or 0)/8
   local item=cargo_item(b)
@@ -39,8 +49,8 @@ function C.draw(b)
     if b.icon and b.icon.valid then b.icon.destroy() end
     b.item=item
     if item then
-      b.icon=rendering.draw_sprite{sprite='item/'..item,target={entity=b.box,offset={0,-.17}},surface=b.surface,
-        render_layer='air-object',x_scale=.58,y_scale=.58}
+      b.icon=rendering.draw_sprite{sprite='item/'..item,target=anchor(b),surface=b.surface,
+        render_layer='air-object',x_scale=.81,y_scale=.81}
     end
   end
 end
@@ -57,10 +67,16 @@ end
 function C.label(b,reason)
   if b.reason==reason then return end
   if b.note and b.note.valid then b.note.destroy() end
+  local icon={type='item',name=C.shell}
+  if b.reason then
+    b.force.remove_alert{type=defines.alert_type.custom,entity=b.box,message={'tg-mag.'..b.reason}}
+  end
   b.reason=reason
   if reason then
-    b.note=rendering.draw_text{text={'tg-mag.'..reason},surface=b.surface,forces={b.force},
-      target={entity=b.box,offset={0,-.95}},alignment='center',color={1,.84,.42},scale=.85,scale_with_zoom=true}
+    local message={'tg-mag.'..reason}
+    b.force.add_custom_alert(b.box,icon,message,true)
+    b.note=rendering.draw_text{text=message,surface=b.surface,forces={b.force},only_in_alt_mode=true,
+      target={entity=b.box,offset={0,-1.62}},alignment='center',color={1,.84,.42},scale=.85,scale_with_zoom=true}
   end
 end
 -- Leave enough room for each stack's native spoil products, even at a full berth.

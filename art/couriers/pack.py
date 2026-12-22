@@ -14,41 +14,58 @@ art.mkdir(exist_ok=True, parents=True)
 
 def sprite(role, i=0):
     image = Image.open(source/f'{role}-{i}.png').convert('RGBA')
+    x,y,r,b = image.getbbox()
+    width = 288 if role=='unloader' else 192
+    assert image.size==(width,width) and min(x,y,width-r,width-b)>0, (role,i,image.getbbox())
+    if role.startswith(('walk','fold')):
+        canvas = Image.new('RGBA',(216,216))
+        canvas.alpha_composite(image,(12,12))
+        image = canvas
+    image = image.resize((image.width*2//3,)*2,Image.Resampling.LANCZOS)
+    image = Image.merge('RGBA',(*image.convert('RGB').filter(ImageFilter.UnsharpMask(1.3,112,3)).split(),image.getchannel('A')))
     shadow = Image.new('RGBA',image.size)
-    shadow.putalpha(image.getchannel('A').filter(ImageFilter.GaussianBlur(2)).point(lambda a:a*.57))
+    shadow.putalpha(image.getchannel('A').filter(ImageFilter.GaussianBlur(1.3)).point(lambda a:a*.59))
     frame = Image.new('RGBA',image.size)
-    frame.alpha_composite(shadow,(5,4))
+    frame.alpha_composite(shadow,(4,2) if role in ('arrow','roller','junction') else (10,6))
     frame.alpha_composite(image)
     return frame
 
 
 def strip(name, frames):
     size = frames[0].width
-    sheet = Image.new('RGBA',(size*len(frames),size))
+    sheet = Image.new('RGBA',(size*min(8,len(frames)),size*((len(frames)+7)//8)))
     for i, frame in enumerate(frames):
-        sheet.alpha_composite(frame,(i*size,0))
+        assert all(0<v<size for v in frame.getbbox()), (name,i,frame.getbbox())
+        sheet.alpha_composite(frame,(i%8*size,i//8*size))
     sheet.save(art/f'{name}.png')
 
 
 for d in range(4):
     for pose in ('walk','fold'):
         name = f'{pose}{d}'
-        strip(name, [sprite(name,i) for i in range(8)])
+        strip(name, [sprite(name,i) for i in range(16 if pose=='walk' else 8)])
 for role in ('wheel','chuck','loader','unloader'):
-    strip(role,[sprite(role,i) for i in range(8)])
+    strip(role,[sprite(role,i) for i in range(48 if role=='chuck' else 24)])
+# The exit roller follows native placement/ghost rotation. Machinery stays fixed.
+for role in ('dock','burner','electric'):
+    strip(role,[Image.alpha_composite(sprite('roller',d),sprite(role)) for d in range(4)])
 for role in ('beetle','loader','unloader','burner','electric','arrow','junction'):
     image = sprite('walk1' if role=='beetle' else role)
     if role in ('burner','electric'):
-        strip(role,[image])
         image.alpha_composite(sprite('wheel'))
-    if role in ('arrow','junction'):
-        strip(role,[image.rotate(-90*i) for i in range(4)])
+        image.alpha_composite(sprite('chuck'))
+    if role=='arrow':
+        strip(role,[sprite(role,i) for i in range(4)])
+    if role=='junction':
+        strip(role,[image]*4)
+    if role in ('loader','unloader'):
+        rails = Image.new('RGBA',image.size)
+        pad = (image.width-128)//2
+        rails.alpha_composite(sprite('dock'),(pad,pad+(16 if role=='unloader' else 0)))
+        rails.alpha_composite(image)
+        image = rails
     image.crop(image.getbbox()).resize((64,64),Image.Resampling.LANCZOS).save(art/f'{role}-icon.png')
-# The fixed rails remain visible in ghosts; only the moving tray is scripted.
-rails = sprite('unloader')
-rails.paste(sprite('loader').crop((64,0,128,128)),(64,0))
-rails.save(art/'dock.png')
-for mode in ('stop','pass','sort'):
+for mode in ('stop','pass','turn','sort'):
     im = Image.new('RGBA',(64,64))
     pen = ImageDraw.Draw(im)
     if mode=='sort':
@@ -57,6 +74,8 @@ for mode in ('stop','pass','sort'):
         pen.line((32,32,32,14),fill='#fff4c2',width=5)
         strip(mode,[im.rotate(-45*i,resample=Image.Resampling.BICUBIC) for i in range(8)])
         continue
+    elif mode=='turn':
+        pen.polygon([(10,30),(32,5),(54,30),(40,30),(40,56),(24,56),(24,30)],fill='#ffdc70',outline='black',width=4)
     else:
         pen.polygon([(15,16),(32,1),(49,16),(38,16),(38,22),(26,22),(26,16)],fill='#ffdc70',outline='black',width=2)
         for x in ([7] if mode=='stop' else [7,26,45]):

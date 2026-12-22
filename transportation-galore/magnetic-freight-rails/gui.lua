@@ -13,16 +13,28 @@ local function access(p,n)
   return storage.mag.enabled and not n.removed and n.entity.valid and n.force==p.force and
     n.surface==p.surface and path.live(n) and (p.controller_type==defines.controllers.remote or p.can_reach_entity(n.entity))
 end
-function ui.mark(n)
+function ui.clear_marks(n)
   if n.mark and n.mark.valid then n.mark.destroy() end
-  if not n.cfg or not storage.mag.enabled or not n.entity.valid then return end
+  if n.shoes and n.shoes.valid then n.shoes.destroy() end
+  n.mark,n.shoes=nil,nil
+end
+local arrows={'↑','↗','→','↘','↓','↙','←','↖'}
+function ui.mark(n)
+  ui.clear_marks(n)
+  if not storage.mag.enabled or not n.entity.valid then return end
   local c=n.cfg
-  local label
+  local label=arrows[n.ports[2].h+1]
   if n.inv then label=letters[c.address]..(c.receiver and ' ↓' or ' → '..letters[c.target])
-  elseif n.role=='coil' then label=(c.brake and '−' or '+')..c.speed
-  else label='Y' end
-  n.mark=rendering.draw_text{text=label,surface=n.surface,target={entity=n.entity,offset={0,n.inv and .83 or -.87}},
-    only_in_alt_mode=true,alignment='center',color={1,.92,.72},scale=.92,scale_with_zoom=true}
+  elseif n.role=='coil' then
+    if c.brake then
+      n.shoes=rendering.draw_sprite{sprite='tg-mag-shoes',target=n.entity,surface=n.surface,
+        orientation=n.dir/16,render_layer='higher-object-above'}
+    end
+    label=label..(c.brake and '−' or '+')..c.speed
+  elseif n.role=='branch' or n.role=='crossing' then label=label..arrows[n.ports[3].h+1] end
+  local y=n.inv and .85 or c and -.97 or -.29
+  n.mark=rendering.draw_text{text=label,surface=n.surface,target={entity=n.entity,offset={0,y}},
+    only_in_alt_mode=true,alignment='center',color={1,.95,.77},scale=c and 1 or .82,scale_with_zoom=true}
 end
 local function erase(v)
   for _,o in pairs(v.overlay) do if o.valid then o.destroy() end end
