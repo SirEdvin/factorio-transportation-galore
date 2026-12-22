@@ -14,7 +14,13 @@ Start only on request. Do not schedule work or make up skipped weeks.
 
 - Prefer native Factorio simulation over Lua. Use filtered events where possible, avoid repeated world scans and stop tick handlers when they have no work.
 - Prefix new prototype names with `tg-`. Group each method's code and assets together. Share code only when methods actually need it.
-- Create original industrial artwork that fits Factorio. Keep editable Blender sources outside the mod package.
+
+## Visual design and review
+
+- Create original industrial artwork in Blender. Keep editable sources outside the mod package. Match nearby vanilla machines in scale, lighting, shadows and wear.
+- Give each method a distinct silhouette and working mechanism, not a recolor of the same chassis. Show direction through intake and outlet shapes, motion and visible cargo. Keep repeated route tiles quieter than the carrier.
+- No permanent arrow trails, per-tile chevrons or floating status text in normal play. Show routing aids during placement, on selection or in Alt-mode. Use native alerts for faults and tooltips for details. Never rely on color alone.
+- Before integrating each design, show the user uncaptioned in-game views of an idle and a working route beside vanilla equipment at normal zoom, with Alt-mode off. Check that the carrier and cargo stand out without overlays. Verify routing cues separately, then get visual approval. A passing smoke test is not visual approval.
 
 ## Verification tools
 
