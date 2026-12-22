@@ -18,7 +18,7 @@ Hydraulic flumes SHALL be enabled by default through their own startup setting a
 - **THEN** no cargo or current crosses those boundaries and ordinary logistics continue normally; inserters can service station inventories but cannot take or add passing freight
 
 ### Requirement: Closed directed current
-Water SHALL propel crates at a fixed free-running speed only along directed routes from the outlet back to the intake of the single powered pumping station in a connected flume system. Gates and cargo queues SHALL NOT obstruct the water itself.
+The selected working fluid SHALL propel crates at the speed of the installed pump and fluid combination only along directed routes from the outlet back to the intake of the single powered pumping station in a connected flume system. Gates and cargo queues SHALL NOT obstruct the current itself.
 
 #### Scenario: Open path or conflicting direction
 - **WHEN** a return is cut or a channel is reversed on one of two parallel paths
@@ -31,13 +31,13 @@ Water SHALL propel crates at a fixed free-running speed only along directed rout
 
 #### Scenario: Power interruption
 - **WHEN** the pump exhausts its electrical supply during transit
-- **THEN** movement and station transfers stop without losing position, water or cargo and resume automatically when powered
+- **THEN** movement and station transfers stop without losing position, fluid or cargo and resume automatically when powered
 
 ### Requirement: Water is a fill cost
-A pump SHALL draw water from a standard pipe connection to fill new route sections. Filled sections SHALL retain water without continuing supply, including through power cuts and reconnection. Removing a section SHALL discard only its own fill.
+A pump SHALL draw the selected fluid from a standard pipe connection to fill new route sections. Filled sections SHALL retain that fluid unless explicitly flushed without continuing supply, including through power cuts and reconnection. Removing a section SHALL discard only its own fill.
 
 #### Scenario: Prime once
-- **WHEN** a dry loop receives insufficient water or a non-water supply
+- **WHEN** a dry water-mode loop receives insufficient water or a non-water supply
 - **THEN** it cannot carry freight until the remaining water is supplied
 - **AND** after filling, disconnecting the pipe permits repeated trips with no further water input
 
@@ -62,7 +62,7 @@ Crates SHALL travel single-file through bends and stations without overtaking or
 
 #### Scenario: Full or partially available destination
 - **WHEN** the collector accepts none or only part of a load and its approach fills
-- **THEN** the queue backs up visibly, no extra launches enter occupied space, and the water continues moving
+- **THEN** the queue backs up visibly, no extra launches enter occupied space, and the current continues moving
 - **AND** freeing capacity delivers only the remainder and releases the crate exactly once
 
 #### Scenario: Return path temporarily blocked
@@ -97,7 +97,7 @@ A matched, aligned pair of covered flume ends SHALL carry one directed stream be
 
 #### Scenario: Missing or incompatible end
 - **WHEN** the opposite end is absent, reversed or beyond the displayed reach
-- **THEN** the gap does not conduct water or admit crates
+- **THEN** the gap does not conduct either fluid or admit crates
 
 ### Requirement: Cargo identity and recovery
 Every crate and cargo stack SHALL have exactly one owner through loading, transit, waiting, unloading and removal. Preserve native item state, including quality and normal spoilage. Reject any unsupported stack before transfer and visibly explain the refusal.
@@ -116,18 +116,18 @@ Every crate and cargo stack SHALL have exactly one owner through loading, transi
 - **THEN** positions, queue order, next turns, fill and outstanding contents match uninterrupted play without repeating an earlier transfer
 
 ### Requirement: Construction without copying stock
-Blueprints and construction robots SHALL reproduce layout, orientations, crossing endpoints and included circuit wiring without copying water, cargo, crates or live routing state.
+Blueprints and construction robots SHALL reproduce pump tier, selected fluid, layout, orientations, crossing endpoints and included circuit wiring without copying fluid, cargo, crates or live routing state.
 
 #### Scenario: Rebuild a working layout
 - **WHEN** robots build a blueprint of a populated loop in a different order
-- **THEN** ghosts do not conduct flow, the completed copy starts dry and empty, and it works after its own water, power, crates and cargo are supplied
+- **THEN** ghosts do not conduct flow, the completed copy starts dry and empty, and it works after its own selected fluid, power, crates and cargo are supplied
 
 ### Requirement: Readable machinery
-Players SHALL be able to identify direction, loaded versus empty crates, sluice selection and stalled freight at game scale. Directional motion and localized status cues SHALL distinguish lack of water, missing return, conflicting pumps, power failure and congestion without relying on color alone.
+Players SHALL be able to identify direction, loaded versus empty crates, sluice selection and stalled freight at game scale. Directional motion and localized status cues SHALL distinguish missing, incompatible or mixed fluid, missing return, conflicting pumps, power failure and congestion without relying on color alone.
 
 #### Scenario: Diagnose the stoppage
 - **WHEN** a full collector is followed by a power cut and restoration
-- **THEN** the player sees flowing water beneath the queue, then still water and a power indication, then renewed flow with the queue still present until space opens
+- **THEN** the player sees flowing fluid beneath the queue, then still fluid and a power indication, then renewed flow with the queue still present until space opens
 
 ### Requirement: Safe startup disablement
 Turning flumes off SHALL prevent new production of flume equipment and stop flume operation without removing stored items or disabling unrelated logistics. Existing equipment SHALL remain recoverable by mining. Re-enabling SHALL NOT recreate recovered stock.
@@ -146,3 +146,39 @@ Flumes SHALL have negligible impact on update time when absent or idle and SHALL
 #### Scenario: Small working installation
 - **WHEN** a supplied loop completes repeated deliveries beside a blocked branch
 - **THEN** the active path keeps delivering without repeated visits to every waiting crate, and the blocked path resumes when cleared
+
+### Requirement: Invest in stations rather than path length
+A standard water loop SHALL cost 30% of the iron in a red belt spanning the same reference distance. Pumps and stations together SHALL account for more than half that bill, with open channels cheaper per tile than before. The separately researched advanced pump SHALL cost more than the standard one and require electric engine units and other components.
+
+#### Scenario: Price a complete ore circuit
+- **WHEN** pricing the 100-tile trip with 205 channels, one standard pump, one loader, one collector, 52 crates, five pipes and an offshore pump at whole crafts without productivity
+- **THEN** the bill contains 345 iron plates versus 1,150 for 100 red belts; report wood, copper and initial fill separately
+
+### Requirement: Independent pump and fluid progression
+The base system SHALL move larger batches than the old 30-item crates at less than 4 tiles/s while maintaining throughput. Advanced pumps and lubricant SHALL unlock through independent research in either edition. Installing either alone SHALL provide blue-belt throughput; installing both SHALL provide 60 items/s without stacking.
+
+#### Scenario: Measure all four combinations
+- **WHEN** the reference loop is continuously supplied with ore in full attainable batches and drained after warm-up over complete laps
+- **THEN** standard water delivers 30 items/s, advanced water 45, standard lubricant 45 and advanced lubricant 60, counting only collected ore
+- **AND** fresh launches and circulating empties obey the same service limit, including after clearing a queue; no second pump, added crate supply or continuous makeup fluid is needed
+
+#### Scenario: Unlock either first
+- **WHEN** only one upgrade is researched
+- **THEN** its 45 items/s configuration works without the other unlock; research alone neither replaces the pump nor changes retained fluid
+- **AND** copying settings or using construction robots cannot enable an unresearched tier
+
+### Requirement: Manual fluid changeover
+A player SHALL explicitly flush the connected flume system at its pump before changing a retained fill. The action SHALL warn that it discards all flume fluid in that component, never external pipe contents or freight. It MUST NOT pump fluid back out, mix supplies or automatically displace a different fluid.
+
+#### Scenario: Convert a loaded water loop
+- **WHEN** the operator connects lubricant to a water-filled loop, then confirms a flush, selects researched lubricant and supplies it
+- **THEN** connection alone does not convert it; flushing clears even covered and partial sections, pausing crates in place with their contents and order intact
+- **AND** no path resumes until primed with the selected fluid and powered; after reload and disconnection of the supply, the same crates continue without a duplicate handoff
+
+#### Scenario: Reconnect unlike sections
+- **WHEN** sections filled with different fluids join or a pump is replaced
+- **THEN** retained fluid is not converted or lost from intact sections; a mixed system visibly stops until separated or flushed, independent loops continue and the sluice circuit still controls exits after restart
+
+#### Scenario: Upgrade or suspend an old save
+- **WHEN** loading a pre-upgrade loop or disabling the feature during a changeover and then re-enabling it
+- **THEN** old fill remains water, old pumps remain standard, and actual cargo, progress, selected mode and paid fill survive without free lubricant or replay; removal uses normal crate recovery

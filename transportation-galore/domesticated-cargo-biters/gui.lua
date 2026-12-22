@@ -208,7 +208,11 @@ function ui.click(event)
     if not amount or amount>limit or amount<0 then p.print(text('limit',limit)); return end
     if v.rows then
       local rows=draft(v)
-      if (#rows>0 or v.enabled.state) and not plans.valid(n,rows) then p.print(text('invalid'));return end
+      if (#rows>0 or v.enabled.state) and not plans.valid(n,rows) then
+        if v.enabled.state or not n.route_enabled or plans.valid(n,n.route) then p.print(text('invalid'));return end
+        -- Keep the original rows, including any pending blueprint links.
+        rows=n.route or {}
+      end
       n.route_enabled,n.route=v.enabled.state,#rows>0 and rows or nil
       plans.check(n)
     end

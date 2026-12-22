@@ -4,7 +4,8 @@ Factorio 2.1.25, build 88022, normal quality, base and Space Age. The player ZIP
 `transportation-galore_0.1.0.zip` in both cases. Identify the build by SHA-256, not filename:
 
 - Before (`b7f51e9`): `92c8ff81989d20bed7ec9229d603dfa9cc6392e2a521ae4e700095216c19a6f1`
-- Rebalanced: `f25d6a78b0d64161826b99da913f9ed89f2636b2f79a09d870c2fb432dd2c6a7`
+- Rebalanced (original measurements): `f25d6a78b0d64161826b99da913f9ed89f2636b2f79a09d870c2fb432dd2c6a7`
+- After review fixes: `c450f906effbacd127b80c004f356719dafca126f8e45d3d7047a8d015b531ec`
 
 Back up the world and its matching ZIP together. Restore both to roll back;
 never downgrade a world saved with the new build in place.
@@ -25,6 +26,13 @@ disposable warm setup hooks only; cold checks use the unmodified ZIP.
 | 2000 | flume-port, quantum-copy |
 | 2600 / 5000 / 10000 / 330 | magnetic-safety / courier-basket / flume-cargo / quantum-rate respectively |
 | 6000 | flume-upgrade, courier-range, biter-rounds, biter-dispatch, biter-stamp, biter-saddle |
+
+Review regressions: `biter-return-feed --direct-ticks 13500` checks that a
+worker refuels for the loaded trip back to its loader after the receiver fills.
+`quantum-planets` checks both wired endpoints on the first sample after
+planetary research is revoked. In the base client, `biter-editor --demo`
+temporarily marks a stop for deconstruction during the second pickup. Turning
+off repeat must retain all six rows and let the accepted round finish once.
 
 Additional shared-handler check: start the 40/40 exchange at tick 100 in
 the postal fixture. Both poles reported one success at 298; the pulse was

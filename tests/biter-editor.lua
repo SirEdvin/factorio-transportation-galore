@@ -28,12 +28,18 @@ script.on_event(defines.events.on_tick,function(e)
     elseif storage.stage==1 then
       assert(active(panel) and storage.pick and panel.children[7].children[1].children[2].elem_value==iron)
       storage.edit=true
-    else assert(not active(panel) and storage.pick);storage.disabled=true end
+    else
+      assert(not active(panel) and storage.pick and #panel.children[7].children==6)
+      assert(n[6].to_be_deconstructed());n[6].cancel_deconstruction('player')
+      storage.disabled=true
+    end
   end
   if not storage.stage then return end
   local u=game.surfaces[1].find_entities_filtered{name='tg-cargo-biter'}[1]
   if u and scene.bags(ammo)==18 and not storage.pick then
     assert(scene.bags(iron)==20)
+    -- Make the saved route incomplete until the player turns off repeat.
+    if storage.stage==2 then assert(n[6].order_deconstruction('player')) end
     p.print(storage.stage==1 and 'Loaded. Move the plate pickup up once and click Apply.' or 'Loaded again. Disable Repeat these stops and click Apply.')
     game.take_screenshot{surface=p.surface,position={-2,0},resolution={992,448},zoom=1,
       path='loaded-'..storage.stage..'.png',show_gui=false,force_render=true,hide_clouds=true}

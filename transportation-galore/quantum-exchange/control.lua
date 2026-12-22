@@ -98,12 +98,18 @@ local function publish(n,status,peer)
   display.update(n,status,n.group.due)
 end
 local function sample(group)
+  local revoked=false
   for _,n in pairs(group.members) do
     if relocated(n) then return end
-    if n.cfg.planetary and not n.block and not ui.unlocked(n.force) then
-      leave(n);io.clear(n);join(n);display.update(n,n.block);return
-    end
+    if n.cfg.planetary and not n.block and not ui.unlocked(n.force) then revoked=true end
     if not n.bank.valid then group.due=nil; io.power(n) end
+  end
+  if revoked then
+    -- Membership is force-scoped. Isolate every endpoint in the same sample.
+    for _,n in pairs(group.members) do
+      leave(n);io.clear(n);join(n);display.update(n,n.block)
+    end
+    return
   end
   local a,b=group.a,group.b
   local same=a and a.cfg.planetary and a.surface.planet==b.surface.planet

@@ -151,6 +151,19 @@ function market.next(w)
   end
   if not w.bag then market.release(w) end
 end
+-- Pending drops still expect to empty their slots. Settled jobs can hold rejected or spoiled cargo.
+local function returning(w,s)
+  local weight
+  for _,j in ipairs(s.jobs) do
+    if j.slots and (j.amount==0 or not net.live(j.dst)) then
+      for _,slot in ipairs(j.slots) do
+        local stack=w.bag[slot]
+        if stack.valid_for_read then weight=(weight or 0)+stack.count*stack.prototype.weight end
+      end
+    end
+  end
+  return weight
+end
 -- Project remaining legs with the mass after each planned transfer, including the walk home.
 local function funded(w,r,first,dry)
   local a,energy,mass=w.at,w.energy,w.bag and w.bag.weight or 0
@@ -162,13 +175,17 @@ local function funded(w,r,first,dry)
   local meals=not dry and {}
   for i=r.cursor,#r do
     local s=r[i]
-    if s.action~='return' and needed(s) and net.live(s.node) then
+    local back=s.action=='return' and returning(w,s)
+    if (back or s.action~='return' and needed(s)) and net.live(s.node) then
       energy=budget(a,s.node,energy,40+market.ratio(mass,cap)*20,meals)
       if not energy then return false end
       a=s.node
-      for _,j in ipairs(s.jobs) do
-        local weight=j.amount*prototypes.item[j.f.name].weight
-        mass=math.max(0,mass+(s.action=='pick' and weight or -weight))
+      if back then mass=math.max(0,mass-back)
+      else
+        for _,j in ipairs(s.jobs) do
+          local weight=j.amount*prototypes.item[j.f.name].weight
+          mass=math.max(0,mass+(s.action=='pick' and weight or -weight))
+        end
       end
     end
   end
