@@ -4,12 +4,21 @@ local traffic={}
 local wires=defines.wire_connector_id
 local signal={type='virtual',name='signal-S'}
 
+-- NE, SE, SW, NW. Offset from the straight path vanishes at the shared edge.
+local cx,cy={[0]=1,1,-1,-1},{[0]=-1,1,1,-1}
 -- Admissions own the downstream seat and its paid duration, even across upgrades.
 function traffic.move()
   local moving=storage.flumes.moving
   for id,b in pairs(moving) do
     local p=math.min(1,(game.tick-b.start)/(b.period or 15))
-    if b.box.valid then assert(b.box.teleport({b.x+p*b.dx,b.y+p*b.dy},nil,false,false)) end
+    local x,y=b.x+p*b.dx,b.y+p*b.dy
+    local corner=b.first
+    if p>=.5 then corner=b.last end
+    if corner then
+      local q=.5*(p-.5)^2
+      x,y=x+q*cx[corner],y+q*cy[corner]
+    end
+    if b.box.valid then assert(b.box.teleport({x,y},nil,false,false)) end
     if p==1 or not b.box.valid then moving[id]=nil end
   end
 end
@@ -17,6 +26,8 @@ local function depart(n,target)
   local b=n.boat
   b.x,b.y,b.start=n.x,n.y,game.tick
   b.period=n.group.period
+  -- Depart from the seat actually reached, even after a rebuild or a legacy straight hop.
+  b.first,b.last=b.last,target.corner
   b.dx,b.dy=target.x-n.x,target.y-n.y
   storage.flumes.moving[b.id]=b
   n.boat,n.wait=nil,nil

@@ -93,6 +93,13 @@ local function refresh(g)
       if n.role=='loader' then g.loaders[n.id]=n end
       if n.boat then g.ready[n.id]=n else g.free=g.free+1 end
     end
+    -- Input slots are relative to the actual sending port, including sluice branches.
+    local a=n.inputs
+    n.corner=nil
+    if n.role=='channel' and not a[1] then
+      if a[2] and not a[3] then n.corner=(n.dir+3)%4
+      elseif a[3] and not a[2] then n.corner=n.dir end
+    end
     view.section(n)
     if n.boat then view.boat(n,true) end
   end

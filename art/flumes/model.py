@@ -59,6 +59,28 @@ def render(role, frame=None):
         kit.b.data.objects.remove(obj, do_unlink=True)
 
 
+def elbow(r,a,z):
+    return .5-r*m.cos(a),.5-r*m.sin(a),z
+
+
+start('elbow-bed')
+box((0,0,-.055),(1.04,1.04,.095),black)
+for i in range(9):
+    a=(i+.5)*m.pi/18
+    box(elbow(.5,a,.005),(.80,.094,.021),iron,a)
+render('elbow-bed')
+
+start('elbow')
+for r,sgn in ((.067,1),(.933,-1)):
+    for radius,z,width,mat in [(r,.065,.09,black),(r,.104,.065,rail),(r+.09*sgn,.105,.018,iron)]:
+        for i in range(18):
+            a=i*m.pi/36
+            pipe(elbow(radius,a-.006,z),elbow(radius,a+m.pi/36+.006,z),width,mat)
+for a in (.28,.7854,1.29):
+    box(elbow(.923,a,.16),(.155,.105,.06),rail,a)
+    drum(*elbow(.923,a,.19),.026,.036,steel,sides=6)
+render('elbow')
+
 start('crate')
 box((0,0,.043), (.78,.59,.086), rail)
 for i in range(4):

@@ -53,21 +53,28 @@ end
 function view.section(n)
   if not n.entity or not n.entity.valid then return end
   view.clear(n)
-  draw(n,'bed','cargo-hatch',nil,0)
+  local angle=n.corner and n.corner/4
+  draw(n,angle and 'elbow-bed' or 'bed','cargo-hatch',nil,angle or 0)
   if n.fill>0 then
-    n.water=draw(n,'water','higher-object-under',not n.fault and 8/n.group.period or 0)
+    local speed=n.fault and 0 or 8/n.group.period
+    if angle and n.corner~=n.dir then speed=-speed end
+    n.water=draw(n,angle and 'bend' or 'water','higher-object-under',speed,angle)
     -- Sample adjacent windows of the same three-tile current.
     local along=math.floor(n.dir%2==0 and n.y or n.x)
     n.water.animation_frame=(along*((n.dir==0 or n.dir==3) and 8 or -8))%24
     if n.fluid=='lubricant' then n.water.color=n.fault and {.5,.64,.22,1} or {.85,1,.28,1}
     elseif n.fault then n.water.color={.55,.68,.73,1} end
   end
-  local open={[n.dir]=true}
-  if n.role=='sluice' then open[(n.dir+1)%4]=true end
-  for _,a in pairs(n.inputs) do open[(a.dir+(a.outputs[2]==n and 3 or 2))%4]=true end
-  if not next(n.inputs) then open[(n.dir+2)%4]=true end
-  for side=0,3 do
-    if not open[side] then draw(n,'rim','higher-object-above',nil,((side+1)%4)/4) end
+  if angle then
+    draw(n,'elbow','higher-object-above',nil,angle)
+  else
+    local open={[n.dir]=true}
+    if n.role=='sluice' then open[(n.dir+1)%4]=true end
+    for _,a in pairs(n.inputs) do open[(a.dir+(a.outputs[2]==n and 3 or 2))%4]=true end
+    if not next(n.inputs) then open[(n.dir+2)%4]=true end
+    for side=0,3 do
+      if not open[side] then draw(n,'rim','higher-object-above',nil,((side+1)%4)/4) end
+    end
   end
   local role=n.advanced and 'advanced-pump' or n.role
   local part=n.dir==0 and role or role..'-'..n.dir
@@ -100,8 +107,15 @@ end
 function view.boat(n,recheck)
   local b=n.boat
   local item=b.slot.valid_for_read and b.slot.name or nil
+  if recheck and b.hull and b.hull.x_scale==1 then
+    -- Replace pre-elbow sprites and their taller cargo offset, never the native box.
+    b.hull.destroy()
+    if b.goods then b.goods.destroy() end
+    b.hull,b.goods,b.item=nil,nil,nil
+  end
   if not b.hull then
-    b.hull=rendering.draw_sprite{sprite=prefix..'crate',surface=n.surface,target=b.box,render_layer='above-inserters'}
+    b.hull=rendering.draw_sprite{sprite=prefix..'crate',surface=n.surface,target=b.box,
+      x_scale=.58,y_scale=.58,render_layer='above-inserters'}
   end
   b.hull.visible=n.entity~=nil
   local due=storage.flumes.expiry
@@ -119,8 +133,8 @@ function view.boat(n,recheck)
     if b.goods then b.goods.destroy(); b.goods=nil end
     b.item=item
     if item then
-      b.goods=rendering.draw_sprite{sprite='item/'..item,surface=n.surface,target={entity=b.box,offset={0,-.26}},
-        x_scale=.58,y_scale=.58,render_layer='air-object'}
+      b.goods=rendering.draw_sprite{sprite='item/'..item,surface=n.surface,target={entity=b.box,offset={0,-.15}},
+        x_scale=.37,y_scale=.37,render_layer='air-object'}
     end
   end
   if b.goods then b.goods.visible=b.hull.visible end
