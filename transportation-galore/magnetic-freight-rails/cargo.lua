@@ -31,10 +31,11 @@ local function cargo_item(b)
 end
 local function anchor(b)
   -- The station deck sits higher than the guideway; keep the inventory on the ground.
-  return b.berth and {entity=b.box,offset={0,-.5}} or b.box
+  local lift=b.berth and 1 or b.transfer and b.transfer.lift
+  return lift and {entity=b.box,offset={0,-.5*lift}} or b.box
 end
 function C.draw(b)
-  local on_deck=b.berth~=nil
+  local on_deck=b.transfer and b.transfer.lift or b.berth~=nil
   if not b.hull or not b.hull.valid then
     b.hull=rendering.draw_sprite{sprite='tg-mag-shell',target=anchor(b),surface=b.surface,render_layer='above-inserters'}
   end
@@ -43,7 +44,10 @@ function C.draw(b)
     b.hull.target=anchor(b)
     if b.icon and b.icon.valid then b.icon.target=anchor(b); b.icon.x_scale,b.icon.y_scale=.81,.81 end
   end
-  b.hull.orientation=(b.h or 0)/8
+  -- A returning shell reverses on the deck, not in a single frame at launch.
+  local t=b.transfer
+  local turn=t and t.turn and t.turn*t.lift or 0
+  b.hull.orientation=((b.h or 0)-turn)%8/8
   local item=cargo_item(b)
   if b.item~=item then
     if b.icon and b.icon.valid then b.icon.destroy() end

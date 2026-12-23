@@ -92,10 +92,11 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
                     proc.kill()
         text = log.read_text(errors='replace')
         if (proc.returncode or text.count(marker) != 1 or 'Goodbye' not in text or ' Error ' in text
-                or (name == 'cold' and 'Test passed at tick' not in text)
+                or ('--test-save' in args and 'Test passed at tick' not in text)
                 or f'Write data path: {case}' not in text):
             raise RuntimeError(f'{log} exit={proc.returncode} expected {marker}\n{text[-1800:]}')
         print(mode, name, marker, 'exit=0', flush=True)
+        return text
 
     scene = case / 'scene.zip'
     phase('create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
@@ -127,8 +128,21 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
     settings.update(name='TG smoke', auto_pause=False, visibility=dict(public=False, lan=False),
                     require_user_verification=False)
     server.write_text(json.dumps(settings))
-    phase('warm', ['--start-server', scene, '--bind', '127.0.0.1:0',
-                   '--server-settings', server], 'TG_SAVED')
+    warm = phase('warm', ['--start-server', scene, '--bind', '127.0.0.1:0',
+                          '--server-settings', server], 'TG_SAVED')
+    if fixture.resolve() == ROOT / 'tests/magnetic.lua':
+        def trace(text):
+            return [line.split('TG_TRACE ')[1] for line in text.splitlines() if 'TG_TRACE ' in line]
+
+        reference = trace(warm)
+        for name in ('send', 'coast', 'catch'):
+            snapshot = cold.with_name(name + '.zip')
+            with ZipFile(snapshot) as save:
+                assert save.testzip() is None
+            replay = phase(name, ['--test-save', snapshot, '--test-arg', mode, '--test-ticks', '800'], 'TG_DELIVERED')
+            samples = trace(replay)
+            assert samples and samples == reference[-len(samples):], f'{mode} {name} diverged after reload'
+        return
     if warm_setup:
         (mods / archive.stem).rename(case / 'warm-mod')
         shutil.copyfile(archive, mods / archive.name)

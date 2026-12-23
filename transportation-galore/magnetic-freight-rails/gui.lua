@@ -205,7 +205,7 @@ function ui.click(event)
     for id,row in pairs(v.claims) do
       if el==row.button and row.group[id]==row.owner and allowed(p,'inventory_transfer') then
         local b=row.owner
-        if b.berth~=row.berth then return end
+        if b.transfer or b.berth~=row.berth then return end
         local inv=C.destination(p,b)
         if not inv then p.print(text('local')); return end
         if row.group~=storage.mag.wrecks then

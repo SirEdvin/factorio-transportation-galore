@@ -482,7 +482,7 @@ smaller batches and queues can reduce throughput.
 Send an addressed shell down one lane and bring it back empty on another.
 Research **Magnetic freight rails** after Robotics and Electric energy
 accumulators with red, green and blue science. Use its own guideways, not
-train tracks. [Watch the shuttle brake at a full receiver](docs/magnetic.gif).
+train tracks. [Watch the loaded trip, full receiver and empty return (60 fps)](docs/magnetic.mp4).
 
 ### Build the 50-ore shuttle
 
@@ -504,11 +504,13 @@ train tracks. [Watch the shuttle brake at a full receiver](docs/magnetic.gif).
 
 3. Before loading, fill B with 800 copper plates. Give A **one magnetic
    freight shell and 50 iron ore**. The shell launches after batching,
-   coasts through the switch and stops in B's free berth. Watch for a single
-   forward pulse at launch and paired lights sweeping back at the brake.
+   accelerates off the deck through the fork and coasts through the switch.
+   Watch for a single forward pulse at launch and paired lights sweeping
+   back at the brake. The rollers bring the shell to rest before unloading.
+   Each departure and arrival takes 12 ticks (0.2 seconds at normal speed).
    The **Receiver full** alert means the ore is still aboard. Remove 100
    copper plates to free a slot: B gets 50 ore and the same empty shell
-   heads back to A. Feed more ore at A and unload B with ordinary inserters
+   turns and heads back to A. Feed more ore at A and unload B with ordinary inserters
    to repeat. No wires needed.
 
 The public chest has eight slots. Wire it to a feeding inserter to meter
@@ -562,7 +564,8 @@ and one shell. Each lane now has 57 pieces, without switches. Outbound,
 place three boosts set to 60, 51 straights and three brakes set to zero.
 Returning, use one boost to 60, 55 straights and one brake to zero. Power
 both stations and all eight coils. Drain B and feed A **50 ore every
-12.5 seconds**. The first receipt took 209 ticks from feeding.
+12.5 seconds**. The first receipt took 242 ticks from feeding, including
+the two station transfers and the wait for the next service check.
 
 At that pace the grid used **102.5 kJ per ore** including the empty return:
 four full boosts, two launches and four fully recovered brakes cost
@@ -573,9 +576,9 @@ the next brake's output but never prevents stopping.
 |---|---:|---:|---:|
 | Paced shuttle | 4 | 410 | 102.50 |
 | 44 four-item robots, base speed, two dedicated ports | 4 | 856.88 | 214.22 |
-| Same shuttle, next batch queued on the return | 11.36 | 1,164.77 | 102.50 |
-| One boost to 12 and one brake to zero each way | 4.13 | 42.73 | 10.34 |
-| One boost to 18 and one brake to zero each way, 200 ore | 30.30 | 212.88 | 7.025 |
+| Same shuttle, next batch queued on the return | 9.09 | 931.82 | 102.50 |
+| One boost to 12 and one brake to zero each way | 3.79 | 39.17 | 10.34 |
+| One boost to 18 and one brake to zero each way, 200 ore | 25.97 | 182.47 | 7.025 |
 
 Factorio 2.1.25, base and Space Age, direct feed and drain. The matched
 rows each delivered 2,400 ore over 600 seconds after warm-up. The other
@@ -748,11 +751,14 @@ Add `--demo` for the continuous graphical replay. Rebuild the art with
 and `python3 -B art/flumes/pack.py "$frames"` in an empty frame directory.
 
 Run `python3 -B tools/smoke.py tests/magnetic.lua` for the shuttle above in
-both profiles. It restarts during the loaded coast, checks the brake and
-full receiver, then reconciles the ore, copper and returning shell. Add
-`--demo` for the continuous base client replay. For the 60-tile tests run
+both profiles. It compares reloads during departure, coasting and arrival
+with the uninterrupted trip, including the full receiver and empty return. Add
+`--demo` for the base client replay or `--demo-space-age` for the same
+route rotated a quarter turn. For the 60-tile tests run
 `python3 -B tools/smoke.py tests/magnetic-rate.lua --direct-ticks 50000`
 and `python3 -B tools/smoke.py tests/magnetic-safety.lua --direct-ticks 2600`.
+For interrupted transfers run
+`python3 -B tools/smoke.py tests/magnetic-recovery.lua --direct-ticks 2000`.
 Rebuild the art with
 `blender -b -t 1 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
 and `python3 -B art/magnetic/pack.py "$frames"` in an empty frame directory.
