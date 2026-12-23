@@ -1,3 +1,4 @@
+local on_tick=require('on-tick')
 local path=require('magnetic-freight-rails.path')
 local C=require('magnetic-freight-rails.cargo')
 local T=require('magnetic-freight-rails.traffic')
@@ -9,7 +10,7 @@ local private={['tg-mag-feed']=true,['tg-mag-bank']=true,['tg-mag-launch']=true,
   ['tg-mag-hold']=true,['tg-mag-salvage']=true}
 local listen,fast,slow
 local function move()
-  motion.step(4)
+  motion.step()
   listen()
 end
 local function service()
@@ -22,7 +23,7 @@ listen=function()
   if not g then return end
   local f=enabled and next(g.moving)~=nil
   local s=enabled and (g.count>0 or next(g.power)~=nil)
-  if f~=fast then fast=f; script.on_nth_tick(4,f and move or nil) end
+  if f~=fast then fast=f; on_tick('magnetic',f and move or nil) end
   if s~=slow then slow=s; script.on_nth_tick(11,s and service or nil) end
 end
 local function build(event)

@@ -5,12 +5,39 @@ Factorio 2.1.25, build 88022, normal quality, base and Space Age. The player ZIP
 
 - Before (`b7f51e9`): `92c8ff81989d20bed7ec9229d603dfa9cc6392e2a521ae4e700095216c19a6f1`
 - Rebalanced (original measurements): `f25d6a78b0d64161826b99da913f9ed89f2636b2f79a09d870c2fb432dd2c6a7`
-- After review fixes: `c450f906effbacd127b80c004f356719dafca126f8e45d3d7047a8d015b531ec`
+- Before smooth motion (`dd72dd2`): `c450f906effbacd127b80c004f356719dafca126f8e45d3d7047a8d015b531ec`
+- Smooth magnetic motion: `5c262cd9cd5cf774d79c42bba376768541cdef1494e27a7b9809fe6b9725c64a`
 
 Back up the world and its matching ZIP together. Restore both to roll back;
 never downgrade a world saved with the new build in place.
 
-## Compatibility checks
+## Magnetic motion checks
+
+The smooth-motion ZIP includes the root `LICENSE`. Both 2.1.25 profiles
+passed the following in isolated directories with clean engine exits:
+
+- `magnetic`: the same shell departed, braked, waited with all 50 ore,
+  unloaded and returned empty. Reloads during sending, coasting and
+  catching matched the uninterrupted tick trace. Local multiplayer clients
+  received the map at ticks 203 and 280 and reproduced all 295 and 218
+  remaining samples respectively (position, heading, inventory and energy).
+- `magnetic-safety` (2,600 tick limit): ordered impacts, denied stop and
+  paid restart, queue at a full receiver, partial receipt, inserter-fed
+  reuse and overrun. `magnetic-recovery` (2,000): player mining, robot
+  deconstruction and damage at both ends plus a broken outgoing coil.
+  All seven holds retained their shell and 50 ore at the interruption point.
+- A `dd72dd2` save resumed docked, stopped and moving shells together;
+  the moving one advanced from x=18 to 18.19921875 without a second debit.
+  Disabling on separate departure and arrival saves kept the loads still
+  while postal, quantum and courier routes finished. Re-enabling for 1,200
+  ticks did not replay a trip. Separate disposable setup and inspection
+  hooks exercised stale clicks, single recovery, lock release, an impact
+  during transfer and robot construction of a rotated blueprint.
+- Visual review was separate: the approved base and quarter-turned Space
+  Age recordings each contained 578 consecutive ticks, including the stop
+  back at the loader. Playback at 60 fps is not a GPU performance test.
+
+## Compatibility checks (earlier rebalance)
 
 The 30 core scenarios below ran in both editions on isolated seed-1 worlds. Use
 `python3 -B tools/smoke.py tests/NAME.lua` for a server save and separate
@@ -64,7 +91,50 @@ kept both original loads without a replay pulse. Each edition also passed
 seven isolated services and the six remaining services with each of the six
 changed methods disabled, including postal every time.
 
-## Update time
+## Magnetic update time after smooth motion
+
+Factorio 2.1.25, whole-game ms/tick, median (min–max) of run means. The
+same seed-1 factory with 25 belts ran for 9,000 ticks each time. Average
+`wholeUpdate` samples 3000–8999, excluding construction and warm-up.
+Each built case had two 60-tile routes, four stations, 220 straights and
+eight coils set for 12 tiles/s or braking to zero. Idle routes had no
+shells. Under load each route had one shell; one receiver stayed full and
+the other was drained every 30 ticks. The blocked route delivered nothing.
+
+| State | Runs per edition | Base | Space Age |
+|---|---:|---:|---:|
+| Disabled, before and after | 6 | 0.1184 (0.1120–0.1324) | 0.1457 (0.1265–0.2243) |
+| Enabled, unbuilt | 3 | 0.1090 (0.1083–0.1149) | 0.1264 (0.1195–0.1281) |
+| Idle, `dd72dd2` | 6 | 0.1121 (0.1110–0.1202) | 0.1298 (0.1280–0.1342) |
+| Idle, smooth | 6 | 0.1190 (0.1155–0.1254) | 0.1203 (0.1143–0.1421) |
+| Active, `dd72dd2` | 6 | 0.1394 (0.1322–0.1442) | 0.1539 (0.1379–0.1783) |
+| Active, smooth | 9 | 0.1681 (0.1602–0.1789) | 0.1830 (0.1694–0.1958) |
+| Idle, smooth + 1,024 dormant rails | 3 | 0.1253 (0.1199–0.1277) | 0.1281 (0.1239–0.2107) |
+| Active, smooth + 1,024 dormant rails | 6 | 0.1958 (0.1846–0.2232) | 0.2076 (0.1813–0.2296) |
+
+Unbuilt and idle ranges overlapped disabled. Idle also overlapped the old
+build in an old → new → old repeat. Active medians rose by 0.0287 and
+0.0291 ms/tick. This is the same hardware, not matched throughput: the
+working route delivered 1,600 rather than 1,800 ore in the sample window.
+
+**Dormant rails:** building the extra rails after the stations to keep
+their service slots fixed still raised active medians from 0.1630 to
+0.1714 in base and 0.1680 to 0.1929 in Space Age (six runs per case).
+Movement does not visit the extra rails, but elapsed time isn't constant.
+On separate instrumented copies, both layouts had 5,110 motion calls,
+9,865 support checks and 5,127 placements, with no dormant support checked.
+The old build had 1,309 motion calls. In the mixed-service reload test,
+calls stopped while the receiver was full, resumed for the empty return
+and stopped again at tick 497 through the end of the test at 1100.
+
+Timing the inventory's `teleport` separately localized most of the extra
+cost there. Median cumulative time over three profiled runs per case was
+39/43 ms (base/Space Age), 125/135 ms with extra rails, and 120/122 ms
+with 1,024 inert Lua records instead of extra rails. That control reproduced
+the slowdown without more track. It doesn't establish the engine's internal
+cause. These diagnostic timers are excluded from the table above.
+
+## Update time (earlier rebalance)
 
 These are **whole game** update times, not mod-only CPU costs. Each edition
 used the same seed-1 `flume-rate` scene for every run, with 25 vanilla belts
@@ -159,8 +229,8 @@ external inserters. Both editions gave the same bills.
   yield two yellow belts; five more gears upgrade one yellow to red. At
   11.5 iron/tile the 48-tile line costs 552 versus 414 for the researched
   brigade (75%). The 24-tile courier comparison costs 276. At 60 tiles
-  one belt costs 690 for the 50-ore shuttles, but the 200-ore run just
-  exceeds one belt and requires two (1,380). Opposing 40-tile belts cost
+  one belt costs 690 and covers the average rate of all the smooth-motion
+  shuttles, including the 200-ore run at 25.97/s. Opposing 40-tile belts cost
   920 and carry the two flows independently, but cannot cross planets.
 - Both flumes include five pipes, an offshore pump, two stations, 205
   channels (103 crafts of two, one spare) and 52 crates (26 crafts of two).
@@ -192,11 +262,11 @@ part of the run. Both editions produced identical receipt and energy logs.
 | Advanced water | 800→2403 | 11619–48227 | 27,456 | 45 | 90 | 2 |
 | Standard lubricant | 800→2403 | 11619–48227 | 27,456 | 45 | 90 | 2 |
 | Advanced lubricant | 800→2007 | 11607–49047 | 37,440 | 60 | 120 | 2 |
-| 60 tiles, 50 ore every 750 ticks | 1200→1409 | 12450–48450 | 2,400 | 4 | 410 | 102.50 |
+| 60 tiles, 50 ore every 750 ticks | 1200→1442 | 12450–48450 | 2,400 | 4 | 410 | 102.50 |
 | 60 tiles, 44 robots | 1200→2580 | 12480–48480 | 2,400 | 4 | 856.88 | 214.22 |
-| 8 coils, 50 ore queued on return | 1200→1409 | 12233–48401 | 6,850 | 11.36 | 1,164.77 | 102.50 |
-| 4 coils, 12 tiles/s, 50 ore | 1200→1640 | 12530–48830 | 2,500 | 4.13 | 42.73 | 10.34 |
-| 4 coils, 18 tiles/s, 200 ore | 1200→1409 | 12101–48137 | 18,200 | 30.30 | 212.88 | 7.025 |
+| 8 coils, 50 ore queued on return | 1200→1442 | 12002–48302 | 5,500 | 9.09 | 931.82 | 102.50 |
+| 4 coils, 12 tiles/s, 50 ore | 1200→1673 | 12761–49193 | 2,300 | 3.79 | 39.17 | 10.34 |
+| 4 coils, 18 tiles/s, 200 ore | 1200→1442 | 12068–48104 | 15,600 | 25.97 | 182.47 | 7.025 |
 | 52-tile lap, 12 plates | 540→1540 | 1820–257820 | 2,400 | 0.5625 | 0 | 21.67 fuel |
 | Same lap, all level 2, 48 plates | 540→1450 | 1730–239730 | 9,600 | 2.42 | 0 | 5.42 fuel |
 | 32 tiles, 8 magazines every 80 s | 1200→2719 | 15600–54000 | 64 | 0.1 | 0 | 8 pellets total |
@@ -211,11 +281,12 @@ part of the run. Both editions produced identical receipt and energy logs.
   rows above. For the additional bulk rail case run the economy lane alone
   with speed 18 on both boosts, 200 ore per dispatch and receipt, one lane
   completion instead of four. The extra fixture is in the evidence bundle.
-  The paced rail matched 102.5 kJ/ore; continuous high-speed supply improved
-  from the old 10.33/s to 11.36/s. It did **not** halve the old continuous
-  167.95 kJ/ore: the measured result is 102.50, not half that old reading.
-  The slower 50-ore route met the projected 10.34. Only the paced run is
-  demand-matched to the 44 robots.
+  The five 60-tile rail and robot rows were rerun with smooth motion.
+  Compared with the earlier rebalance, first paced receipt took 242 rather
+  than 209 ticks. Four 12-tick handoffs per round trip plus service timing
+  reduced continuous rates from 11.36, 4.13 and 30.30 ore/s respectively.
+  The paced run still delivered 2,400 ore in 600 seconds at 102.5 kJ/ore;
+  only this run is demand-matched to the 44 robots.
 - A brigade load still costs 80 kJ. Flumes run 48 ore per crate, one every
   four steps, at 2.5/3.75/3.75/5 tiles/s. Each burner trial used 13 coal
   over 200 laps between equivalent empty returns (260 kJ/lap), matching

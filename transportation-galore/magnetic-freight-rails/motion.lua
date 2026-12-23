@@ -6,24 +6,41 @@ local M={}
 -- 60,000 time units/s. Millitiles/s times elapsed time gives exact fixed-point progress.
 local scale=60000000
 local drag=180000 -- joules per tile off track
-local function moving(list)
+-- Sweep the same deck-to-socket chord for every substep of this tick.
+local function station_motion(b,t,left)
+  local n,p=t.station,t.port
+  local u=(game.tick-t.start)/t.duration
+  if not t.launch then u=1-u end
+  local dx,dy=path.unit(p.h)
+  local forward=(t.launch and 1.5 or -1.5)*u*u
+  local side=u*u*(3-2*u)
+  local x,y=n.x+dx*forward+dy*side,n.y+dy*forward-dx*side
+  b.vx,b.vy,b.due=(x-b.x)/left,(y-b.y)/left,left
+  t.lift=1-side
+end
+local function moving(list,left)
   for _,b in ipairs(list) do
-    if b.route and not path.support(b.route[b.i]) then T.derail(b,'gap',b.route[b.i].n.entity) end
-    local speed=E.speed(b.mass,b.k)
-    local x,y=path.unit(b.h)
-    b.rate,b.vx,b.vy=speed,x*speed/scale,y*speed/scale
-    if b.hits then
-      b.due=speed>0 and math.ceil((b.k*scale-(b.drag or 0))/(drag*speed)) or 0
+    if b.transfer then
+      station_motion(b,b.transfer,left)
     else
-      local step=b.route[b.i]
-      local mid=step.mid*60000
-      b.edge=b.dist<mid and mid or step.len*60000
-      b.due=math.ceil((b.edge-b.dist)/speed)
+      if b.route and not path.support(b.route[b.i]) then T.derail(b,'gap',b.route[b.i].n.entity) end
+      local speed=E.speed(b.mass,b.k)
+      local x,y=path.unit(b.h)
+      b.rate,b.vx,b.vy=speed,x*speed/scale,y*speed/scale
+      if b.hits then
+        b.due=speed>0 and math.ceil((b.k*scale-(b.drag or 0))/(drag*speed)) or 0
+      else
+        local step=b.route[b.i]
+        local mid=step.mid*60000
+        b.edge=b.dist<mid and mid or step.len*60000
+        b.due=math.ceil((b.edge-b.dist)/speed)
+      end
     end
   end
 end
 local function advance(b,dt)
   b.x,b.y=b.x+dt*b.vx,b.y+dt*b.vy
+  if b.transfer then return end
   if b.hits then
     local cost=dt*b.rate*drag+(b.drag or 0)
     b.k=math.max(0,b.k-math.floor(cost/scale))
@@ -120,14 +137,19 @@ local function impact(event)
   end
 end
 local function before(a,b) return a.id<b.id end
-function M.step(ticks)
+function M.step()
   local g=storage.mag
-  local left=ticks*1000
+  local left=1000
   while left>0 and next(g.moving) do
     local list={}
-    for _,b in pairs(g.moving) do list[#list+1]=b end
+    for _,b in pairs(g.moving) do
+      local t=b.transfer
+      if t and (t.rev~=t.station.rev or not path.live(t.station) or not path.support(b.route[b.i])) then
+        T.retire(b,'unsupported')
+      else list[#list+1]=b end
+    end
     table.sort(list,before)
-    moving(list)
+    moving(list,left)
     local dt=left
     for _,b in ipairs(list) do dt=math.min(dt,b.due) end
     local event=sweep(list,dt)
@@ -143,6 +165,8 @@ function M.step(ticks)
             C.place(b)
             T.retire(b,b.crushed and 'destroyed' or b.accident,b.crushed)
           end
+        elseif b.transfer then
+          if left==0 and game.tick-b.transfer.start>=b.transfer.duration then T.transferred(b) end
         elseif b.dist==b.edge then T.boundary(b) end
       end
     end

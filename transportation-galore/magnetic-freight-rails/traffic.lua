@@ -9,6 +9,7 @@ local function unlock(b,n)
   end
 end
 local function leave(b)
+  b.transfer=nil
   if b.berth then b.berth.docked=nil; C.watch(b.berth); b.berth=nil end
   for _,n in pairs(b.locks) do unlock(b,n) end
   b.route,b.tail,b.gate,b.wait,b.park,b.denied=nil,nil,nil,nil,nil,nil
@@ -38,7 +39,9 @@ function T.broken(n)
   local b=n.lock
   if not b then return end
   unlock(b,n)
-  if b.route[b.i].n==n then
+  if b.transfer and (b.transfer.station==n or b.route[b.i].n==n) then
+    T.retire(b,'unsupported')
+  elseif b.route[b.i].n==n then
     if b.park then T.retire(b,'unsupported') else T.derail(b,'gap',n.entity) end
   end
 end
@@ -98,6 +101,12 @@ end
 local function priority(a,b)
   return a.wait<b.wait or a.wait==b.wait and a.id<b.id
 end
+local function transfer(b,n,port,launch)
+  b.transfer={station=n,rev=n.rev,port=port,launch=launch,start=game.tick,duration=12,lift=launch and 1 or 0}
+  -- The paid boost belongs to the guideway, not a collision on the deck.
+  b.k=0
+  n.lock,b.locks[n.id]=b,n
+end
 local function start(n,b)
   local cfg=n.cfg
   local home=cfg.receiver and b.origin or nil
@@ -118,7 +127,9 @@ local function start(n,b)
   n.docked,b.berth,b.since=nil,nil,nil
   C.watch(n)
   local p=route[1].entry
-  b.i,b.dist,b.h,b.x,b.y=1,0,p.h,p.x,p.y
+  transfer(b,n,p,b.k)
+  b.transfer.turn=(p.h-b.h)%8
+  b.i,b.dist,b.h=1,0,p.h
   storage.mag.moving[b.id]=b
   storage.mag.wake=true
   C.label(b,nil); C.place(b)
@@ -127,7 +138,7 @@ end
 function T.service(bucket)
   local departures={}
   for _,n in pairs(bucket or {}) do
-    if path.live(n) and not (n.lock and not n.docked) then
+    if path.live(n) and not n.lock then
       local reason
       if n.cfg.receiver then reason=C.unload(n) else reason=C.load(n) end
       local b=n.docked
@@ -148,7 +159,15 @@ function T.service(bucket)
     if n.docked then C.label(b,reason) end
   end
 end
-local function dock(b,n)
+function T.transferred(b)
+  local t=b.transfer
+  local n=t.station
+  if t.launch then
+    b.k,b.x,b.y=t.launch,t.port.x,t.port.y
+    b.transfer=nil
+    unlock(b,n)
+    return
+  end
   leave(b)
   n.docked,b.berth=b,n
   C.watch(n)
@@ -165,7 +184,10 @@ local function enter(b)
   if n.inv then
     if b.k>E.catch or not path.matches(n,b.address,b.home) or n.docked then
       T.derail(b,'overrun',b.route[b.i].n.entity)
-    else dock(b,n) end
+    else
+      b.i,b.x,b.y=j,step.entry.x,step.entry.y
+      transfer(b,n,step.entry)
+    end
     return
   end
   if step.limit and b.k>E.target(b.mass,step.limit) then
@@ -214,7 +236,7 @@ end
 function T.request(list)
   local requests={}
   for _,b in ipairs(list) do
-    if b.route and not b.park and b.gate<=#b.route and b.i>=b.approach-1 and not b.denied then
+    if b.route and not b.transfer and not b.park and b.gate<=#b.route and b.i>=b.approach-1 and not b.denied then
       local step=b.route[b.i]
       if b.i>=b.approach or b.dist>=step.len*60000 then
         b.wait=b.wait or game.tick
