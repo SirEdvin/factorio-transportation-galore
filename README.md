@@ -385,6 +385,9 @@ Each symbol is one tile. Use channels for arrows. Point **P** (pump), **L**
 use a west-facing channel, not another sluice. Rotate with **R**. Toggle
 **Alt** to check flow arrows, the sluice’s **+** and **−** exits, and labels
 for full collectors or blocked exits. Hover over a section for its status.
+A channel with one side inlet automatically forms a rounded bend. Point it
+toward the exit. Adding a second inlet turns it into a merge. Neither shape
+needs a different item or changes the time to cross a tile.
 
 ```text
   pipe
@@ -746,7 +749,12 @@ loop and its connected sluice. Add `--demo` for the pump controls. For the
 For the flume loop run `python3 -B tools/smoke.py tests/flumes.lua`. This
 primes both paths, disconnects the pipe and saves just past the sluice.
 It checks the blocked collector, unload and empty return in a fresh process.
-Add `--demo` for the continuous graphical replay. Rebuild the art with
+Add `--demo` for the continuous graphical replay.
+Run `python3 -B tools/smoke.py tests/flume-corners.lua` to compare equal-length
+trips at all four pump and fluid combinations, including reloads entering a
+bend, leaving it and waiting in a queue. Run
+`python3 -B tools/smoke.py tests/flume-shapes.lua --direct-ticks 6000` for
+sluice outlets, rotation, merges and a robot-built blueprint. Rebuild the art with
 `blender -b -t 3 --python-exit-code 1 -P art/flumes/model.py -- "$frames"`
 and `python3 -B art/flumes/pack.py "$frames"` in an empty frame directory.
 

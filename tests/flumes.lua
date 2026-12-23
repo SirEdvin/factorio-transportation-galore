@@ -102,9 +102,15 @@ script.on_event(defines.events.on_tick,function(event)
       assert(storage.full and t>storage.full+150 and block==700 and x==3.5)
       storage.received=t; log('TG_RECEIPT '..t..' ore='..z)
     end
-    if storage.received and y==2.5 then storage.returned=true end
-    if storage.returned and not storage.passed and y==-1.5 and x==-3.5 then storage.passed=true; log('TG_PUMP '..t) end
-    if storage.passed and x==-1.5 then
+    if storage.received and x==-4.375 and y==-1.375 then
+      assert(m==0 and b.get_item_count(crate)==1)
+      storage.returned=t
+    end
+    if storage.returned and not storage.passed and y==-1.5 and x==-3.5 then
+      assert(t>storage.returned and m==0)
+      storage.passed=t; log('TG_PUMP '..t)
+    end
+    if storage.passed and t>storage.passed and x==-1.5 and y==-1.5 then
       assert(a==0 and m==0 and z==30 and block==700 and (not storage.saved or storage.resumed))
       storage.done=true; log('TG_DELIVERED '..t..' ore=0+0+30 copper=700+100 crates=1 empty at loader')
       if cold then script.finish_test(true) else game.print('Delivery complete. Close Factorio.') end

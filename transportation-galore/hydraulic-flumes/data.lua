@@ -88,11 +88,13 @@ local wreck={type='container',name=prefix..'salvage',icon=icon('crate'),icon_siz
   picture={filename=art..'crate.png',size=128,scale=.5}}
 data:extend{motor,float,wreck,{type='custom-input',name='tg-open-flume-pump',key_sequence='',
   linked_game_control='open-gui',consuming='none'}}
-for _,role in ipairs{'bed','rim','channel-mark','sluice-mark','sluice-vertical','crate'} do
+for _,role in ipairs{'bed','rim','elbow-bed','elbow','channel-mark','sluice-mark','sluice-vertical','crate'} do
   data:extend{{type='sprite',name=prefix..role,filename=art..role..'.png',size=128,scale=.5}}
 end
-data:extend{{type='animation',name=prefix..'water',filename=art..'water.png',size=128,scale=.5,
-  frame_count=24,line_length=24,allow_reducing_frames=false}}
+for _,role in ipairs{'water','bend'} do
+  data:extend{{type='animation',name=prefix..role,filename=art..role..'.png',size=128,scale=.5,
+    frame_count=24,line_length=24,allow_reducing_frames=false}}
+end
 for _,role in ipairs{'entrance','exit','pump','advanced-pump','loader','collector','sluice'} do
   for i=0,3 do
     local name=i==0 and role or role..'-'..i

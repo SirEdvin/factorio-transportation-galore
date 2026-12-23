@@ -130,16 +130,19 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
     server.write_text(json.dumps(settings))
     warm = phase('warm', ['--start-server', scene, '--bind', '127.0.0.1:0',
                           '--server-settings', server], 'TG_SAVED')
-    if fixture.resolve() == ROOT / 'tests/magnetic.lua':
+    checkpoints = {ROOT / 'tests/magnetic.lua': (('send', 'coast', 'catch'), '800'),
+                   ROOT / 'tests/flume-corners.lua': (('enter', 'leave', 'queue'), '1150')}.get(fixture.resolve())
+    if checkpoints:
+        names, ticks = checkpoints
         def trace(text):
             return [line.split('TG_TRACE ')[1] for line in text.splitlines() if 'TG_TRACE ' in line]
 
         reference = trace(warm)
-        for name in ('send', 'coast', 'catch'):
+        for name in names:
             snapshot = cold.with_name(name + '.zip')
             with ZipFile(snapshot) as save:
                 assert save.testzip() is None
-            replay = phase(name, ['--test-save', snapshot, '--test-arg', mode, '--test-ticks', '800'], 'TG_DELIVERED')
+            replay = phase(name, ['--test-save', snapshot, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
             samples = trace(replay)
             assert samples and samples == reference[-len(samples):], f'{mode} {name} diverged after reload'
         return
