@@ -96,7 +96,9 @@ local function configure()
     for id,b in pairs(group) do
       if b.box.valid then
         b.force=b.box.force
-        if b.note and b.note.valid then b.note.only_in_alt_mode=true end
+        -- Older saves repeated the alert above the shell, even on a stationary wreck.
+        if b.note and b.note.valid then b.note.destroy() end
+        b.note=nil
         if b.on_deck==nil then C.draw(b) end
         if not enabled and group==g.shells then T.retire(b,'off',b.crushed) end
       else group[id],g.moving[id],g.parked[id],g.power[id]=nil,nil,nil,nil end

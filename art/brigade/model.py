@@ -242,8 +242,3 @@ if __name__ == '__main__':
         for name in ('arm', 'station', 'junction'):
             pedestal(name, d)
             save_scene(name+'-'+d, 4)
-        for span in (6, 12):
-            for f in range(19):
-                wrist(d, f, False, span)
-                if f > 14:
-                    wrist(d, f, True, span)

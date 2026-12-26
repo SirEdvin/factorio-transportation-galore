@@ -71,14 +71,14 @@ script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
   if t<2 then return end
   if t==2 then setup(s) end
-  if t==300 then
+  if t==1350 then
     for _,l in ipairs(storage.lanes) do put('beetle',0,l.w.position.y-.5,4,l.w.force) end
-  elseif t==550 then
+  elseif t==1600 then
     local l=storage.full
     assert(l.src.get_item_count()==47 and l.dst.get_item_count()==0)
     assert(l.src.insert{name=iron,count=1}==1);l.stock=48
     stamp(s)
-  elseif t==900 then
+  elseif t==1950 then
     for i,l in ipairs(storage.lanes) do
       local count=l.dst.get_item_count{name=l.item,quality=l.quality or 'normal'}
       assert(count==l.expected,i..' got '..count)
@@ -94,12 +94,12 @@ script.on_event(defines.events.on_tick,function(event)
     storage.copy=t
     assert(storage.w.insert{name='coal',count=1}==1 and storage.src.insert{name=iron,count=48}==48)
   end
-  if storage.copy and t==storage.copy+270 then
+  if storage.copy and t==storage.copy+1320 then
     local p=storage.w.position
     put('beetle',p.x-.5,p.y-.5,4,'copy')
   end
-  if storage.copy and t==storage.copy+700 then
-    assert(t>900 and storage.dst.get_item_count(iron)==12 and storage.src.get_item_count(iron)==36)
+  if storage.copy and t==storage.copy+1750 then
+    assert(t>1950 and storage.dst.get_item_count(iron)==12 and storage.src.get_item_count(iron)==36)
     log('TG_DELIVERED robot copy 12, 36 remain');script.finish_test(true)
   end
 end)

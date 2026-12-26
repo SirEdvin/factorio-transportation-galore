@@ -78,6 +78,40 @@ def bolt(x,y,z,r=.057):
     drum(x,y,z+.036,.055,r,steel,sides=6)
 
 
+# Role hardware fits the front of the common sill, below the swinging pouch.
+for mode in ('send','receive'):
+    start('Dispatch lift' if mode=='send' else 'Receiving hopper')
+    box((0,-.52,.305),(1.44,.58,.135),rim)
+    if mode=='send':
+        for i in (-1,1):
+            x=i*.57
+            box((x,-.51,.49),(.29,.55,.27),iron)
+            bar((x,-.65,.48),(x,-.28,1.34),.18,.19,yellow)
+            bar((x,-.34,1.22),(x,-.13,1.36),.18,.22,yellow)
+            pipe((x,-.85,.54),(x,-.64,.54),.134,brass)
+            pipe((x,-.88,.54),(x,-.83,.54),.066,steel,6)
+        for j in range(3):
+            y,z=-.74+j*.155,.495+j*.241
+            pipe((-.455,y,z),(.455,y,z),.113,steel)
+            for i in (-1,1):pipe((i*.32,y,z),(i*.43,y,z),.12,rim)
+    else:
+        box((0,-.50,.4),(1.27,.53,.17),rim)
+        for i in (-1,1):
+            bar((i*.52,-.51,.33),(i*.74,-.51,.79),.72,.117,paint)
+            box((i*.741,-.51,.79),(.127,.844,.104),brass)
+        for y in (-.185,-.849):
+            box((0,y,.532),(1.39,.074,.39),paint)
+            box((0,y,.752),(1.54,.102,.107),brass)
+        for x in (-.55,.55):
+            box((x,-.90,.525),(.127,.077,.413),tin)
+            bolt(x,-.833,.79,.048)
+    scene.camera.data.ortho_scale=2
+    scene.render.resolution_x=scene.render.resolution_y=128
+    b.ops.wm.save_as_mainfile(filepath=str(kit.out/(mode+'.blend')),compress=True,copy=True)
+    render(mode,2)
+if 'roles' in kit.args: sys.exit(0)
+
+
 # Box-gusset dispatch pouch. The shoulders fold under a stiff leather flap.
 start('Railway dispatch pouch • waxed canvas and steel bail')
 leather=stock('Oiled hide',(.125,.043,.018),.7,0)

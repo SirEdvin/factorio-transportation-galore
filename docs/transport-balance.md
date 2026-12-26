@@ -1,5 +1,108 @@
 # Transport measurements
 
+Back up the world and its matching ZIP together. Restore both to roll back;
+never downgrade a world saved with the new build in place.
+
+## Automation: 0.1.1 → 0.1.2
+
+Factorio 2.1.25 (build 88022), seed 1, normal quality. Use
+`python3 -B tools/smoke.py tests/transport-benchmark.lua --legacy DIR` with
+the [preserved smoke directory](../README.md#local-testing). SHA-256:
+
+- 0.1.1: `6761e9fdb6cfb4c1036c01b990401c407c9a2ffb9886802567ff1cab9e7c41e6`
+- 0.1.2: `a2752b5e831d8b5534202c99fba7dad8cdd7d8cdf72a516204607ad4bd952aff`
+
+Each cell is **whole-game ms/tick**, median (min–max) of three run means.
+Each run starts from the same seed-1 scene for that profile, version and
+switch setting. Sample `wholeUpdate` rows 3001–9000 inclusive, excluding
+setup and priming. The companion and vanilla simulation are included.
+Individual switch rows use the unbuilt map with just the named method off.
+
+| State | Base 0.1.1 | Base 0.1.2 | Space Age 0.1.1 | Space Age 0.1.2 |
+|---|---:|---:|---:|---:|
+| All off | 0.1071 (0.1048–0.1105) | 0.1097 (0.1052–0.1251) | 0.1233 (0.1198–0.1283) | 0.1168 (0.1122–0.1181) |
+| Unbuilt | 0.1072 (0.1051–0.1191) | 0.1112 (0.1053–0.1124) | 0.1226 (0.1224–0.1283) | 0.1196 (0.1170–0.1240) |
+| Idle | 0.1273 (0.1266–0.1273) | 0.1318 (0.1297–0.1352) | 0.1507 (0.1460–0.1545) | 0.1519 (0.1486–0.1546) |
+| Active + blocked | 0.1896 (0.1797–0.1979) | 0.2519 (0.2504–0.2588) | 0.2153 (0.2153–0.2263) | 0.2928 (0.2853–0.2960) |
+| Brigade off | 0.1158 (0.1097–0.1339) | 0.1113 (0.1083–0.1117) | 0.1219 (0.1217–0.1235) | 0.1274 (0.1188–0.1393) |
+| Postal off | 0.1158 (0.1123–0.1164) | 0.1100 (0.1055–0.1185) | 0.1549 (0.1241–0.1778) | 0.1175 (0.1171–0.1274) |
+| Couriers off | 0.1190 (0.1101–0.1204) | 0.1118 (0.1089–0.1162) | 0.1200 (0.1163–0.1318) | 0.1222 (0.1177–0.1268) |
+| Biters off | 0.1140 (0.1070–0.1144) | 0.1228 (0.1100–0.1316) | 0.1265 (0.1241–0.1332) | 0.1285 (0.1224–0.1420) |
+| Flumes off | 0.1132 (0.1130–0.1201) | 0.1064 (0.1034–0.1089) | 0.1221 (0.1213–0.1282) | 0.1213 (0.1170–0.1222) |
+| Magnetic off | 0.1074 (0.1045–0.1178) | 0.1100 (0.1034–0.1142) | 0.1243 (0.1186–0.1277) | 0.1284 (0.1202–0.1320) |
+| Quantum off | 0.1128 (0.1117–0.1145) | 0.1124 (0.1057–0.1202) | 0.1253 (0.1222–0.1260) | 0.1149 (0.1130–0.1302) |
+
+The built factory has two three-pedestal brigade lines, a 20-tile water
+loop including its pump, a 52-tile courier lap (burner, two docks and two
+turns), one postal station, one biter loader, one magnetic station and one
+exchange chamber. Idle has no cargo or carriers in circulation. The pump
+still circulates water. The active run adds five crates and one beetle.
+It recycles receipts every 120 ticks and fills the second brigade receiver
+with copper to block iron. The other four methods stay idle.
+
+In each 100-second window, both editions delivered **1,500 brigade plates**,
+**60 courier plates** and **zero** on the blocked line. The flume delivered
+3,024 plates before and 2,976 after: one 48-plate batch separates these
+windows. The old stops held inventory; the new channels use adjacent chests.
+See [the longer runs](#what-arrived) for sustained rates, energy and returns.
+The active median rose by 0.0623 ms/tick in base and 0.0774 in Space Age.
+This comparison measures the combined change, not a per-machine tariff.
+
+### Did idle cost increase?
+
+A short repeat with the new build first showed a larger Space Age gap.
+We repeated the comparison in alternating order (old/new, new/old, twice),
+then ran old/new/new/old with 36,000 measured ticks per run instead of
+6,000. Each launch ran three times after the same 3,000-tick warm-up.
+The last row is `scriptUpdate`, **part of** `wholeUpdate`, including the
+companion. All figures are ms/tick; ranges include the slowest run.
+
+| Idle | Base 0.1.1 | Base 0.1.2 | Space Age 0.1.1 | Space Age 0.1.2 |
+|---|---:|---:|---:|---:|
+| Reverse order, 3 runs | 0.1258 (0.1215–0.1273) | 0.1257 (0.1229–0.1300) | 0.1421 (0.1377–0.1522) | 0.1625 (0.1597–0.1767) |
+| Alternating, 12 runs | 0.1336 (0.1268–0.1443) | 0.1400 (0.1313–0.1519) | 0.1488 (0.1385–0.1565) | 0.1496 (0.1327–0.1610) |
+| Long, 6 runs | 0.1374 (0.1324–0.1414) | 0.1364 (0.1342–0.1406) | 0.1505 (0.1489–0.2073) | 0.1514 (0.1426–0.1576) |
+| Long, script only | 0.0136 (0.0130–0.0139) | 0.0138 (0.0133–0.0141) | 0.0152 (0.0148–0.0192) | 0.0155 (0.0146–0.0159) |
+
+The larger gap did not repeat. Long-run medians differed by about
+0.001 ms/tick in opposite directions, within the variation between runs.
+This does not rule out smaller costs or predict performance at larger scale.
+
+In a separate diagnostic copy, we sampled every 97 ticks after warm-up.
+In all 186 idle samples per edition the shared `on_tick` handler was absent,
+the courier active, dirty and due sets were empty, and there were no moving
+boats or arms. The active control saw couriers and boats in every sample
+and moving arms in 126. These instrumented runs are not in the timing tables.
+
+Idle does not mean every service stops. The flume pump still checks power,
+fluid and fleet demand. Its two-tick callback visits pumps, expiring entries
+and moving crates, not all channels. On a pulse the route processes ready
+seats and changed lifts. The old station ghost search runs on conversion,
+not on a timer. The other methods retain their local service checks; no new
+recurring world search is needed.
+
+### Upgrade and multiplayer checks
+
+We ran 42 fixtures in both editions against this candidate, including seven
+0.1.1 upgrades. All 122 engine phases per edition passed. The postal
+and fluid-changeover warm setups use disposable instrumented copies; the
+cold loads use the unmodified ZIP. A separate populated save was loaded
+with one method off at a time. Recovering one of seven stock units left
+six in the affected device and seven in each of the others. A brigade and
+a flume kept moving unless individually disabled. After reactivation the
+lines reconciled to 180 and 288 plates, with both crates accounted for.
+
+In each edition two graphical clients joined a loopback server. Entity
+updates paused during the second join with three loaded couriers disputing
+or crossing landing space. At fixture tick 380 the server and both clients
+wrote identical positions and cargo: 12 plates delivered once, 12 in each
+remaining basket. Simultaneous pump edits kept the first applied target;
+the stale second draft could not overwrite it. Separate graphical checks
+covered revoked access, leaving reach, cancelling and confirming a flush,
+reloading the loaded crate, and rotated and reflected robot builds.
+
+## Earlier 0.1.0 builds
+
 Factorio 2.1.25, build 88022, normal quality, base and Space Age. The player ZIP is
 `transportation-galore_0.1.0.zip` in both cases. Identify the build by SHA-256, not filename:
 
@@ -8,8 +111,31 @@ Factorio 2.1.25, build 88022, normal quality, base and Space Age. The player ZIP
 - Before smooth motion (`dd72dd2`): `c450f906effbacd127b80c004f356719dafca126f8e45d3d7047a8d015b531ec`
 - Smooth magnetic motion: `5c262cd9cd5cf774d79c42bba376768541cdef1494e27a7b9809fe6b9725c64a`
 
-Back up the world and its matching ZIP together. Restore both to roll back;
-never downgrade a world saved with the new build in place.
+## Liquid brigade feasibility (0.1.2 companion, not production throughput)
+
+Run `python3 -B tools/smoke.py tests/brigade-fluid.lua`. In both 2.1.25 profiles
+this test drives real tank ports and the arm's electric buffer on a three-beat
+schedule (scoop, pour, reset). The companion owns the liquid and schedules the
+contacts. Two identical tank pairs are 13 tiles apart, centre to centre. Exclude
+the common tanks and existing grid. Ten pipes cost 10 iron and no electricity;
+one ordinary arm costs 82 iron. Both paths served the same demand for 3,600 ticks
+per tier. These are not pipe capacity limits.
+
+| Beat | Delivered by each | Rate | Arm energy | Mean power |
+| --- | ---: | ---: | ---: | ---: |
+| 40 ticks | 1,500 | 25/s | 600 kJ | 10 kW |
+| 20 ticks | 3,000 | 50/s | 1,200 kJ | 20 kW |
+
+Use **50 units** per bucket: 0.4 kJ/unit for a full direct delivery. The arm
+buys an overhead crossing and a choice of machine port, not cheaper plumbing.
+
+The chemical plant took 40 partial pours of 421.25 °C steam. The largest
+requested-versus-removed difference was under 0.00000006 units; the largest
+mixing error was below 0.000026 °C. Debit actual acceptance, not requested
+volume. The measured balance reconciled within 1e-10 units, including a full
+reclaim tank, a crowded site without power, a second partial recovery while
+disabled, and a cold restart with the method either off or on. The test marker
+and recovery action are companion-driven, not a player control test.
 
 ## Magnetic motion checks
 
@@ -48,13 +174,14 @@ disposable warm setup hooks only; cold checks use the unmodified ZIP.
 
 | Mode / N | NAME |
 |---|---|
-| Save and reload | brigade, brigade-conflict, brigade-midpoint, flumes, flume-changeover, magnetic, couriers, courier-power, courier-service, biters, biter-returns, quantum, quantum-planets, postal |
-| 96000 / 56000 / 50000 / 260000 | brigade-rate / flume-rate / magnetic-rate / courier-rate respectively |
+| Save and reload | brigade, brigade-conflict, brigade-midpoint, flumes, flume-changeover, magnetic, couriers, courier-power, courier-service, courier-jump, courier-recovery, biters, biter-returns, quantum, quantum-planets, postal |
+| 96000 / 56000 / 50000 / 264000 | brigade-rate / flume-rate / magnetic-rate / courier-rate respectively |
 | 2000 | flume-port, quantum-copy |
-| 2600 / 5000 / 10000 / 330 | magnetic-safety / courier-basket / flume-cargo / quantum-rate respectively |
-| 6000 | flume-upgrade, courier-range, biter-rounds, biter-dispatch, biter-stamp, biter-saddle |
+| 2600 / 6500 / 10000 / 330 | magnetic-safety / courier-basket / flume-cargo / quantum-rate respectively |
+| 26500 / 550 | courier-range / courier-rules respectively |
+| 6000 | flume-upgrade, biter-rounds, biter-dispatch, biter-stamp, biter-saddle |
 
-Review regressions: `biter-return-feed --direct-ticks 13500` checks that a
+Review regressions: `biter-return-feed --direct-ticks 79000` checks that a
 worker refuels for the loaded trip back to its loader after the receiver fills.
 `quantum-planets` checks both wired endpoints on the first sample after
 planetary research is revoked. In the base client, `biter-editor --demo`
@@ -204,6 +331,11 @@ all route tiles every tick. Topology edits and priming are not idle work.
 
 ## What to build
 
+The flume bills and four water/lubricant rows below were remeasured on
+0.1.2 (`bb96ef42f2efd8bc79c4612d54e59c48cdbd698f040d84c39468974354b4242c`)
+in both editions. Earlier compatibility and update-time tables above describe
+their original builds, not the new fleet controls.
+
 Run `python3 -B tools/smoke.py tests/transport-bills.lua --direct-ticks 60`.
 The creation log gives the parts, recipe yields and expanded ingredients.
 These are recipe shares without productivity, not shopping lists rounded
@@ -232,9 +364,9 @@ external inserters. Both editions gave the same bills.
   one belt costs 690 and covers the average rate of all the smooth-motion
   shuttles, including the 200-ore run at 25.97/s. Opposing 40-tile belts cost
   920 and carry the two flows independently, but cannot cross planets.
-- Both flumes include five pipes, an offshore pump, two stations, 205
-  channels (103 crafts of two, one spare) and 52 crates (26 crafts of two).
-  The standard pump and stations cost 204 iron. At 100 tiles, 30/s needs
+- Both flumes include five pipes, an offshore pump, 207 channels
+  (104 crafts of two, one spare) and 52 crates (26 crafts of two).
+  The standard pump costs 203 iron. At 100 tiles, 30/s needs
   1,150 belt iron; the standard water loop uses 30% of that. At 45 or 60/s
   use two belts (2,300). Prime once with 832 water or lubricant. For a
   lubricant line fed from an existing supply, omit the 7-iron offshore pump.
@@ -258,18 +390,18 @@ part of the run. Both editions produced identical receipt and energy logs.
 |---|---|---|---:|---:|---:|---:|
 | Brigade, initial | 2→241 | 10921–46921 | 9,000 | 15 | 40 | 2.667 |
 | Same line upgraded in motion | already running | 57761–93761 | 18,000 | 30 | 80 | 2.667 |
-| Standard water | 800→3219 | 11667–51603 | 19,968 | 30 | 60 | 2 |
-| Advanced water | 800→2403 | 11619–48227 | 27,456 | 45 | 90 | 2 |
-| Standard lubricant | 800→2403 | 11619–48227 | 27,456 | 45 | 90 | 2 |
-| Advanced lubricant | 800→2007 | 11607–49047 | 37,440 | 60 | 120 | 2 |
+| Standard water | 800→3267 | 11619–51555 | 19,968 | 30 | 60 | 2 |
+| Advanced water | 800→2435 | 11651–48259 | 27,456 | 45 | 90 | 2 |
+| Standard lubricant | 800→2435 | 11651–48259 | 27,456 | 45 | 90 | 2 |
+| Advanced lubricant | 800→2031 | 11631–49071 | 37,440 | 60 | 120 | 2 |
 | 60 tiles, 50 ore every 750 ticks | 1200→1442 | 12450–48450 | 2,400 | 4 | 410 | 102.50 |
 | 60 tiles, 44 robots | 1200→2580 | 12480–48480 | 2,400 | 4 | 856.88 | 214.22 |
 | 8 coils, 50 ore queued on return | 1200→1442 | 12002–48302 | 5,500 | 9.09 | 931.82 | 102.50 |
 | 4 coils, 12 tiles/s, 50 ore | 1200→1673 | 12761–49193 | 2,300 | 3.79 | 39.17 | 10.34 |
 | 4 coils, 18 tiles/s, 200 ore | 1200→1442 | 12068–48104 | 15,600 | 25.97 | 182.47 | 7.025 |
-| 52-tile lap, 12 plates | 540→1540 | 1820–257820 | 2,400 | 0.5625 | 0 | 21.67 fuel |
-| Same lap, all level 2, 48 plates | 540→1450 | 1730–239730 | 9,600 | 2.42 | 0 | 5.42 fuel |
-| 32 tiles, 8 magazines every 80 s | 1200→2719 | 15600–54000 | 64 | 0.1 | 0 | 8 pellets total |
+| 52-tile lap, 12 plates | 2500→3500 | 5060–261060 | 2,400 | 0.5625 | 0 | 21.67 fuel |
+| Same lap, all level 2, 48 plates | 2500→3410 | 4880–242880 | 9,600 | 2.42 | 0 | 5.42 fuel |
+| 32 tiles, 8 magazines every 80 s | 1200→2719 | 15600–54000 | 64 | 0.1 | 0 | 458.33 travel credit |
 | 32 tiles, 1 robot | 1200→2187 | 15600–54000 | 64 | 0.1 | 59.90 | 598.96 |
 | 40 tiles, 10 plates each way every 5 s | 1200→1396 | 15600–54000 | 2,560 | 4 | 1,600 | 400 |
 | 40 tiles, 10 robots, two flows | 1200→1620 | 15600–54000 | 2,560 | 4 | 430.96 | 107.74 |
@@ -297,9 +429,11 @@ part of the run. Both editions produced identical receipt and energy logs.
   through level 5 and withdraw two plates each way per second. These are
   dedicated networks. With already-paid ports the corresponding **estimated**
   marginal costs are 98.96, 189.22 and 95.24 kJ/item at 32, 60 and 40 tiles.
-- The 32-tile worker returned empty before every subsequent batch. Trough
-  stock fell from 72 to 64; a craft of five pellets takes one coal, 20 gas
-  and 40 water. Count pellets, not an assumed electricity equivalent. In
+- The 32-tile worker returned empty before each batch. It ate four pellets
+  before the window, then drew none: the trough stayed at 76. Its displayed
+  reserve on arrival home fell from 117,139 to 87,806 kJ across eight rounds
+  (29,333 kJ for 64 magazines). This is travel credit, not grid electricity.
+  One coal, 20 gas and 40 water make five pellets at 32,000 kJ each. In
   `biter-rounds`, feed at tick 2. Automatic drops of 4/6/8 occurred at
   919/1093/1261, asleep by 1681. Ordered drops of 8/20/10 occurred at
   931/1099/1267, asleep by 1777. Each used four pellets through its first

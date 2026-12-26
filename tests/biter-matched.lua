@@ -50,13 +50,18 @@ local function energy(a)
 end
 local function measure(key,a,t)
   local e=a.g and energy(a) or a.trough.get_item_count(scene.feed)
-  if t==15600 then a.start=e;a.before=a.count end
+  if t==15600 then a.start=e;a.before=a.count;a.reserve=a.rest end
   if t==54000 then
     local items=a.count-a.before
     local delta=a.start-e
     log('TG_WINDOW '..key..' ticks=15600:54000 items='..items..' start='..a.start..' end='..e..' delta='..delta)
     assert(items==(key=='bulk' and 25600 or (key=='light' or key=='port40') and 2560 or 64))
-    if a.trough then assert(delta==8) end
+    if a.trough then
+      assert(a.start==76 and delta==0) -- The first meal covers the whole window.
+      local used=a.reserve-a.rest
+      assert(math.abs(used-8*(17*40+32*(80+20*8/12)))<1,used)
+      log('TG_RESERVE '..a.reserve..' '..a.rest..' kJ spent='..used)
+    end
     if a.amount then assert(math.abs(delta-128*8000000)<1) end
   end
 end
@@ -105,7 +110,11 @@ script.on_event(defines.events.on_tick,function(event)
           if n>0 then receive(key,a,n,t) end
         end
       elseif a.trough then
-        if due then scene.stock(a.src,ammo,8) end
+        if due then scene.stock(a.src,ammo,8);a.rest=nil end
+        if not a.rest and (t-1200)%period>1500 then
+          local u=s.find_entities_filtered{name='tg-cargo-biter',area={{-9.5,-23.5},{-7.5,-21.5}}}[1]
+          if u and u.disabled_by_script then a.rest=tonumber(u.custom_status.label[2]) end
+        end
         local n=a.dst.remove_item{name=ammo,count=8}
         if n>0 then receive(key,a,n,t) end
       else

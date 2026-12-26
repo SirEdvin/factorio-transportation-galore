@@ -31,10 +31,10 @@ script.on_init(function()
   bill('intake',{['offshore-pump']=1})
   bill('brigade',{['tg-brigade-station']=2,['tg-brigade-arm']=3})
   for _,pump in ipairs{'tg-flume-pump','tg-flume-advanced-pump'} do
-    bill(pump,{['tg-flume-loader']=1,['tg-flume-collector']=1,['tg-flume-channel']=205,
+    bill(pump,{['tg-flume-channel']=207,
       ['tg-flume-crate']=52,[pump]=1,pipe=5,['offshore-pump']=1})
   end
-  local steel=bill('steel-water',{['tg-flume-loader']=1,['tg-flume-collector']=1,['tg-flume-channel']=205,
+  local steel=bill('steel-water',{['tg-flume-channel']=207,
     ['tg-flume-steel-crate']=52,['tg-flume-pump']=1,pipe=5,['offshore-pump']=1})
   assert(steel['iron-plate']==449 and steel['copper-plate']==18 and steel.wood==0)
   for _,name in ipairs{'tg-flume-channel','tg-flume-crate','tg-flume-steel-crate','tg-mag-rail','tg-biter-feed','transport-belt','fast-transport-belt'} do

@@ -76,6 +76,11 @@ for y in range(64):
                 p.putpixel((x+32,y+32),water.getpixel((63-int(r),(v+8*i)%192))+(255,))
 sheet('bend',flow)
 
+for role in ('scoop','rollers'):
+    for i in range(4):
+        parts = [shade(read(f'{role}-{i}-{j}'),6,4) for j in range(8)]
+        sheet(role+(f'-{i}' if i else ''),parts)
+
 bed = canvas()
 bed.paste(read('bed').crop((32,32,96,96)).convert('RGB'),(32,32))
 bed.save(out/'bed.png')

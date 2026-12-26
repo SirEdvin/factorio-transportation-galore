@@ -70,7 +70,6 @@ function C.status(n,key)
 end
 function C.label(b,reason)
   if b.reason==reason then return end
-  if b.note and b.note.valid then b.note.destroy() end
   local icon={type='item',name=C.shell}
   if b.reason then
     b.force.remove_alert{type=defines.alert_type.custom,entity=b.box,message={'tg-mag.'..b.reason}}
@@ -79,8 +78,6 @@ function C.label(b,reason)
   if reason then
     local message={'tg-mag.'..reason}
     b.force.add_custom_alert(b.box,icon,message,true)
-    b.note=rendering.draw_text{text=message,surface=b.surface,forces={b.force},only_in_alt_mode=true,
-      target={entity=b.box,offset={0,-1.62}},alignment='center',color={1,.84,.42},scale=.85,scale_with_zoom=true}
   end
 end
 -- Leave enough room for each stack's native spoil products, even at a full berth.

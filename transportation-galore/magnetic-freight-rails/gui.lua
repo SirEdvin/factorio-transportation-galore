@@ -22,29 +22,28 @@ local arrows={'↑','↗','→','↘','↓','↙','←','↖'}
 function ui.mark(n)
   ui.clear_marks(n)
   if not storage.mag.enabled or not n.entity.valid then return end
-  local c=n.cfg
-  local label=arrows[n.ports[2].h+1]
-  if n.inv then label=letters[c.address]..(c.receiver and ' ↓' or ' → '..letters[c.target])
-  elseif n.role=='coil' then
+  if n.inv then return end
+  local direction=arrows[n.ports[2].h+1]
+  local description
+  if n.role=='coil' then
+    local c=n.cfg
     if c.brake then
       n.shoes=rendering.draw_sprite{sprite='tg-mag-shoes',target=n.entity,surface=n.surface,
         orientation=n.dir/16,render_layer='higher-object-above'}
     end
-    label=label..(c.brake and '−' or '+')..c.speed
-  elseif n.role=='branch' or n.role=='crossing' then label=label..arrows[n.ports[3].h+1] end
-  local y=n.inv and .85 or c and -.97 or -.29
-  n.mark=rendering.draw_text{text=label,surface=n.surface,target={entity=n.entity,offset={0,y}},
-    only_in_alt_mode=true,alignment='center',color={1,.95,.77},scale=c and 1 or .82,scale_with_zoom=true}
-end
-local function erase(v)
-  for _,o in pairs(v.overlay) do if o.valid then o.destroy() end end
-  v.overlay={}
+    description=text('coil-setting',direction,text(c.brake and 'brake' or 'boost'),c.speed)
+  else
+    if n.role=='branch' or n.role=='crossing' then direction=direction..' '..arrows[n.ports[#n.ports].h+1] end
+    description=text('outlet',direction)
+  end
+  n.entity.custom_status={label=description,diode=defines.entity_status_diode.green}
 end
 function ui.close(index)
   local v=storage.mag.views[index]
   if not v then return end
   storage.mag.views[index]=nil
-  erase(v)
+  -- Pre-upgrade previews left per-player labels on the track.
+  for _,o in pairs(v.overlay or {}) do if o.valid then o.destroy() end end
   if v.root.valid then v.root.destroy() end
 end
 local function label(r,s) return r.add{type='label',caption=s} end
@@ -64,7 +63,8 @@ local function report(v,key,...)
   v.result.caption=text(key,...)
 end
 local function preview(v,back)
-  erase(v)
+  v.steps.clear()
+  v.steps.visible=false
   local n=v.node
   local source=n
   local address,home=n.cfg.target,nil
@@ -88,10 +88,6 @@ local function preview(v,back)
   local route,err=path.preview(source,address,home)
   if err then report(v,err); return end
   if route[1].n.role~='coil' or route[1].n.cfg.brake or route[1].n.cfg.speed==0 then report(v,'first'); return end
-  local function marker(e,caption,bad)
-    table.insert(v.overlay,rendering.draw_text{surface=n.surface,players={v.index},target={entity=e,offset={0,-.52}},
-      alignment='center',text=caption,color=bad and {1,.42,.3} or {.48,1,1},scale=.85,scale_with_zoom=true})
-  end
   local k,gate=0,1
   while not route[gate].gate do gate=gate+1 end
   local first=gate
@@ -111,14 +107,15 @@ local function preview(v,back)
     end
     local speed=E.speed(mass,k)/1000
     local stop=math.ceil(k/E.pulse)
+    if reason or s.limit or s.gate or node.role=='coil' then
+      local point=node.role=='coil' and text(node.cfg.brake and 'brake' or 'boost') or node.entity.localised_name
+      label(v.steps,text('speed',point,math.floor(node.x),math.floor(node.y),speed,s.limit or 120,stop))
+    end
     if reason then
       local distance=(s.start+(node.role=='coil' and s.len or 0))/1000
-      marker(node.entity,text(reason),reason~='caught' and reason~='safe')
+      v.steps.visible=true
       report(v,'prediction',mass/1000,distance,text(reason),speed,stop)
       return
-    end
-    if s.limit or s.gate or node.role=='coil' or i%6==0 then
-      marker(node.entity,text('speed',speed,s.limit or 120,stop))
     end
   end
 end
@@ -146,7 +143,7 @@ function ui.open(p,n,floating)
   local args={type='frame',name='tg_mag',caption=n and n.entity.localised_name or text('recover'),direction='vertical'}
   if not floating then args.anchor={gui=defines.relative_gui_type.container_gui,position=defines.relative_gui_position.right,name=n.entity.name} end
   local r=parent.add(args)
-  local v={index=p.index,root=r,node=n,original=n and n.cfg,rev=n and n.rev,overlay={}}
+  local v={index=p.index,root=r,node=n,original=n and n.cfg,rev=n and n.rev}
   storage.mag.views[p.index]=v
   if not n then recovery(v,p)
   elseif n.inv then
@@ -167,6 +164,9 @@ function ui.open(p,n,floating)
     v.result=label(r,text('hint'))
     v.result.style.single_line=false
     v.result.style.maximal_width=415
+    v.steps=r.add{type='scroll-pane'}
+    v.steps.style.maximal_height=112
+    v.steps.visible=false
   elseif n.role=='coil' then
     local line=row(r)
     v.mode=list(line,{text('boost'),text('brake')},n.cfg.brake and 2 or 1)

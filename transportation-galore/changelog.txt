@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.1.2
+Date: 2026-12-26
+  Info:
+    - Back up your save and the 0.1.1 mod ZIP. Load a copy first. Restore both backups to roll back.
+    - Old flume loaders and collectors become passive channels. Retrieve recovered cargo at each stop, set Pickup or Delivery and reconnect inventory wires to the adjacent chest or machine. Update old blueprints too.
+  Features:
+    - Stock pumps with wooden or steel crates and set a fleet target. Channels can transfer items directly to and from machines. Optional circuits control transfers and report cargo.
+    - Brigade arms can reach machines and pass items or fluids. Junctions can filter cargo.
+    - Craft four iron gear wheels to unlock clockwork couriers on new forces. Couriers can jump buildings and travel farther per winding.
+    - Make ten colony pellets from a raw fish. Each pellet now fuels ten times the travel.
+  Graphics:
+    - New technology and brigade icons, clearer station hardware and fewer overlays. Check machine panels for details.

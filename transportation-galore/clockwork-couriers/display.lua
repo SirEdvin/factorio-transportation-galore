@@ -56,7 +56,7 @@ function display.beetle(b)
     b.expiry=expiry
     if expiry then due[expiry]=due[expiry] or {}; due[expiry][b.id]=b end
   end
-  local label=not enabled and 'off' or b.cause or b.wait or b.action or b.state
+  local label=not enabled and 'off' or b.cause or b.wait or b.action or (b.flight and 'jumping') or b.state
   local goods=s.valid_for_read and {'', '[item='..s.name..'] × ',s.count,
     script.feature_flags.quality and {'',' ',s.quality.localised_name} or ''} or text('empty')
   local info=text('status',text(label),math.floor(b.joules/5000),goods)
@@ -78,10 +78,28 @@ function display.beetle(b)
     art.goods=sprite(b,'item/'..s.name,{-.218*d[1],-.218*d[2]-(folded and .23 or .34)},.62)
     b.shown,b.facing,b.folded=item,b.dir,folded
   end
-  if art.note then art.note.destroy(); art.note=nil end
-  if b.state~='moving' then
-    art.note=rendering.draw_text{surface=b.entity.surface,target={entity=b.entity,offset={0,.42}},
-      text=text(label),alignment='center',color={1,.95,.7},scale=.68,only_in_alt_mode=true}
+  if b.flight then display.flight(b,b.progress/b.flight.ticks) end
+end
+
+function display.flight(b,u)
+  local a,d=b.art,delta[b.dir+1]
+  if not u then
+    for _,k in ipairs{'flight','shadow'} do if a[k] then a[k].destroy();a[k]=nil end end
+    a.body.visible=true
+    if a.goods then a.goods.render_layer='air-object'; a.goods.target={entity=b.entity,offset={-.218*d[1],-.218*d[2]-.34}} end
+    return
+  end
+  local h=4*u*(1-u)*2.65
+  if not a.flight then
+    a.body.visible=false
+    a.shadow=rendering.draw_sprite{sprite=prefix..'shade-jump'..b.dir,surface=b.entity.surface,target=b.entity,render_layer='higher-object-above'}
+    a.flight=rendering.draw_sprite{sprite=prefix..'jump'..b.dir,surface=b.entity.surface,target=b.entity,render_layer='air-object'}
+  end
+  a.shadow.target={entity=b.entity,offset={.16+.31*h,.09+.14*h}}
+  a.flight.target={entity=b.entity,offset={0,-h}}
+  if a.goods then
+    a.goods.render_layer='air-entity-info-icon'
+    a.goods.target={entity=b.entity,offset={-.218*d[1],-.218*d[2]-.34-h}}
   end
 end
 
@@ -92,7 +110,11 @@ function display.energy(n)
     n.kj=level
     n.art.wheel=n.art.wheel or animation(n,'wheel',0)
     n.art.wheel.animation_speed=storage.couriers.enabled and value/(2*n.spring)*.64 or 0
-    status(n,storage.couriers.enabled and text('energy',level,2*n.spring/1000) or text('off'),value>=n.spring)
+    local label=text('energy',level,2*n.spring/1000)
+    status(n,storage.couriers.enabled and label or text('off'),value>=n.spring)
+    for _,v in pairs(storage.couriers.views) do
+      if v.node==n and v.energy and v.energy.valid then v.energy.caption=label end
+    end
   end
 end
 
@@ -121,8 +143,10 @@ function display.station(n)
     end
     return
   end
-  art.exit=sprite(n,prefix..(c.pass and 'pass' or 'stop'),{0,0},1.22,true,e.direction/16)
   art.tool=animation(n,n.winder and 'chuck' or role,0,'air-object')
+  -- Keep the cast rim above the service heads, including a neighboring scoop.
+  art.roller=animation(n,'roller',0,'air-entity-info-icon')
+  art.roller.animation_frame=e.direction/4
   if n.winder then display.energy(n)
   else
     display.dock_status(n)

@@ -15,7 +15,7 @@ local beetle = {
 }
 for _,kw in ipairs{80,160,320} do
   local drive = private('electric-energy-interface',kw==80 and 'tg-beetle-drive' or 'tg-beetle-drive-'..kw)
-  drive.energy_source = {type='electric',buffer_capacity='640kJ',input_flow_limit=enabled and kw..'kW' or '0W',
+  drive.energy_source = {type='electric',buffer_capacity='3200kJ',input_flow_limit=enabled and kw..'kW' or '0W',
     output_flow_limit='0W',usage_priority='secondary-input',drain='0W'}
   drive.energy_production, drive.energy_usage, drive.gui_mode = '0W','0W','none'
   data:extend{drive}
@@ -100,11 +100,16 @@ for _,name in ipairs{'walk0','walk1','walk2','walk3','fold0','fold1','fold2','fo
     shift=name=='unloader' and {0,-.25} or nil,
     scale=.5,frame_count=frames,line_length=8,allow_reducing_frames=false}}
 end
+data:extend{{type='animation',name='tg-beetle-roller',filename=art..'roller.png',size=128,
+  scale=.5,frame_count=4,line_length=4,allow_reducing_frames=false}}
 data:extend{{type='animation',name='tg-beetle-sort',filename=art..'sort.png',size=64,
   scale=.5,frame_count=8,line_length=8,allow_reducing_frames=false}}
-for _,name in ipairs{'stop','pass','turn'} do
-  data:extend{{type='sprite',name='tg-beetle-'..name,filename=art..name..'.png',size=64,scale=.5}}
+for d=0,3 do
+  for _,kind in ipairs{'jump','shade-jump'} do
+    data:extend{{type='sprite',name='tg-beetle-'..kind..d,filename=art..kind..d..'.png',size=144,scale=.5}}
+  end
 end
+data:extend{{type='sprite',name='tg-beetle-turn',filename=art..'turn.png',size=64,scale=.5}}
 data:extend{{type='sound',name='tg-beetle-fold',category='game-effect',filename=art..'fold.ogg',volume=.65}}
 for name,key in pairs{wind='W',turn='R',panel='G'} do
   data:extend{{type='custom-input',name='tg-beetle-'..name,key_sequence='CONTROL + SHIFT + '..key}}

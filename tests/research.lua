@@ -1,7 +1,7 @@
 -- Run in English with --demo or --demo-space-age. Check resolved engine text,
 -- not just the presence of keys in the locale files.
 local check=require('profile')
-local benefits={basket={'24','48'},winding={'160','320'},range={'128','256'}}
+local benefits={basket={'24','48'},winding={'160','320'},range={'640','1,280'}}
 script.on_init(function()
   check()
   remote.call('freeplay','set_skip_intro',true)

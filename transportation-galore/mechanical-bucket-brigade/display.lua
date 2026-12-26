@@ -1,5 +1,7 @@
+local pose = require('mechanical-bucket-brigade.reach')
+local cfg = require('mechanical-bucket-brigade.settings')
+local on_tick = require('on-tick')
 local display = {}
-local direction = {[0] = 'n', [4] = 'e', [8] = 's', [12] = 'w'}
 local function clear(object)
   if object and object.valid then object.destroy() end
 end
@@ -50,6 +52,9 @@ end
 
 function display.remove(node)
   alert(node, false)
+  display.stop(node)
+  for _,o in pairs(node.parts or {}) do clear(o) end
+  node.parts = nil
   clear(node.clip)
   clear(node.label)
   for _, marker in pairs(node.markers) do clear(marker) end
@@ -61,22 +66,85 @@ local function distance(a, b)
   return math.abs(q.x-p.x) + math.abs(q.y-p.y)
 end
 
-function display.pose(node, phase, facing, reset_beat)
-  if not node.entity.valid then return end
-  local fill = node.slot.valid_for_read and 'full' or 'empty'
-  local pair = node.pair
-  local beat = reset_beat or (pair and pair.beat) or 40
-  local span = pair and distance(pair.a, pair.b) == 12 and 'long-' or ''
-  local animation = 'tg-brigade-' .. phase .. '-' .. span .. direction[facing or node.entity.direction] .. '-' .. fill
-  if phase == 'idle' and node.pose == animation and node.clip.valid then return end
-  clear(node.clip)
-  node.pose = animation
-  node.clip = rendering.draw_animation{
-    animation = animation,
-    surface = node.entity.surface, target = node.entity, render_layer = 'above-inserters',
-    animation_frame = 0, animation_speed = (reset_beat and 10 or 40) / beat,
-    time_to_live = reset_beat or (pair and beat / 2),
-  }
+local function frame(n, now)
+  local pair = n.pair
+  if not pair or not n.entity.valid then return end
+  local beat = pair.beat or 40
+  local t = math.min(40,math.max(0,40*(now-pair.finish+beat)/beat))
+  if pair.direct then
+    local pour = not pair.direct.pick and pair.direct.fluid
+    pose(n,pair.direct.pos,t,false,nil,pour)
+  elseif pair.a.entity.valid and pair.b.entity.valid then
+    local p,q = pair.a.entity.position,pair.b.entity.position
+    local dest = {x=(p.x+q.x)/2,y=(p.y+q.y)/2}
+    pose(n,dest,t,true,(pair.a == n) == (not pair.coupled) and 1 or -1)
+  end
+end
+
+local function animate(event)
+  for _,n in pairs(storage.brigade.moving) do frame(n,event.tick) end
+end
+
+function display.listen()
+  local b = storage.brigade
+  on_tick('brigade',b and b.moving and next(b.moving) and animate or nil)
+end
+
+function display.stop(n)
+  local moving = storage.brigade.moving
+  if not moving[n.id] then return end
+  moving[n.id] = nil
+  if not next(moving) then display.listen() end
+end
+
+function display.pose(n)
+  display.stop(n)
+  if not n.entity.valid then return end
+  n.parts = n.parts or {}
+  if n.pair and storage.brigade.enabled then
+    storage.brigade.moving[n.id] = n
+    display.listen()
+    frame(n,game.tick)
+  else
+    pose(n,n.entity.position,0)
+  end
+end
+
+function display.status(n,key)
+  if n.conflict or not n.entity.valid then return end
+  local state = key or n.mode
+  if n.state == state then return end
+  n.state = state
+  n.entity.custom_status = {label={'tg-brigade.'..state},diode=key and defines.entity_status_diode.yellow
+    or defines.entity_status_diode.green}
+end
+
+local function cue(n,point,pick,list,player)
+  local e=n.entity;local p=e.position;local x,y=point.x,point.y
+  local c=pick and {.28,.94,.88} or {1,.69,.19}
+  local function draw(fn,args)
+    args.surface=e.surface;args.color=c;args.only_in_alt_mode=not player
+    if player then args.players={player} end
+    list[#list+1]=fn(args)
+  end
+  local function line(a,b) draw(rendering.draw_line,{from=a,to=b,width=3}) end
+  draw(rendering.draw_line,{from=p,to=point,width=2,dash_length=.31,gap_length=.15})
+  if pick then
+    draw(rendering.draw_circle,{target=point,width=3,radius=.54,filled=false})
+    for i=-1,1,2 do line({x+i*.32,y},{x+i*.69,y}) end
+  else
+    draw(rendering.draw_rectangle,{left_top={x-.5,y-.5},right_bottom={x+.5,y+.5},width=3,filled=false})
+    for i=-1,1,2 do line({x+i*.28,y-.13},{x,y+.17}) end
+  end
+end
+
+function display.guide(n,settings,player,list)
+  if player then
+    list[#list+1]=rendering.draw_circle{surface=n.entity.surface,target=n.entity,color={.85,.88,.79,.78},
+      width=2,radius=6,filled=false,players={player}}
+  end
+  if settings.pick then cue(n,cfg.tile(n,settings.pick),true,list,player) end
+  if settings.drop then cue(n,cfg.tile(n,settings.drop),false,list,player) end
 end
 
 function display.ports(node, enabled)
@@ -85,19 +153,26 @@ function display.ports(node, enabled)
   for _, marker in pairs(node.markers) do clear(marker) end
   node.markers = {}
   local state = not enabled and 'disabled' or node.conflict and 'conflict' or node.mode
+  node.state = state
   local label = {'tg-brigade.' .. state}
-  local color = node.conflict and {1, 0.25, 0.1} or {1, 0.91, 0.62}
   e.custom_status = {label = label, diode = node.conflict and defines.entity_status_diode.red
     or enabled and defines.entity_status_diode.green or defines.entity_status_diode.yellow}
-  node.label = rendering.draw_text{text = label, target = {entity = e, offset = {0, 0.64}},
-    surface = e.surface, color = color, alignment = 'center', scale = 0.85,
-    only_in_alt_mode = true, use_rich_text = true}
+  if state == 'conflict' then
+    node.label = rendering.draw_sprite{sprite='utility/warning_icon',surface=e.surface,
+      target={entity=e,offset={0,.81}},x_scale=.32,y_scale=.32,only_in_alt_mode=true,render_layer='entity-info-icon'}
+  elseif node.mode ~= 'arm' then
+    local symbols = {load='↑',unload='↓',split='Y',merge='∧'}
+    node.label = rendering.draw_text{text=symbols[node.mode],
+      target={entity=e,offset={0,.64}},surface=e.surface,color={1,.91,.62},alignment='center',scale=.85,
+      only_in_alt_mode=true}
+  end
+  display.guide(node,node.cfg,nil,node.markers)
   alert(node, state == 'conflict')
   for d, peer in pairs(node.outputs) do
     if peer.entity.valid then
       local p, q = e.position, peer.entity.position
       local span = distance(node, peer)
-      node.markers[d] = rendering.draw_line{surface = e.surface, width = 3, color = {0.35, 0.93, 0.79},
+      node.markers[#node.markers+1] = rendering.draw_line{surface = e.surface, width = 3, color = {0.35, 0.93, 0.79},
         from = {p.x + (q.x-p.x)/span, p.y + (q.y-p.y)/span}, only_in_alt_mode = true,
         to = {q.x - (q.x-p.x)/span, q.y - (q.y-p.y)/span}, draw_on_ground = true}
     end

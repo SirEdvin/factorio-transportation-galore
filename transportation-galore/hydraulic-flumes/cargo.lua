@@ -1,6 +1,9 @@
 local view=require('hydraulic-flumes.display')
+local contact=require('item-contact')
+local cfg=require('hydraulic-flumes.settings')
 local cargo={}
-local capacity={['tg-flume-crate']=48,['tg-flume-steel-crate']=96}
+local wood,steel='tg-flume-crate','tg-flume-steel-crate'
+local capacity={[wood]=48,[steel]=96}
 local chest=defines.inventory.chest
 
 function cargo.helper(n,role)
@@ -24,60 +27,84 @@ local function batch(slot,limit)
   return count
 end
 
-function cargo.load(n)
-  if (n.next_launch or 0)>game.tick then return end
-  local boat=n.boat
-  if boat and boat.slot.valid_for_read then return end
-  n.refused=false
-  local empty=boat and boat.inv[1]
-  if not empty then
-    for i=1,#n.inv do
-      local s=n.inv[i]
-      if s.valid_for_read and capacity[s.name] then empty=s; break end
-    end
-    if not empty then return end
-  end
-  local limit=capacity[empty.name]
-  local src,count
+function cargo.reserve(n)
+  if n.reserve and n.reserve.valid then return end
+  n.reserve=cargo.helper(n,'reserve')
+  n.inv=n.reserve.get_inventory(chest)
   for i=1,#n.inv do
-    local s=n.inv[i]
-    if s.valid_for_read and not capacity[s.name] then
-      count=batch(s,limit)
-      if count then src=s; break end
+    assert(n.inv.set_filter(i,{name=i<=2 and wood or steel,quality='normal',comparator='>='}))
+  end
+end
+
+function cargo.launch(n)
+  local g=n.group
+  if n.boat or g.free<=1 or not n.outputs[1] or n.outputs[1].boat or not n.inputs[1] or n.inputs[1].boat then return end
+  if g.afloat>=g.target or (n.next_launch or 0)>g.pulse then return end
+  local stock
+  for i=1,#n.inv do
+    if n.inv[i].valid_for_read then stock=n.inv[i];break end
+  end
+  if not stock then return end
+  local box=cargo.helper(n,'float')
+  local inv=box.get_inventory(chest)
+  if not inv[1].transfer_stack(stock,1) then box.destroy();return end
+  n.boat={box=box,id=box.unit_number,inv=inv,slot=inv[2]}
+  n.next_launch=g.pulse+4
+  g.free,g.afloat,g.dirty=g.free-1,g.afloat+1,true
+  g.ready[n.id]=n
+  view.boat(n)
+end
+
+function cargo.retire(n)
+  local b,g=n.boat,n.group
+  if not b or g.afloat<=g.target or b.slot.valid_for_read or b.paused or storage.flumes.moving[b.id] then return end
+  if n.inv.transfer_from_stack(b.inv[1])~=1 then return end
+  view.unschedule(b)
+  b.box.destroy()
+  n.boat,n.wait,g.ready[n.id]=nil,nil,nil
+  g.free,g.afloat,g.dirty=g.free+1,g.afloat-1,true
+  for _,a in pairs(n.inputs) do if a.boat and not a.fault then g.ready[a.id]=a end end
+  view.status(n)
+end
+
+local dx,dy={[0]=0,1,0,-1},{[0]=-1,0,1,0}
+local function matches(f,s)
+  return not f or f.name==s.name and (not f.quality or s.quality.name==f.quality)
+end
+function cargo.service(n)
+  local boat,c,g=n.boat,n.cfg,n.group
+  local pick=c.service=='pickup'
+  if pick==boat.slot.valid_for_read then return end
+  if pick and (g.draining or n.pick_pump==g.pump.id and n.next_pick>g.pulse) then return end
+  n.refused=false
+  local d=cfg.side(n)
+  local _,port=contact(n,{n.x+dx[d],n.y+dy[d]},pick)
+  if not port then return end
+  if not pick then return matches(c.filter,boat.slot) and port.transfer_from_stack(boat.slot)>0 end
+  local limit=capacity[boat.inv[1].name]
+  local last=port.supports_bar() and port.get_bar()-1 or #port
+  for i=1,last do
+    local s=port[i]
+    if s.valid_for_read and not capacity[s.name] and matches(c.filter,s) then
+      local count=batch(s,limit)
+      if count and boat.slot.transfer_stack(s,count) then break end
       n.refused=true
     end
   end
-  if not src then return end
-  if not boat then
-    local box=cargo.helper(n,'float')
-    local inv=box.get_inventory(chest)
-    boat={box=box,id=box.unit_number,inv=inv,slot=inv[2]}
-    if not inv[1].transfer_stack(empty,1) then box.destroy(); return end
-  end
-  boat.slot.transfer_stack(src,count)
-  if not boat.slot.valid_for_read then
-    n.refused=true
-    if not n.boat then
-      assert(empty.transfer_stack(boat.inv[1]))
-      boat.box.destroy()
-    end
-    return
-  end
+  if not boat.slot.valid_for_read then return end
   local slot=boat.slot
   limit=math.min(limit,slot.prototype.stack_size)
   -- Let the engine merge compatible stacks; don't average different spoil deadlines.
   if slot.count<limit and slot.spoil_tick==0 then
-    for i=1,#n.inv do
-      local s=n.inv[i]
+    for i=1,last do
+      local s=port[i]
       if s.valid_for_read and s.name==slot.name and s.quality==slot.quality then
         slot.transfer_stack(s,math.min(s.count,limit-slot.count))
         if slot.count==limit then break end
       end
     end
   end
-  if not n.boat then n.group.free=n.group.free-1 end
-  n.boat=boat
-  n.next_launch=game.tick+4*n.group.period
+  n.pick_pump,n.next_pick=g.pump.id,g.pulse+4
   return true
 end
 
@@ -89,6 +116,7 @@ function cargo.rescue(n,buffer,stock)
     view.unschedule(b)
     if buffer then buffer.transfer_from_inventory(b.inv) end
   end
+  if buffer and stock and stock.valid then buffer.transfer_from_inventory(stock) end
   if b and not b.inv.is_empty() or stock and stock.valid and not stock.is_empty() then
     local box=assert(n.surface.create_entity{name='tg-flume-salvage',position={n.x,n.y},force=n.force,
       create_build_effect_smoke=false})

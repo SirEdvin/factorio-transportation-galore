@@ -147,13 +147,15 @@ script.on_event(defines.events.on_tick, function(event)
     assert(storage.sender.energy == 10000 and storage.receiver.energy == 10000)
     assert(counts[1] == (t <= 100 and 30 or 0) and counts[1]+counts[2] == 30)
   elseif t >= 121 and t <= 161 then
-    local resetting = 0
+    -- The empty ladle folds back at the pivot for the whole reset beat.
+    local folded = 0
     for _, o in pairs(rendering.get_all_objects('transportation-galore')) do
-      if o.type == 'animation' and o.target.entity == storage.source and o.animation:find('brigade-reset',1,true) then
-        resetting = resetting + 1
+      if o.type == 'sprite' and o.sprite == 'tg-brigade-reach-ladle0' then
+        local p = o.target.position
+        if math.abs(p.x-4.83)<.01 and math.abs(p.y-2.9)<.01 then folded=folded+1 end
       end
     end
-    assert(resetting == (t <= 160 and 1 or 0))
+    assert(folded == 1, 'source did not return to rest')
     assert(counts[1] == (t <= 160 and 0 or 30))
   end
   if not cold and not game.is_multiplayer() and t % 4 == 0 then
