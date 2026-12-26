@@ -18,7 +18,7 @@ The brigade SHALL be enabled by default through its own startup setting and unlo
 - **THEN** no brigade research, crafting or transport is available and unrelated logistics remain usable
 
 ### Requirement: Directed overhead connections
-Machines SHALL connect automatically through compatible cardinal ports exactly six or twelve tiles apart center to center, on the same surface and force. The nearest real brigade pedestal at either spacing SHALL take precedence. Placement SHALL indicate reach and direction. An ordinary arm SHALL take one incoming line straight through or around a right angle, never act as a merge.
+Brigade peer ports not assigned to building contact SHALL connect automatically through compatible cardinal ports exactly six or twelve tiles apart center to center, on the same surface and force. The nearest real brigade pedestal at either spacing SHALL take precedence. Placement SHALL indicate reach and direction. An ordinary arm SHALL take one incoming line straight through or around a right angle, never act as a merge.
 
 #### Scenario: Interrupt a long reach
 - **WHEN** a real pedestal is built halfway along a twelve-tile link before contact
@@ -40,10 +40,10 @@ Machines SHALL connect automatically through compatible cardinal ports exactly s
 #### Scenario: Read a line without overlays
 - **WHEN** a player watches an unselected line outside Alt-mode
 - **THEN** the forward fork, pivot and open or loaded bucket show orientation and cargo without permanent arrows or text
-- **AND** Alt-mode reveals connected spans and localized roles or faults
+- **AND** Alt-mode reveals connected spans and compact role or fault cues, with localized detail on inspection rather than repeated captions
 
 ### Requirement: Inserter-served endpoints
-One station type SHALL support loading and unloading. Ordinary inserters SHALL access the station buffer but not a suspended bucket. Each departure SHALL carry at most one compatible stack within both the bucket and native stack limits. A loader SHALL dispatch a partial load at its next eligible service opportunity.
+One station type SHALL support loading and unloading. Ordinary inserters SHALL access the station buffer but not a suspended bucket. Each station departure SHALL carry at most one compatible stack within both the bucket and native stack limits. A loader SHALL dispatch a partial load at its next eligible service opportunity.
 
 #### Scenario: Sparse and mixed input
 - **WHEN** an inserter supplies a single item followed by incompatible cargo and the route is available
@@ -58,7 +58,7 @@ One station type SHALL support loading and unloading. Ordinary inserters SHALL a
 - **THEN** the mode stays unchanged until the player retries with the machine empty and at rest
 
 ### Requirement: Reciprocal movement and visible rhythm
-Each machine SHALL have one intrinsic bucket. A handoff SHALL exchange a loaded bucket for an empty one with exactly one neighbor on a shared beat. The sender SHALL spend the following beat resetting before receiving again. Independent pairs SHALL move concurrently without a line-wide barrier.
+Each machine SHALL have one intrinsic bucket. A peer handoff SHALL exchange a loaded bucket for an empty one with exactly one neighbor on a shared beat. The sender SHALL spend the following beat resetting before receiving again. Independent pairs SHALL move concurrently without a line-wide barrier.
 
 #### Scenario: Follow a loaded bucket
 - **WHEN** a supplied chain runs through several free arms
@@ -70,7 +70,7 @@ Each machine SHALL have one intrinsic bucket. A handoff SHALL exchange a loaded 
 - **THEN** it sustains 15 plates/s before the speed upgrade and 30 plates/s (one unstacked red belt) after it over complete cycles without counting empty returns or initial stock as extra deliveries
 
 ### Requirement: Local distribution and branch gates
-A junction SHALL operate as a T splitter from rear to left/right or a T merger from left/right to front. It SHALL alternate successful handoffs among continuously eligible sides, skipping unavailable sides without filtering cargo by destination or item. A positive combined red and green virtual L or R signal SHALL close that relative splitter output for new handoffs only.
+A junction SHALL operate as a T splitter from rear to left/right or a T merger from left/right to front. It SHALL alternate successful handoffs among continuously eligible sides, excluding unavailable and filter-ineligible outputs. A positive combined red and green virtual L or R signal SHALL close that relative splitter output for new handoffs only.
 
 #### Scenario: Split and merge fairly
 - **WHEN** both sides remain eligible across successive decisions at a splitter or merger
@@ -78,14 +78,23 @@ A junction SHALL operate as a T splitter from rear to left/right or a T merger f
 
 #### Scenario: Close and reopen an output
 - **WHEN** a selected branch closes after a stroke starts and the other branch stays available
-- **THEN** the paid stroke finishes, subsequent loads use the other branch and the closed branch rejoins rotation after its signal becomes zero or negative
+- **THEN** the paid stroke finishes, subsequent loads use the other branch only if eligible and the closed branch rejoins rotation after its signal becomes zero or negative
 
 #### Scenario: Congestion reaches a fork
 - **WHEN** a destination stops draining and its branch fills back to the splitter
-- **THEN** the other open branch continues; if neither can receive, loads wait upstream without further exchange sounds or motion costs and flow resumes when capacity returns
+- **THEN** the other open branch continues for eligible loads; if neither can receive, loads wait upstream without further exchange sounds or motion costs and flow resumes when capacity returns
+
+#### Scenario: Sort mixed freight strictly
+- **WHEN** left admits only iron plates and right only water, then the iron path fills or is closed by L while a plate load waits
+- **THEN** water and iron use only their own exits, the waiting plates never divert and a nonmatching load waits without spending motion energy or advancing the turn
+- **AND** clearing both filters restores unrestricted alternation, overlapping allowlists alternate among open matches and the merger remains fair
+
+#### Scenario: Change a booked filter
+- **WHEN** the player edits an allowlist after booking but before contact
+- **THEN** the committed stroke keeps its original rule and destination, subsequent offers use the edit, and a batch that spoils into an ineligible item before contact stays with its sender
 
 ### Requirement: Powered strokes
-Both neighbors SHALL have sufficient stored electricity before either pays for a stroke. Once funded, a stroke SHALL complete despite grid failure if the pair remains valid. Waiting for power SHALL NOT require manual resynchronization.
+For a peer exchange both neighbors SHALL have sufficient stored electricity before either pays for a stroke. Once funded, a stroke SHALL complete despite grid failure if the pair remains valid. Waiting for power SHALL NOT require manual resynchronization.
 
 #### Scenario: One empty buffer
 - **WHEN** one partner lacks the required energy
@@ -122,11 +131,11 @@ Removing or invalidating a participant SHALL release its partner and prevent sta
 - **THEN** the force is notified of the location, cargo survives reload and becomes recoverable once space clears even if the brigade is disabled
 
 ### Requirement: Blueprint and robot construction
-Blueprints SHALL preserve directions, modes and included circuit wiring without copying cargo, charge, active handoffs or routing history. Construction robots SHALL build working machines regardless of placement order.
+Blueprints SHALL preserve directions, modes, relative pickup and delivery points, per-output item and fluid filters and included circuit wiring without copying cargo, charge, active handoffs or routing history. Construction robots SHALL build working machines regardless of placement order.
 
 #### Scenario: Rebuild a working fork
 - **WHEN** robots complete a blueprint of an active wired fork with a corner and both station modes
-- **THEN** the new machines start empty, respect the copied layout and wiring, and operate independently once powered and supplied
+- **THEN** the new machines start empty, respect transformed ports, filters, points and wiring after rotation or mirroring, and operate independently once powered and supplied
 
 ### Requirement: Reload and independent suspension
 A save SHALL retain actual cargo ownership, paid progress, reset timing and routing turns. Disabling only the brigade SHALL halt exchanges and keep cargo accessible without requiring re-enablement. Re-enabling SHALL resume from remaining contents without replaying canceled work.
@@ -173,3 +182,56 @@ A second technology after the initial unlock SHALL cost the same 50 automation a
 #### Scenario: Upgraded line stalls safely
 - **WHEN** a branch is circuit-closed and the remaining output fills or is deconstructed at the higher rate
 - **THEN** the original gate, recovery and backpressure rules still apply; disabling the method suspends new work and re-enabling does not replay a stroke
+
+### Requirement: Distinct brigade equipment icons
+The arm, station and junction SHALL each have a complete, distinct silhouette in inventory, crafting and entity tooltips. Each icon SHALL depict its own equipment without detached fragments, clipping, distortion or dependence on color or text.
+
+#### Scenario: Choose equipment before placement
+- **WHEN** a player compares the three icons at ordinary inventory size and follows them to their recipes and entity tooltips
+- **THEN** the arm shows a diagonal boom and hanging bucket, the station an open hopper and folded arm, and the junction a branching head
+- **AND** the same role is recognizable across views without confusing the inventory icon with either research composition
+
+#### Scenario: Place the selected equipment
+- **WHEN** the player or construction robots place the three roles in a working line
+- **THEN** their placed appearance, reach, routing, circuit connections and loaded and empty exchange animations remain unchanged
+
+### Requirement: Independent direct crane contacts
+An ordinary arm SHALL support a player-selected pickup tile and drop tile independently within a six-tile radius of its pivot, including diagonals. Each configured end SHALL replace only that peer connection. No endpoint station SHALL be needed. Contacts MUST respect force, surface, authorization, live target, direction of transfer and available capacity.
+
+#### Scenario: Reach two machines
+- **WHEN** the player selects a diagonal machine output and a legal recipe input within reach, with other buildings under the swing
+- **THEN** the powered arm visibly reaches those tiles, takes at most 30 compatible items within native limits and supplies only the chosen input, repeating without a relay
+- **AND** out-of-range points, its own footprint, ambiguous or stale contacts, ghosts, marked or foreign buildings and incompatible inventories cause no transfer
+
+#### Scenario: Connect a direct end to a relay
+- **WHEN** a selected source feeds a peer line ending at a selected building, or either direct setting is cleared
+- **THEN** each active end has just one role, clearing restores normal peer discovery, nearby buildings never intercept default links and existing station-fed routes retain their timing
+- **AND** a direct stroke needs the arm's normal energy and time, no debit from the building, and no new stroke while blocked without useful work
+
+#### Scenario: Destination changes during a swing
+- **WHEN** the recipe, target identity, usable space or settings change after departure
+- **THEN** only an actual compatible acceptance by the intended live endpoint counts, a partial transfer retains its remainder and no replacement receives a stale delivery
+- **AND** a save during the swing or after acceptance resumes with one owner, one payment and no replay
+
+### Requirement: Universal item and liquid buckets
+Each intrinsic bucket SHALL carry at most one compatible item stack or one finite batch of one fluid. The same arm, relay, splitter and merger SHALL handle successive loads of either kind without barrels or specialization. Direct ends SHALL draw from tanks or machine outputs and pour into compatible tanks or machine inputs. Existing buffered item stations SHALL NOT accept liquid.
+
+#### Scenario: Alternate kinds across a shared line
+- **WHEN** a source continuously offers both products and a filtered line has suitable receiving buildings
+- **THEN** neither kind starves, each physically traverses every handoff, the visible bucket distinguishes solids, liquid and empty state, and no item is manufactured to represent the fluid
+- **AND** only a compatible output is drained, never a recipe ingredient, and the same bucket can carry solids after emptying
+
+#### Scenario: Preserve heat and quantity
+- **WHEN** a hot batch reaches a wrong-fluid, temperature-incompatible, full or partially available input
+- **THEN** refusal leaves the destination and load unchanged, partial acceptance transfers only what fits, remaining fluid retains its temperature and accepted contents mix under normal rules
+- **AND** repeated partial acceptance and cold reload conserve amount and thermal content within native precision
+
+#### Scenario: Recover a suspended fluid load
+- **WHEN** a contact fails, the line loses power, a participant is mined or destroyed on either side of coupling, or the method is switched off mid-transfer
+- **THEN** exactly one owner retains the liquid or provides visible, force-local recovery into compatible storage even without power, free site space or re-enablement
+- **AND** a partial recovery, reload and reactivation cannot replay a pour, duplicate a payment or retire the remaining liquid
+
+#### Scenario: Losing a fluid provider or clearing a surface
+- **WHEN** a mod that defines a carried fluid is removed and the save is reopened
+- **THEN** the batch remains in custody without a pour, including if the arm is mined; restoring the fluid allows the original amount and temperature to be delivered or recovered once
+- **AND** clearing or deleting the surface removes its recovery records without accessing destroyed buckets or affecting other surfaces

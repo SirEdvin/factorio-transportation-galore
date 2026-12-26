@@ -11,11 +11,11 @@ Hydraulic flumes SHALL be enabled by default through their own startup setting a
 
 #### Scenario: Research and build without other methods
 - **WHEN** a player researches flumes in either edition with no other transport method from the mod enabled
-- **THEN** the player can craft the pump, channels, covered crossing, sluice, loader, collector and wooden crates using base-game ingredients and complete a delivery
+- **THEN** the player can craft the pump, channels, covered crossing, sluice and wooden crates using base-game ingredients and complete a delivery
 
 #### Scenario: Keep neighboring systems separate
 - **WHEN** normal belts, inserters, other forces' channels or a matching layout on another surface border or overlap the route in map coordinates
-- **THEN** no cargo or current crosses those boundaries and ordinary logistics continue normally; inserters can service station inventories but cannot take or add passing freight
+- **THEN** no cargo or current crosses those boundaries and ordinary logistics continue normally; inserters can supply or retrieve pump reserve crates but cannot take or add passing freight
 
 ### Requirement: Closed directed current
 The selected working fluid SHALL propel crates at the speed of the installed pump and fluid combination only along directed routes from the outlet back to the intake of the single powered pumping station in a connected flume system. Gates and cargo queues SHALL NOT obstruct the current itself.
@@ -31,7 +31,7 @@ The selected working fluid SHALL propel crates at the speed of the installed pum
 
 #### Scenario: Power interruption
 - **WHEN** the pump exhausts its electrical supply during transit
-- **THEN** movement and station transfers stop without losing position, fluid or cargo and resume automatically when powered
+- **THEN** movement and channel transfers and fleet changes stop without losing position, fluid or cargo and resume automatically when powered
 
 ### Requirement: Water is a fill cost
 A pump SHALL draw the selected fluid from a standard pipe connection to fill new route sections. Filled sections SHALL retain that fluid unless explicitly flushed without continuing supply, including through power cuts and reconnection. Removing a section SHALL discard only its own fill.
@@ -46,24 +46,24 @@ A pump SHALL draw the selected fluid from a standard pipe connection to fill new
 - **THEN** the existing route keeps working and the branch becomes usable only after its additional volume is supplied, without charging again for retained sections
 
 ### Requirement: Physical crate cycle
-Loaders SHALL dispatch only real empty crates with available cargo, up to the smaller of the crate limit and one native stack of one item and quality. Collectors SHALL unload into accessible output inventories and release the same empty crates downstream. Empty returns SHALL traverse the channel, including the pump, before reuse.
+A pump SHALL launch real empty crates from its reserve. Pickup channels SHALL fill only passing empties with one compatible batch of at most 48 items in wood or 96 in steel, bounded by the native stack limit and one quality. Delivery channels SHALL give the accepted quantity to their selected destination. The same crate SHALL continue physically through the loop until retrieved.
 
 #### Scenario: One crate makes two trips
-- **WHEN** a loader holds more than one batch but no crates, then receives one crate
-- **THEN** nothing leaves before the crate arrives, one batch leaves with it, and the next waits for its physical return
+- **WHEN** a supplied pickup has multiple batches, a powered pump requests one crate and receives its first empty
+- **THEN** nothing leaves the source before the empty arrives, one batch leaves with it, and the next waits for its physical return
 - **AND** a final partial batch travels without waiting for more cargo
 
 #### Scenario: A useful return journey
-- **WHEN** an empty crate reaches another supplied loader after unloading
-- **THEN** it can carry a different batch to the next collector; a loaded crate passes a loader unchanged and an empty crate passes a collector unchanged
+- **WHEN** an empty crate reaches another supplied pickup after unloading
+- **THEN** it can carry a different batch to the next delivery; a loaded crate passes a pickup unchanged and an empty passes a delivery unchanged
 
 ### Requirement: Finite queues and backpressure
-Crates SHALL travel single-file through bends and stations without overtaking or overlap. A collector unable to finish a transfer SHALL retain the crate and all unaccepted contents, blocking following crates up to the available channel space.
+Crates SHALL travel single-file through bends and service points without overtaking or overlap. Occupied exits and gates SHALL cause backpressure, but refusal by a building SHALL NOT block circulation.
 
 #### Scenario: Full or partially available destination
-- **WHEN** the collector accepts none or only part of a load and its approach fills
-- **THEN** the queue backs up visibly, no extra launches enter occupied space, and the current continues moving
-- **AND** freeing capacity delivers only the remainder and releases the crate exactly once
+- **WHEN** a delivery destination accepts none or only part of a load
+- **THEN** the same crate proceeds with its remainder and can serve another destination without waiting for space in the first
+- **AND** if a gate instead blocks the exit, a visible queue forms beneath a moving current, launches respect capacity and clearing the gate never repeats that visit
 
 #### Scenario: Return path temporarily blocked
 - **WHEN** the exit is occupied after unloading
@@ -81,7 +81,7 @@ A two-exit sluice SHALL alternate successful passages between available exits in
 - **THEN** they enter in turn, one crate at a time; a lone ready input does not wait for absent traffic
 
 ### Requirement: Circuit override at the sluice
-The sluice SHALL use the summed virtual signal S on its connected wires: positive forces the marked straight exit, negative forces the side exit, and zero or disconnected restores automatic routing. Selection SHALL bind only when a crate enters the exit.
+The sluice SHALL use the summed virtual signal S on its connected wires: positive forces the straight exit, negative forces the side exit, and zero or disconnected restores automatic routing. Selection SHALL bind only when a crate enters the exit.
 
 #### Scenario: Forced exit unavailable
 - **WHEN** a circuit selects a blocked or stagnant exit while the other is open
@@ -107,7 +107,7 @@ Every crate and cargo stack SHALL have exactly one owner through loading, transi
 - **THEN** the recipient gets the same state or its normal aged result, not a fresh item, a duplicate or an equivalent count of generic items
 
 #### Scenario: Remove occupied infrastructure
-- **WHEN** a player or robot mines an occupied station, channel or crossing end, or it is destroyed
+- **WHEN** a player or robot mines an occupied pump, channel or crossing end, or it is destroyed
 - **THEN** affected crates and contents remain recoverable exactly once at the site or through mining returns, even if the receiving inventory is full
 - **AND** unaffected crates remain on their sections until a valid path exists
 
@@ -116,18 +116,22 @@ Every crate and cargo stack SHALL have exactly one owner through loading, transi
 - **THEN** positions, queue order, next turns, fill and outstanding contents match uninterrupted play without repeating an earlier transfer
 
 ### Requirement: Construction without copying stock
-Blueprints and construction robots SHALL reproduce pump tier, selected fluid, layout, orientations, crossing endpoints and included circuit wiring without copying fluid, cargo, crates or live routing state.
+Blueprints and construction robots SHALL reproduce pump tier, selected fluid, manual target, target control, channel modes, relative neighbors, filters, circuit conditions, layout, orientations, crossing endpoints and included circuit wiring without copying fluid, cargo, crates or live routing state.
 
 #### Scenario: Rebuild a working layout
-- **WHEN** robots build a blueprint of a populated loop in a different order
-- **THEN** ghosts do not conduct flow, the completed copy starts dry and empty, and it works after its own selected fluid, power, crates and cargo are supplied
+- **WHEN** robots build a blueprint of a populated loop in a different order after rotation or reflection
+- **THEN** contacts track the transformed sides, ghosts do not conduct flow or transfer, the completed copy starts dry and empty, and it works after its own selected fluid, power, crates and cargo are supplied
 
 ### Requirement: Readable machinery
 Players SHALL be able to identify direction, loaded versus empty crates, sluice selection and stalled freight at game scale. Directional motion and localized status cues SHALL distinguish missing, incompatible or mixed fluid, missing return, conflicting pumps, power failure and congestion without relying on color alone.
 
 #### Scenario: Diagnose the stoppage
-- **WHEN** a full collector is followed by a power cut and restoration
-- **THEN** the player sees flowing fluid beneath the queue, then still fluid and a power indication, then renewed flow with the queue still present until space opens
+- **WHEN** a queue at a forced blocked exit is followed by a power cut and restoration
+- **THEN** the player sees flowing fluid beneath the queue, then still fluid and a power indication, then renewed flow with the queue still present until space opens; no floating status sentences or built direction arrows appear even in Alt-mode
+
+#### Scenario: Inspect a dry bend
+- **WHEN** a player previews a channel, places it and inspects a dry bend or a sluice
+- **THEN** preview cues disappear on construction, selection identifies outlets and faults without color alone, and working currents, crate contents and gate movement remain visible without overlays
 
 ### Requirement: Safe startup disablement
 Turning flumes off SHALL prevent new production of flume equipment and stop flume operation without removing stored items or disabling unrelated logistics. Existing equipment SHALL remain recoverable by mining. Re-enabling SHALL NOT recreate recovered stock.
@@ -148,22 +152,22 @@ Flumes SHALL have negligible impact on update time when absent or idle and SHALL
 - **THEN** the active path keeps delivering without repeated visits to every waiting crate, and the blocked path resumes when cleared
 
 ### Requirement: Invest in stations rather than path length
-A standard water loop SHALL cost 30% of the iron in a red belt spanning the same reference distance. Pumps and stations together SHALL account for more than half that bill, with open channels cheaper per tile than before. The separately researched advanced pump SHALL cost more than the standard one and require electric engine units and other components.
+A standard water loop with wooden crates SHALL cost 30% of the iron in a red belt spanning the same reference distance. The pump alone SHALL account for 203 iron plates, more than half that bill, with open channels cheaper per tile than before. The separately researched advanced pump SHALL cost more than the standard one and require electric engine units and other components.
 
 #### Scenario: Price a complete ore circuit
-- **WHEN** pricing the 100-tile trip with 205 channels, one standard pump, one loader, one collector, 52 crates, five pipes and an offshore pump at whole crafts without productivity
+- **WHEN** pricing the 100-tile trip with 207 channels, one standard pump, 52 wooden crates, five pipes and an offshore pump at whole crafts without productivity
 - **THEN** the bill contains 345 iron plates versus 1,150 for 100 red belts; report wood, copper and initial fill separately
 
 ### Requirement: Independent pump and fluid progression
-The base system SHALL move larger batches than the old 30-item crates at less than 4 tiles/s while maintaining throughput. Advanced pumps and lubricant SHALL unlock through independent research in either edition. Installing either alone SHALL provide blue-belt throughput; installing both SHALL provide 60 items/s without stacking.
+With wooden crates, the base system SHALL move larger batches than the old 30-item crates at less than 4 tiles/s while maintaining throughput. Advanced pumps and lubricant SHALL unlock through independent research in either edition. With wooden crates, installing either alone SHALL provide blue-belt throughput; installing both SHALL provide 60 items/s without stacking.
 
 #### Scenario: Measure all four combinations
-- **WHEN** the reference loop is continuously supplied with ore in full attainable batches and drained after warm-up over complete laps
+- **WHEN** the wooden-crate reference loop is continuously supplied with ore in full attainable batches and drained after warm-up over complete laps
 - **THEN** standard water delivers 30 items/s, advanced water 45, standard lubricant 45 and advanced lubricant 60, counting only collected ore
-- **AND** fresh launches and circulating empties obey the same service limit, including after clearing a queue; no second pump, added crate supply or continuous makeup fluid is needed
+- **AND** empty launches and each pickup are each limited to one successful service per four pump steps, including after clearing a queue; no second pump, added crate supply or continuous makeup fluid is needed
 
 #### Scenario: Unlock either first
-- **WHEN** only one upgrade is researched
+- **WHEN** only one of the pump and lubricant upgrades is researched with wooden crates in service
 - **THEN** its 45 items/s configuration works without the other unlock; research alone neither replaces the pump nor changes retained fluid
 - **AND** copying settings or using construction robots cannot enable an unresearched tier
 
@@ -182,3 +186,137 @@ A player SHALL explicitly flush the connected flume system at its pump before ch
 #### Scenario: Upgrade or suspend an old save
 - **WHEN** loading a pre-upgrade loop or disabling the feature during a changeover and then re-enabling it
 - **THEN** old fill remains water, old pumps remain standard, and actual cargo, progress, selected mode and paid fill survive without free lubricant or replay; removal uses normal crate recovery
+
+### Requirement: Rounded channel elbows
+An ordinary channel with exactly one connected inlet perpendicular to its facing SHALL form a rounded steel elbow between those sides. The bed, walls and current SHALL meet the adjoining channels without gaps or stray straight rims. The turn SHALL be readable at normal zoom with Alt-mode off, without a separate item or manual shape selection.
+
+#### Scenario: Follow either fluid around a bend
+- **WHEN** a left or right bend in any orientation is dry, filled with water or filled with lubricant
+- **THEN** the dry bed or filled channel follows the same curve, with the working current moving from inlet to outlet and the cargo distinguishable above it
+- **AND** a backed-up queue leaves the current flowing, a power failure stops it, and inspection still identifies the outlet
+
+#### Scenario: Rebuild a corner or turn it into a merge
+- **WHEN** the player rotates a neighbor, adds or removes an inlet, or robots build the same blueprint in another order
+- **THEN** the resulting connections determine the shape, including when fed from the side outlet of a sluice, without copying stock or requiring another item
+- **AND** straight channels, channels without an inlet, merges, sluices, pumps and crossing mouths keep their ordinary appearance and behavior, including circuit-directed exit selection and merge priority
+
+### Requirement: Crates follow the bend on the existing clock
+Loaded and empty crates SHALL follow the curved channel with their cargo attached, retaining one queue position per tile and movement updates every two ticks. Bends SHALL NOT change pump timing, loading intervals, energy charges or delivery rates.
+
+#### Scenario: Compare a bent journey with an equal number of straight steps
+- **WHEN** the same crate travels unobstructed along equal-length routes with and without bends
+- **THEN** it turns progressively between the inlet and outlet rather than pivoting at the tile center or cutting diagonally across adjacent tiles, and arrives after the same number of ticks
+- **AND** standard water takes 24 ticks per step, either upgrade alone takes 16 and both take 12, with no intermediate movement updates on intervening ticks
+- **AND** the fully supplied reference loop still delivers 30, 45, 45 and 60 ore/s respectively for standard water, advanced water, standard lubricant and advanced lubricant
+
+#### Scenario: Queue across consecutive turns
+- **WHEN** a sluice forced toward a blocked exit backs crates into adjacent same-handed or alternating bends
+- **THEN** each crate waits on its own path without overlapping, overtaking or entering an occupied exit
+- **AND** opening the exit releases the queue in order, delivering each outstanding load once and returning the same empties
+
+### Requirement: Corner continuity across interruptions
+A crate on a bend SHALL retain its position, cargo and remaining travel through a pause or reload. Changes to the channel layout SHALL NOT move it instantly to a different position, reroute a committed transfer or create a second owner.
+
+#### Scenario: Pause and reopen a trip
+- **WHEN** a save is reopened on either half of a turn, or a return cut, flush or startup disablement interrupts the turn
+- **THEN** an uninterrupted reload matches the original path and timing, while a stopped trip holds its position until enabled, powered, filled and connected again
+- **AND** resumption completes the remaining movement without repeating a transfer, even if a neighboring channel was rebuilt
+
+#### Scenario: Upgrade or deconstruct an occupied corner
+- **WHEN** an existing save with a crate approaching or waiting at a corner is upgraded
+- **THEN** the original position and paid progress survive, the existing move can finish, and subsequent complete turns follow the curved path
+- **AND** mining or destroying the occupied section instead makes its crate and cargo recoverable exactly once, with no later delivery of the recovered load
+
+### Requirement: Bounded corner updates
+Corner presentation SHALL add no recurring traversal of installed channels or stationary queues. Movement work SHALL remain limited to moving crates.
+
+#### Scenario: Compare absent, idle and working routes
+- **WHEN** the same factory runs with flumes disabled, enabled but unbuilt, built and idle, and carrying freight through bends
+- **THEN** the unbuilt and idle cases add no reproducible corner-related update cost beyond baseline variation
+- **AND** the working loop maintains its delivery schedule without repeatedly processing dormant bends or blocked followers
+
+### Requirement: Separate steel crate research
+Steel flume crates SHALL be a separate research after Hydraulic flumes and Steel processing in base and Space Age. It SHALL unlock an all-metal, wood-free reusable crate without requiring lubricant or pump engineering, removing the wooden recipe or converting existing stock.
+
+#### Scenario: Manufacture a steel fleet
+- **WHEN** a force with both prerequisites completes Steel flume crates and another force knows only the prerequisites
+- **THEN** only the first can automate the new recipe from metal alone and both can still make wooden crates
+- **AND** neither force gains a pump, a fill, a speed increase or free crates from research, blueprints or robot construction
+
+### Requirement: Capacity belongs to the physical crate
+Wooden and steel crates SHALL circulate together with distinct silhouettes and limits of 48 and 96 items respectively, capped at one native stack of one item and quality. Both types SHALL count as carriers, never as pickup freight. Loading, timing and routing rules SHALL otherwise be the same.
+
+#### Scenario: Load a mixed fleet
+- **WHEN** both types are stocked in the pump and a returning empty arrives at a pickup with compatible cargo in multiple slots
+- **THEN** the returning empty loads up to its own limit; for a new launch the pump takes the first available empty in reserve order (two wooden slots, then two steel slots), independently of cargo availability
+- **AND** with sufficient supply wood takes 48 plates and steel takes 96, a 50-stack of ore fills steel only to 50, partial loads leave as they are and neither hull type is picked up as cargo
+
+#### Scenario: Keep one safe native stack
+- **WHEN** a prospective load could spoil into a stack too small for the batch or includes incompatible qualities or aging deadlines
+- **THEN** the pickup skips unsafe batches without consuming them, does not combine incompatible stacks and can still ship safe cargo
+
+#### Scenario: Follow both types through a working route
+- **WHEN** empty and loaded hulls alternate through bends, a circuit-directed sluice, a covered crossing and a delivery channel
+- **THEN** the exposed hulls are distinguishable without color or overlays, cargo remains visible, and the same hulls return with their original quality and capacity
+- **AND** movement deadlines, launch spacing, pump power, sluice decisions and queue positions do not depend on material
+
+### Requirement: Mixed fleet continuity
+Upgrading, interrupting or removing a loop SHALL preserve each physical crate and its undelivered contents exactly once. Capacity selection SHALL add no recurring work for absent or idle loops.
+
+#### Scenario: Interrupt a partially delivered steel load
+- **WHEN** a delivery transfers only part of a 96-item load, a blocked sluice queues that crate and a wooden follower and the save is reopened after a power cut or startup disablement
+- **THEN** no transfer occurs while stopped, crafting is unavailable while disabled, and unrelated methods continue
+- **AND** restoring service, opening the gate and making room at the destination delivers only the outstanding balance on subsequent passes and returns both original empties
+- **AND** deconstructing the occupied section instead recovers the actual crate and remaining contents once, with no later delivery
+
+#### Scenario: Upgrade an old loop and compare operating states
+- **WHEN** an existing wooden loop is upgraded and compared with disabled, unbuilt, idle and small active mixed installations
+- **THEN** the old load, progress and wooden return survive without granting steel research, unbuilt and idle update cost stays within baseline variation and active service does not repeatedly visit blocked or inactive carriers
+
+### Requirement: Selective transfer on ordinary channels
+An ordinary channel SHALL default to pass-through. Players SHALL be able to select pickup or delivery, one adjacent side and optional item filters without a station. Only compatible same-force chests or finished machine outputs and recipe inputs on that surface qualify. Each arrival SHALL have at most one service attempt, even if departure waits.
+
+#### Scenario: Feed a row of machines
+- **WHEN** a crate takes finished plates from a machine and visits two compatible machines with room for part and then the remainder
+- **THEN** only accepted plates move, the second receives the remainder and the empty is available on the next lap without removing ingredients, fuel or modules
+- **AND** an unconfigured neighbor, nonmatching filter, missing target, changed recipe or marked machine cannot claim the load; restoring eligibility works on a subsequent visit
+
+#### Scenario: Gate one contact
+- **WHEN** a wired pickup permits iron below a threshold and a delivery has a separate false condition
+- **THEN** each samples its own condition before service, a false condition skips only that transfer, and a true condition never overrides a filter or capacity
+- **AND** disabling either condition restores its unwired behavior without changing flow, the other condition or sluice S
+
+### Requirement: Pump-managed circulating fleet
+A player SHALL supply and retrieve real empty crates at the pump by hand or inserter. The pump SHALL pursue a nonnegative manual target with optional circuit override. It MUST NOT launch without stock, operating current or safe space, fill the last free seat, or retire a loaded crate.
+
+#### Scenario: Start and drain without wires
+- **WHEN** more crates are requested than available, stock is replenished, then the target drops to zero under sustained supply
+- **THEN** launches use only actual stock and available seats; while above target new pickups pause, deliveries continue and passing empties return to reserve until the target is met
+- **AND** a full reserve or unavailable destination leaves excess crates afloat and inspectable; making room resumes recovery without duplication
+
+#### Scenario: Override and restore
+- **WHEN** circuit control is enabled, the chosen input rises above capacity, falls below zero or disappears, then control is disabled
+- **THEN** the request is capacity-limited, negative or absent signals request zero, and switching off restores the unchanged manual target without consuming feedback from the pump's own reports
+
+### Requirement: Circuit inventory of one flume system
+The pump SHALL report the actual circulating crate total, empty and loaded counts and onboard item counts by item and quality. Include covered, blocked and unpowered sections still connected to that pump. Exclude reserve, external inventories and salvage. Counts SHALL reflect settled transfers by the next output update without repeated route scans.
+
+#### Scenario: Follow one changing load
+- **WHEN** a mixed-quality fleet moves underground, partially unloads, stops, spoils, resumes, retires an empty and loses an occupied section
+- **THEN** at each settled reading empty plus loaded equals total, an internal move never doubles a stack and only current contents are reported, including spoil products
+
+#### Scenario: Rewire or divide a loop
+- **WHEN** a path splits, reconnects, gains a conflicting pump, is disabled or is restored from a save
+- **THEN** each valid pump reports only its own connected fleet, conflicting or disabled pumps clear outputs and restoration does not duplicate readings or forward unrelated inputs
+
+### Requirement: Retire dedicated flume stations
+Loaders and collectors SHALL no longer be craftable, placeable as working stations, required for service or usable as a fallback. Old equipment and plans SHALL convert to ordinary channel positions without guessing transfer targets. Old inventories and occupied seats MUST remain recoverable exactly once.
+
+#### Scenario: Upgrade a working factory
+- **WHEN** a populated loop with buffered stacks, spare crates, partial unloading, a moving boat and a queue is upgraded, including with flumes disabled first
+- **THEN** converted tiles retain orientation and connectivity, buffered contents are returned or visibly recoverable with metadata intact, and no new cargo is taken until contacts are configured
+- **AND** the pump starts from actual afloat count, paid movement, contents, fill and order survive, and reload, subsequent mining or re-enabling cannot recreate a transfer
+
+#### Scenario: Rebuild without old services
+- **WHEN** old items, ghosts or an imported station blueprint are used after upgrade
+- **THEN** the equivalent passive channel is obtainable with no duplicated stock or hidden working station, obsolete inventory connections are identified and configured channels can repeat the trip without either retired role

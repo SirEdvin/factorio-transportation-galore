@@ -7,15 +7,20 @@ Let players program pre-electric item deliveries with visible spring-driven beet
 ## Requirements
 
 ### Requirement: Mechanical start and compatible progression
-Clockwork Couriers SHALL work independently in Factorio 2.1 base and Space Age. The starting player SHALL be able to handcraft a courier, arrows, both cargo stations, junctions and a burner winder without research or electricity. Electricity and circuit control SHALL extend rather than replace the mechanical route.
+Clockwork Couriers SHALL work independently in Factorio 2.1 base and Space Age. Crafting four iron gear wheels SHALL automatically complete the visible Clockwork couriers root for a new force, unlocking handcrafting of a courier, arrows, both cargo stations, junctions and a burner winder without a lab, science packs or electricity. Electricity and circuit control SHALL extend rather than replace the mechanical route.
 
 #### Scenario: First delivery before power
-- **WHEN** a new force builds a loop from starting materials and supplies fuel and stock without electricity
+- **WHEN** a new force completes the trigger, builds a loop from starting materials and supplies fuel and stock without electricity
 - **THEN** a beetle loads, delivers, winds and returns for another trip, including through a mechanical sorter
 
 #### Scenario: Later upgrades
 - **WHEN** electronics and then the circuit network are unlocked or already known on an existing save
 - **THEN** electric winders and then wire controls are available to the same fleet without replacing couriers, changing vanilla transport or requiring another method
+
+#### Scenario: Complete the starter milestone once
+- **WHEN** a new force crafts three iron gear wheels, saves, reloads and crafts the fourth
+- **THEN** the six starter recipes stay locked until the fourth craft and unlock together without consuming the gears again or granting any upgrades
+- **AND** receiving gears without crafting does not complete the trigger, and a different fresh force remains locked
 
 ### Requirement: Floor-directed movement
 A courier SHALL walk straight at 3 tiles per simulation second on its current surface until instructed or stopped. Simple arrows SHALL set an absolute cardinal heading without wires or conditions. Couriers SHALL NOT carry players, seek destinations, take detours or turn around automatically.
@@ -41,7 +46,7 @@ Couriers SHALL cross ordinary moving belts without extra cost, displacement or i
 - **THEN** it waits upright without alert, overtaking or energy drain and proceeds when the tile clears
 
 ### Requirement: Spring budget and activation
-A full winding SHALL last 64, 128 or 256 tiles by spring research level regardless of load. Each completed tile SHALL consume 5 kJ; no other activity consumes range. New couriers SHALL start parked, empty and unwound unless placed for automatic activation at an operational winder. Explicit local or remote hand winding SHALL give a full charge without tools or consumables.
+A full winding SHALL last 320, 640 or 1,280 walking tiles (1,600, 3,200 or 6,400 kJ) by spring research level regardless of load. Walking SHALL consume 5 kJ per completed tile and jumping 10 kJ per tile from launch through landing; no other activity consumes range. New couriers SHALL start parked, empty and unwound unless placed for automatic activation at an operational winder. Explicit local or remote hand winding SHALL give a full charge without tools or consumables.
 
 #### Scenario: Park and activate
 - **WHEN** a beetle is placed off a winder and rotated
@@ -53,11 +58,15 @@ A full winding SHALL last 64, 128 or 256 tiles by spring research level regardle
 - **AND** away from a winder a depleted courier cannot take an extra step
 
 ### Requirement: Visible mechanical state
-Players SHALL be able to distinguish travelling, waiting, parked, servicing and collapsed couriers, inspect remaining tiles and cargo, and identify station exit, service mode, junction mode and stored winding energy without relying on color alone.
+Players SHALL be able to distinguish travelling, waiting, parked, servicing and collapsed couriers, inspect remaining walking-equivalent tiles and cargo, and identify station exit, service mode, junction mode and stored winding energy without relying on color alone.
 
 #### Scenario: Observe the loop
 - **WHEN** a player watches a delivery at factory zoom and inspects a courier
 - **THEN** articulated legs, a winding key, visible basket contents, scoop, tipping basket, flywheel and winding chuck reflect actual movement and service; inspection shows the cargo, status and remaining range
+
+#### Scenario: Inspect a stopped beetle
+- **WHEN** a player toggles Alt-mode near a blocked or collapsed courier
+- **THEN** its pose, cargo and useful route markers remain legible, with a specific cause on inspection and applicable alerts rather than repeated floating prose
 
 ### Requirement: Station recognition and cargo identity
 Dedicated loaders and unloaders SHALL exchange items through their own storage, with one optional item filter each and a configurable north, east, south or west departure. A basket SHALL hold up to 12 items initially and more after basket research, never above native stack size, of a single type and quality. Where quality exists, stations and routing filters SHALL support exact, comparison and unrestricted quality matches.
@@ -95,7 +104,7 @@ Unloaders SHALL respect an adjustable target for matching stock in the station, 
 - **THEN** it deposits one and continues with eleven; a full or satisfied destination takes nothing and does not detain it
 
 ### Requirement: Buffered mechanical winding
-Burner winders SHALL accept standard chemical fuels independently of cargo. Electric winders SHALL use supplied electricity. Both SHALL charge a bounded flywheel independently of visits, cease charging at capacity, transfer only missing spring energy and provide cardinal departures. A fully supplied automatic winding takes two simulation seconds initially; winding research SHALL shorten service and increase recharge rate for both types.
+Burner winders SHALL accept standard chemical fuels independently of cargo. Electric winders SHALL use supplied electricity. Both SHALL charge a flywheel holding two full springs at the current range tier independently of visits, cease charging at capacity, transfer only missing spring energy and provide cardinal departures. A fully supplied automatic winding takes two simulation seconds initially; winding research SHALL shorten service and increase recharge rate for both types.
 
 #### Scenario: Stored reserve and interrupted service
 - **WHEN** power or fuel runs out during a stop visit
@@ -134,15 +143,15 @@ Routing mode SHALL provide one independent filter and optional circuit condition
 - **AND** if no configured filter matches even ignoring circuit gates, it collapses before entry with a no-matching-route alert instead of proceeding straight
 
 ### Requirement: Breakdown and deliberate recovery
-Head-on deadlock, hard obstruction, exhaustion and unmatched routing SHALL stop affected couriers with a distinct folding and ground-drop animation, preserved cargo and a cause-specific map alert for their force. Clearing the cause SHALL NOT restart them. Authorized players SHALL be able to rotate and fully wind them locally or in remote view without a robot.
+Head-on deadlock, an obstruction without a legal jump, exhaustion and unmatched routing SHALL stop affected couriers with a distinct folding and ground-drop animation, preserved cargo and a cause-specific map alert for their force. Clearing the cause SHALL NOT restart them. Authorized players SHALL be able to rotate and fully wind them locally or in remote view without a robot.
 
 #### Scenario: Two couriers meet head-on
-- **WHEN** two couriers face each other in adjacent tiles and followers queue behind them
+- **WHEN** two couriers face each other on adjacent tiles or each needs the other’s tile to land a jump, with followers behind them
 - **THEN** both opposing beetles collapse without dropping cargo; followers remain standing without additional alerts
 - **AND** rotating and winding one does not restart the other until it too is wound
 
 #### Scenario: Correct a route remotely
-- **WHEN** a player removes a wall or fixes a missing filter, rotates the affected beetle if needed and explicitly winds it from another surface
+- **WHEN** a player removes an impassable wall or fixes a missing filter, rotates the affected beetle if needed and explicitly winds it from another surface
 - **THEN** the beetle stands up, clears its alert and resumes on a legal heading without moving cargo between surfaces
 
 ### Requirement: Winder fleet management
@@ -211,7 +220,7 @@ With no installation or all units idle, courier overhead SHALL be negligible aga
 - **THEN** delivery and cargo totals remain correct and measured update time, unit counts and engine version are available for comparison with the unused runs
 
 ### Requirement: Independent courier research
-Separate force research paths SHALL raise basket capacity, improve automatic winding and extend spring range in two steps from 64 to 128 to 256 tiles. The starting burner loop MUST remain usable without research. No upgrade SHALL require replacing existing couriers or stations, change walking speed or grant free stored energy.
+Separate force research paths SHALL raise basket capacity, improve automatic winding and extend spring range in two steps from 320 to 640 to 1,280 walking tiles. Each first level SHALL require Clockwork couriers alongside automation science; second levels retain their existing prerequisites. The burner loop MUST remain usable without science packs. No upgrade SHALL require replacing existing couriers or stations, change walking speed or grant free stored energy.
 
 #### Scenario: Improve just the basket
 - **WHEN** only basket research completes and a loader serves a compatible large stack
@@ -224,9 +233,52 @@ Separate force research paths SHALL raise basket capacity, improve automatic win
 
 #### Scenario: Improve just range
 - **WHEN** spring research is completed without faster winding, including while a beetle is away from its winder
-- **THEN** existing charge buys exactly the same remaining distance; buffers can fund full springs of 640 kJ and 1,280 kJ at the respective levels
+- **THEN** existing charge buys exactly the same remaining distance; buffers can fund full springs of 3,200 kJ and 6,400 kJ at the respective levels
 - **AND** manual recovery restores the researched range; circuit deployment requires a clear exit, one spare and the full researched charge, and local signals report actual energy and remaining tiles
 
 #### Scenario: Upgrade during service
 - **WHEN** research changes during a winding or deployment and the trip is cold-reloaded
 - **THEN** that service honors its original terms once and subsequent services use the new terms; disabling or deconstructing the winder cannot duplicate stock, charge or the visitor
+
+### Requirement: Preserve starter entitlement on upgrade
+Forces with pre-trigger access SHALL retain the mechanical start on upgrade without repeating the milestone. Later initialization, settings changes and force creation SHALL NOT grant that entitlement to unrelated new forces.
+
+#### Scenario: Upgrade a working colony of beetles
+- **WHEN** a pre-trigger save with earned upgrades and a courier in service is upgraded, reconfigured and cold-reloaded
+- **THEN** the root remains complete and the old recipes, upgrades, remaining charge, cargo and pending service survive without a second payout
+- **AND** a newly created force still needs four crafts, even if it copies a researched force's blueprint
+
+#### Scenario: Toggle the method
+- **WHEN** the method is disabled on a populated save and later enabled again
+- **THEN** while disabled neither the root nor its recipes are available, stored goods remain recoverable and unrelated methods keep working
+- **AND** re-enabling restores prior access without unlocking incomplete research or duplicating a trip
+
+### Requirement: Automatic straight building jumps
+A courier facing a building obstruction SHALL automatically jump straight to the first legal landing in range without a pad. It MUST reserve a clear landing and afford the entire jump before takeoff. It SHALL NOT jump to bypass queued couriers, ground traffic, water, cliffs, gates controlling its route or a required instruction. Unobstructed movement remains walking.
+
+#### Scenario: Clear a building and land on the last joule
+- **WHEN** an empty or loaded courier with 40 kJ faces three building tiles followed by a stop winder four tiles from its center
+- **THEN** it visibly arcs with its cargo and moving shadow, pays 40 kJ once including the landing tile, docks at zero without a walking surcharge and can wind and repeat
+- **AND** landing on an arrow applies that instruction once; a junction landing requires fair admission and a clear reserved exit
+
+#### Scenario: An occupied landing is not a longer jump
+- **WHEN** two couriers compete for one landing or its required exit is temporarily occupied
+- **THEN** only an admitted courier jumps; the other waits upright without spending energy, skipping the first landing or passing traffic, and retries when clear
+- **AND** an ordinary walking queue, head-on encounter or closed routing gate retains its previous behavior
+
+#### Scenario: No safe launch
+- **WHEN** the obstacle exceeds reach, terrain forbids crossing or the courier lacks even one tile's required charge
+- **THEN** no partial jump, debit or landing reservation occurs, the applicable obstruction or exhaustion breakdown retains cargo and deliberate recovery remains available
+
+#### Scenario: Interrupted flight
+- **WHEN** the game is saved midair, a landing becomes invalid, the courier is removed or destroyed, or transport is disabled
+- **THEN** an uninterrupted reload matches the original path and remaining charge; an invalidated landing safely returns the courier to its origin or local recovery, never into another occupant
+- **AND** stopped or cancelled flights leave no stale reservations or second payment; normal recovery and destruction rules apply, including no replay after reactivation
+
+### Requirement: Preserve stored charge during capacity changes
+Fivefold capacity SHALL apply to all new hand winds, automatic services and deployments without multiplying actual stored joules. Manual recovery SHALL still give the full current range. Winding speed research SHALL remain independent.
+
+#### Scenario: Upgrade a busy fleet
+- **WHEN** an old save contains a partially charged visitor, a beetle away, a partly filled flywheel and services already priced at the old rate
+- **THEN** actual charge and fuel survive, old work completes once on the quoted terms, the next service uses the enlarged spring and neither research nor reload tops up a buffer
+- **AND** both winder types can fully service all tiers, deployments require all new joules, and the panel and local circuit report actual remaining walking range or stored energy in their existing units
