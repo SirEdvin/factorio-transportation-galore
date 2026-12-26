@@ -57,5 +57,6 @@ script.on_event(defines.events.on_tick,function(event)
   if next(storage.pending) then assert(event.tick<900);return end
   storage.done=true
   p.open_technology_gui('tg-clockwork-couriers')
+  game.take_screenshot{player=p,show_gui=true,path='research.png',force_render=true}
   log('TG_DELIVERED '..#storage.nodes..' technologies, '..storage.count..' strings')
 end)
