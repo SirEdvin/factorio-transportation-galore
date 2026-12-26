@@ -75,6 +75,11 @@ Each machine SHALL have one intrinsic bucket. A peer handoff SHALL exchange a lo
 - **WHEN** the powered 48-tile five-arm line with direct chest endpoints is continuously supplied with stackable iron plates and drained after warm-up
 - **THEN** it sustains 15 plates/s before the speed upgrade and 30 plates/s (one unstacked red belt) after it over complete cycles without counting empty returns or initial stock as extra deliveries
 
+#### Scenario: Measure full and partial buckets
+- **WHEN** a tank supplies 150 units to an unobstructed direct arm followed by a smaller remainder
+- **THEN** two full 75-unit loads deliver the first 150 and the remaining amount travels without padding; visible fill reflects actual volume
+- **AND** with continuous full supply and drainage over complete steady cycles, the direct arm delivers 37.5 units/s initially and 75 units/s researched
+
 #### Scenario: Distance does not change the clock
 - **WHEN** powered arms alternate short, diagonal and maximum spans and make direct contacts
 - **THEN** each stroke lasts 40 ticks initially or 20 after research, including at the shortest reach; neither a diagonal nor a longer span changes the cost or reset
@@ -260,11 +265,6 @@ Each bucket SHALL carry at most 30 compatible items within the native stack limi
 - **WHEN** a compatible modded storage building, ordinary pipe, unverified mixed-direction port and a machine with filtered inputs and outputs are considered for direct contact or recovery
 - **THEN** verified storage works in both directions and for authorized recovery; a mere fluid connection or uncertain role is not storage, and machines accept only legal direct operations for the current recipe
 - **AND** a changed port, recipe, filter or temperature constraint at contact cannot divert, discard or duplicate the load; a partial recovery retains the exact balance for a reachable authorized retry
-
-#### Scenario: Measure full and partial buckets
-- **WHEN** a tank supplies 150 units to an unobstructed direct arm followed by a smaller remainder
-- **THEN** two full 75-unit loads deliver the first 150 and the remaining amount travels without padding; visible fill reflects actual volume
-- **AND** with continuous full supply and drainage over complete steady cycles, the direct arm delivers 37.5 units/s initially and 75 units/s researched
 
 ## ADDED Requirements
 

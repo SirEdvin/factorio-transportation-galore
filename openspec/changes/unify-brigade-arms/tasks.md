@@ -1,5 +1,9 @@
 # Tasks
 
+**Smoke-only acceptance.** The approved [diagonal relay](../../../docs/brigade-relay.gif) ran in the Factorio 2.1.25 base client with the licensed development ZIP (SHA-256 `e386abc590d419446e3cec8bf671f42921669c5cdca73e1fcb8998646eef3085`). Two tagged ghosts revived. The second arm held 30 iron plates against a barred chest across a cold reload (tick 903). The chest reopened at 930 and held all 30 at 981 and 1020; the source and both buckets were empty. The visual review used this same run.
+
+The user deferred broader tests, fixture changes, upgrade and edition matrices, benchmarks and archive. Unchecked rows combine implementation with unperformed checks; they are not passing test results. The separate `tg-brigade-crane` prototype distinguishes fresh arms from untagged `tg-brigade-arm` plans without rewriting old entities or their paid swings.
+
 ## 1. Establish the upgrade and interaction boundaries
 
 - [x] 1.1 Confirm `improve-flumes-and-transfer-compatibility` is implemented and its brigade delta synced first. Compare both overlapping blocks and the draft-only lifecycle scenarios with the merged baseline. Keep the port, recovery and flume regression coverage, replacing only the new-arm single-target and automatic fallback rules. Stop for reconciliation on divergent contracts; run strict validation again.
