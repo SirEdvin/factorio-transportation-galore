@@ -1,6 +1,8 @@
 # Tasks
 
-Use `python3 -B tools/smoke.py tests/<fixture>.lua` with the fixture-specific options in README and the isolated Factorio 2.1.25 base and Space Age setups. Use the graphical client for input and rendering checks. Keep implementation work out of the planning PR.
+**Smoke only (2026-12-26).** Reused the Factorio 2.1.25 base and Space Age results for the approved v2 ZIP (SHA-256 `d2f018d1e5816ef1f81a4bfe426f4efaeef3905d38346d53b7efd6d9e21b6a47`). In `tests/flumes.lua`, one crate resumed loaded after a cold reload, passed a full chest without unloading, then delivered 48 and 30 ore after space was freed. All 78 ore and the single crate were accounted for throughout. `tests/brigade-direct.lua` also passed across reload, including partial delivery and retry.
+
+The user deferred the remaining checks: both example walkthroughs (2.4), concurrent viewers and UI scaling (3.3), occupied and mirrored rotation and repair (4.1), combined upgrade coverage (5.1) and performance acceptance (5.2). An earlier base-game sample showed higher idle time; no performance conclusion was reached. Keep this change active until acceptance is complete.
 
 ## 1. Make direct contacts agree
 
