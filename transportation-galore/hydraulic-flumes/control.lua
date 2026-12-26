@@ -173,12 +173,15 @@ local function configure()
     tech.enabled=enabled
     local pump=force.technologies['tg-flume-pump-engineering']
     pump.enabled=enabled
+    local steel=force.technologies['tg-steel-flume-crates']
+    steel.enabled=enabled
     force.technologies['tg-flume-lubricant'].enabled=enabled
     for name in pairs(roles) do
       local unlock=name=='tg-flume-advanced-pump' and pump or tech
       force.recipes[name].enabled=enabled and unlock.researched
     end
     force.recipes['tg-flume-crate'].enabled=enabled and tech.researched
+    force.recipes['tg-flume-steel-crate'].enabled=enabled and steel.researched
   end
   listen()
 end

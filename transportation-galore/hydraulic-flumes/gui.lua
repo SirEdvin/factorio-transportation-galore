@@ -149,7 +149,7 @@ function ui.click(event)
     if e.name=='withdraw' then from,to=to,from end
     for i=1,#from do
       local slot=from[i]
-      if slot.valid_for_read and slot.name=='tg-flume-crate' and to.transfer_from_stack(slot)>0 then break end
+      if slot.valid_for_read and to.transfer_from_stack(slot)>0 then break end
     end
     v.stock.caption={'tg-flume.stock',n.inv.get_item_count()}
     return

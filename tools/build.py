@@ -18,7 +18,7 @@ def build():
             continue
         relative = path.relative_to(MOD)
         if (path.is_symlink() or 'tests' in relative.parts or relative.name == 'LICENSE'
-                or path.suffix not in {'.lua', '.json', '.cfg', '.png', '.ogg'}):
+                or relative.as_posix() != 'changelog.txt' and path.suffix not in {'.lua', '.json', '.cfg', '.png', '.ogg'}):
             raise ValueError(f'Unexpected player file: {relative}')
         files[relative.as_posix()] = path
     with ZipFile(archive, 'w') as package:

@@ -15,6 +15,7 @@ local function lane(f,y,tag,stock,expected,item)
 end
 local function setup(s)
   local f=game.forces.player
+  f.technologies['tg-clockwork-couriers'].researched=true
   storage.lanes={}
   storage.full=lane(f,0,{limit=12},47,48)
   lane(f,2,{limit=12,full=false},12,12)
@@ -87,6 +88,8 @@ script.on_event(defines.events.on_tick,function(event)
     log('TG_BASKETS legacy full=48 explicit=12 legacy small=5 native=10 pass=5 first=24 quality='..tostring(script.feature_flags.quality))
   end
   if storage.built==3 and not storage.copy then
+    assert(not game.forces.copy.technologies['tg-clockwork-couriers'].researched)
+    assert(not game.forces.copy.recipes['tg-beetle'].enabled)
     assert(not game.forces.copy.technologies['tg-beetle-basket-1'].researched)
     storage.copy=t
     assert(storage.w.insert{name='coal',count=1}==1 and storage.src.insert{name=iron,count=48}==48)

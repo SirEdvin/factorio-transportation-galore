@@ -1,6 +1,7 @@
 local check=require('profile')
 local pump,advanced='tg-flume-pump','tg-flume-advanced-pump'
 local engineering,lubrication='tg-flume-pump-engineering','tg-flume-lubricant'
+local steel,crates='tg-flume-steel-crate','tg-steel-flume-crates'
 local function price(f)
   local bill={['iron-plate']=0,['copper-plate']=0,wood=0}
   local function buy(name,count)
@@ -65,6 +66,20 @@ script.on_event(defines.events.on_tick,function(event)
   if t==2 then
     check();price(f)
     local other=game.create_force('fluid')
+    local tech=f.technologies[crates]
+    local prereqs=0
+    for name,pre in pairs(tech.prerequisites) do
+      assert(name=='tg-hydraulic-flumes' or name=='steel-processing')
+      research(pre);research(other.technologies[name]);prereqs=prereqs+1
+    end
+    assert(prereqs==2 and f.recipes['tg-flume-crate'].enabled and not f.recipes[steel].enabled)
+    tech.researched=true
+    assert(f.recipes[steel].enabled and not other.recipes[steel].enabled and other.recipes['tg-flume-crate'].enabled)
+    assert(not f.technologies[engineering].researched and not f.technologies[lubrication].researched)
+    local machine=assert(s.create_entity{name='assembling-machine-1',position={-8.5,1.5},force=f})
+    machine.set_recipe(steel)
+    assert(machine.get_recipe().name==steel and machine.insert{name='steel-plate',count=1}==1)
+    storage.machine=machine
     research(f.technologies[engineering]);research(other.technologies[lubrication])
     assert(f.recipes[advanced].enabled and not f.technologies[lubrication].researched)
     assert(other.recipes[pump].enabled and not other.recipes[advanced].enabled and not other.technologies[engineering].researched)
@@ -73,6 +88,7 @@ script.on_event(defines.events.on_tick,function(event)
     storage.old=assert(s.create_entity{name=pump,position={-13.5,.5},force=f,raise_built=true})
     assert(storage.old.prototype.next_upgrade.name==advanced)
   elseif t==160 then
+    assert(storage.machine.get_output_inventory().get_item_count(steel)==2)
     assert(storage.a.get_fluid_segment_fluid(1).amount==32)
     assert(storage.old.order_upgrade{force=f,target=advanced})
   elseif storage.player and not storage.stamp then
@@ -103,7 +119,8 @@ script.on_event(defines.events.on_tick,function(event)
     assert(storage.fluid.custom_status.label[1]=='tg-flume.flow')
     assert(game.forces.fluid.recipes[advanced].enabled and f.technologies[lubrication].researched)
     assert(#s.find_entities_filtered{name='tg-flume-motor'}==2)
-    log('TG_DELIVERED both orders, robot upgrade, locked stamp, unlock')
+    assert(not game.forces.fluid.technologies[crates].researched and not game.forces.fluid.recipes[steel].enabled)
+    log('TG_DELIVERED both orders, robot upgrade, locked stamp, independent steel craft')
     script.finish_test(true)
   end
 end)

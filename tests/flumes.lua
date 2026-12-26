@@ -52,7 +52,6 @@ local function setup(s)
   storage.motor=assert(s.find_entity('tg-flume-motor',storage.pump.position))
   assert(storage.src.insert{name=copper,count=5}==5 and storage.src.insert{name=ore,count=78}==78)
   assert(storage.dst.insert{name=copper,count=1600}==1600)
-  game.speed=game.is_multiplayer() and 8 or 1
   log('TG_PRIME 31 seats, 124 water')
 end
 script.on_event(defines.events.on_tick,function(event)

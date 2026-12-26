@@ -35,12 +35,17 @@ recipe(chamber,{{'steel-plate',45},{'copper-cable',100},{'electric-engine-unit',
 recipe(block,{{'steel-plate',1}})
 data:extend{{type='technology',name='tg-quantum-exchange',enabled=enabled,hidden=not enabled,
   prerequisites={'logistic-robotics','processing-unit','electric-energy-accumulators'},effects=effects,
-  icon=icon,icon_size=64,unit={count=200,time=30,ingredients={{'automation-science-pack',1},
+  icon=art..'quantum-exchange.png',icon_size=256,unit={count=200,time=30,ingredients={{'automation-science-pack',1},
     {'logistic-science-pack',1},{'chemical-science-pack',1}}}}}
 
 if mods['space-age'] then
   data:extend{{type='technology',name='tg-quantum-planetary',enabled=enabled,hidden=not enabled,
-    prerequisites={'tg-quantum-exchange','electromagnetic-science-pack'},icon=icon,icon_size=64,
+    prerequisites={'tg-quantum-exchange','electromagnetic-science-pack'},
+    icons={
+      {icon='__base__/graphics/icons/starmap-planet-nauvis.png',icon_size=512,scale=.103,shift={-29,-24}},
+      {icon='__space-age__/graphics/icons/starmap-planet-vulcanus.png',icon_size=512,scale=.103,shift={27,-34}},
+      {icon=art..'quantum-planetary.png',icon_size=256,scale=.445,shift={0,27}}
+    },
     effects={{type='nothing',effect_description={'tg-q.unlock'}}},
     unit={count=200,time=30,ingredients={{'automation-science-pack',1},{'logistic-science-pack',1},
       {'chemical-science-pack',1},{'space-science-pack',1},{'electromagnetic-science-pack',1}}}}}

@@ -3,7 +3,7 @@ from math import atan2, hypot, sin, tau
 from pathlib import Path
 from random import Random
 import sys
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 frames = Path(sys.argv[1])
 out = Path(__file__).resolve().parents[2] / 'transportation-galore/hydraulic-flumes/art'
@@ -93,6 +93,16 @@ foam = ImageDraw.Draw(crate)
 for x,y in [(35,57),(36,78),(92,73),(93,49),(77,86),(47,86)]:
     foam.arc((x-2,y-3,x+2,y+3),35,175,fill='#bededcce',width=2)
 crate.save(out/'crate.png')
+
+steel = Image.open(frames/'steel-crate.png').convert('RGBA')
+steel = shade(steel.resize((128,128),Image.Resampling.LANCZOS),8,5)
+foam = ImageDraw.Draw(steel)
+for x,y in [(32,57),(34,77),(95,73),(96,49),(77,86),(47,86)]:
+    foam.arc((x-2,y-3,x+2,y+3),35,175,fill='#bededcce',width=2)
+steel.save(out/'steel-crate.png')
+icon = Image.open(frames/'steel-crate-icon.png').convert('RGBA')
+icon = ImageOps.pad(icon.crop(icon.getbbox()),(60,60),method=Image.Resampling.LANCZOS)
+ImageOps.expand(icon,border=2,fill=(0,0,0,0)).save(out/'steel-crate-icon.png')
 
 
 def stencil(sluice, vertical=False):

@@ -34,7 +34,10 @@ script.on_init(function()
     bill(pump,{['tg-flume-channel']=207,
       ['tg-flume-crate']=52,[pump]=1,pipe=5,['offshore-pump']=1})
   end
-  for _,name in ipairs{'tg-flume-channel','tg-flume-crate','tg-mag-rail','tg-biter-feed','transport-belt','fast-transport-belt'} do
+  local steel=bill('steel-water',{['tg-flume-channel']=207,
+    ['tg-flume-steel-crate']=52,['tg-flume-pump']=1,pipe=5,['offshore-pump']=1})
+  assert(steel['iron-plate']==449 and steel['copper-plate']==18 and steel.wood==0)
+  for _,name in ipairs{'tg-flume-channel','tg-flume-crate','tg-flume-steel-crate','tg-mag-rail','tg-biter-feed','transport-belt','fast-transport-belt'} do
     local r=game.forces.player.recipes[name]
     log('TG_YIELD '..name..' '..r.products[1].amount..' '..serpent.line(r.ingredients))
   end

@@ -1,6 +1,7 @@
 -- Client: cancel then confirm at the mixed pump. Choose lubricant and reload the changeover autosave.
 local check=require('profile')
 local cold
+local steel='tg-flume-steel-crate'
 local ore,crate='iron-ore','tg-flume-crate'
 script.on_init(function()
   check()
@@ -89,14 +90,17 @@ script.on_event(defines.events.on_tick,function(event)
     assert(a.cut.destroy{raise_destroy=true});status(a.pump,'open')
     tile(6,-2,4)
     assert(a.pump.destroy{raise_destroy=true})
-    a.pump,a.reserve=tile(0,0,0,'advanced-pump',{target=1})
+    a.pump,a.reserve=tile(0,0,0,'advanced-pump',{target=2})
   elseif t==270 then
     status(a.pump,'flow')
     assert(a.pipe.get_fluid_segment_fluid(1).amount==12)
     assert(a.src.insert{name=ore,count=30}==30 and a.reserve.insert{name=crate,count=1}==1)
   end
   if t<=270 then return end
-  local b=s.find_entities_filtered{name='tg-flume-float'}[1]
+  local b,second
+  for _,boat in pairs(s.find_entities_filtered{name='tg-flume-float'}) do
+    if boat.get_item_count(crate)==1 then b=boat else second=boat end
+  end
   if not b then assert(t<340);return end
   assert(b.get_item_count(crate)==1 and a.src.get_item_count(ore)+b.get_item_count(ore)+a.dst.get_item_count(ore)==30)
   status(other.pump,'flow');assert(other.pipe.get_fluid_segment_fluid(1).amount==20)
@@ -134,6 +138,15 @@ script.on_event(defines.events.on_tick,function(event)
       storage.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=1})
       storage.release=t;log('TG_GATE '..t)
     elseif a.dst.get_item_count(ore)==30 then
+      if not storage.sent then
+        assert(a.reserve.insert{name=steel,count=1}==1 and a.src.insert{name='iron-plate',count=96}==96)
+        storage.sent=t;return
+      end
+      assert(a.reserve.get_item_count(steel)+(second and second.get_item_count(steel) or 0)==1)
+      assert(a.src.get_item_count('iron-plate')+(second and second.get_item_count('iron-plate') or 0)+a.dst.get_item_count('iron-plate')==96)
+      if b.position.y==2.5 and b.position.x>4 and b.position.x<6 then storage.covered=true end
+      if not second or second.position.y~=2.5 or second.position.x<=4 or second.position.x>=6 then return end
+      assert(storage.covered and a.dst.get_item_count('iron-plate')==96 and second.get_item_count()==1)
       assert(storage.release and t>storage.release)
       warning(a.gate,0)
       assert(a.pipe.get_fluid_segment_fluid(1).amount==14);status(a.pump,'flow')

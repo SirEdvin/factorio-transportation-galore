@@ -2,7 +2,8 @@ local view=require('hydraulic-flumes.display')
 local contact=require('item-contact')
 local cfg=require('hydraulic-flumes.settings')
 local cargo={}
-local crate='tg-flume-crate'
+local wood,steel='tg-flume-crate','tg-flume-steel-crate'
+local capacity={[wood]=48,[steel]=96}
 local chest=defines.inventory.chest
 
 function cargo.helper(n,role)
@@ -13,9 +14,9 @@ function cargo.helper(n,role)
 end
 
 -- Never split an aging batch into more slots than the hold actually has.
-local function batch(slot)
+local function batch(slot,limit)
   local p=slot.prototype
-  local count=math.min(slot.count,p.stack_size,48)
+  local count=math.min(slot.count,p.stack_size,limit)
   if not p.spoil_result then return count end
   local seen={}
   while p and not seen[p.name] do
@@ -30,15 +31,20 @@ function cargo.reserve(n)
   if n.reserve and n.reserve.valid then return end
   n.reserve=cargo.helper(n,'reserve')
   n.inv=n.reserve.get_inventory(chest)
-  for i=1,#n.inv do assert(n.inv.set_filter(i,{name=crate,quality='normal',comparator='>='})) end
+  for i=1,#n.inv do
+    assert(n.inv.set_filter(i,{name=i<=2 and wood or steel,quality='normal',comparator='>='}))
+  end
 end
 
 function cargo.launch(n)
   local g=n.group
   if n.boat or g.free<=1 or not n.outputs[1] or n.outputs[1].boat or not n.inputs[1] or n.inputs[1].boat then return end
   if g.afloat>=g.target or (n.next_launch or 0)>g.pulse then return end
-  local stock=n.inv[1].valid_for_read and n.inv[1] or n.inv[2]
-  if not stock.valid_for_read or stock.name~=crate then return end
+  local stock
+  for i=1,#n.inv do
+    if n.inv[i].valid_for_read then stock=n.inv[i];break end
+  end
+  if not stock then return end
   local box=cargo.helper(n,'float')
   local inv=box.get_inventory(chest)
   if not inv[1].transfer_stack(stock,1) then box.destroy();return end
@@ -75,18 +81,19 @@ function cargo.service(n)
   local _,port=contact(n,{n.x+dx[d],n.y+dy[d]},pick)
   if not port then return end
   if not pick then return matches(c.filter,boat.slot) and port.transfer_from_stack(boat.slot)>0 end
+  local limit=capacity[boat.inv[1].name]
   local last=port.supports_bar() and port.get_bar()-1 or #port
   for i=1,last do
     local s=port[i]
-    if s.valid_for_read and s.name~=crate and matches(c.filter,s) then
-      local count=batch(s)
+    if s.valid_for_read and not capacity[s.name] and matches(c.filter,s) then
+      local count=batch(s,limit)
       if count and boat.slot.transfer_stack(s,count) then break end
       n.refused=true
     end
   end
   if not boat.slot.valid_for_read then return end
   local slot=boat.slot
-  local limit=math.min(48,slot.prototype.stack_size)
+  limit=math.min(limit,slot.prototype.stack_size)
   -- Let the engine merge compatible stacks; don't average different spoil deadlines.
   if slot.count<limit and slot.spoil_tick==0 then
     for i=1,last do

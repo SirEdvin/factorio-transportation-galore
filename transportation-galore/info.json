@@ -5,5 +5,5 @@
   "author": "siredvin",
   "factorio_version": "2.1",
   "dependencies": ["base"],
-  "description": "A growing collection of ways to move items, fluids and players."
+  "description": "Seven ways to move items and fluids, from clockwork beetles to mailbags on passing trains."
 }

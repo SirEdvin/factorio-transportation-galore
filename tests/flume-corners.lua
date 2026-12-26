@@ -2,6 +2,7 @@
 local place=require('flume-scene')
 local check=require('profile')
 local ore,crate='iron-ore','tg-flume-crate'
+local steel='tg-flume-steel-crate'
 local cold
 script.on_init(function()
   check()
@@ -82,26 +83,33 @@ end
 local function queue(s,a,t,row)
   local boats=s.find_entities_filtered{name='tg-flume-float',area=a.area}
   local total=a.pickup.get_item_count(ore)+a.delivery.get_item_count(ore)
-  assert(#boats+a.reserve.get_item_count(crate)==6)
+  assert(#boats+a.reserve.get_item_count()==(a.stocked or 0))
   for _,b in pairs(boats) do
     if not a.ids[b.unit_number] then
       a.order[#a.order+1]=b
       a.ids[b.unit_number]=#a.order
     end
-    assert(b.get_item_count(crate)==1)
+    assert(b.get_item_count(a.ids[b.unit_number]%2==1 and crate or steel)==1)
   end
   for i,b in ipairs(a.order) do
     assert(b.valid and a.ids[b.unit_number]==i)
     local n=b.get_item_count(ore)
     total=total+n
-    local loaded=(288-a.pickup.get_item_count(ore))/48
+    local loaded=(a.fed-a.pickup.get_item_count(ore))/48
     local delivered=a.delivery.get_item_count(ore)/48
     assert(n==(i>delivered and i<=loaded and 48 or 0))
     if t>=810 and t<=900 then witness(a,b,10-i);assert(n==48) end
     -- Crates not yet launched at save time can receive different unit numbers on a new server.
     row[#row+1]=string.format('%d:%g:%g:%d',i,b.position.x,b.position.y,n)
   end
-  assert(total==288)
+  assert(total==a.fed)
+  if a.stocked<6 and #boats==a.stocked then
+    assert(a.reserve.insert{name=a.stocked%2==0 and crate or steel,count=1}==1)
+    a.stocked=a.stocked+1
+  end
+  if a.fed<288 and a.pickup.get_item_count(ore)==0 then
+    assert(a.pickup.insert{name=ore,count=48}==48);a.fed=a.fed+48
+  end
   if t==900 then
     assert(#boats==6 and a.delivery.remove_item{name='copper-plate',count=1600}==1600)
     a.signal.clear_slot(1)
@@ -129,7 +137,7 @@ script.on_event(defines.events.on_tick,function(event)
       assert(a.reserve.insert{name=crate,count=1}==1 and a.pickup.insert{name=ore,count=48}==48)
     end
     local a=storage.queue
-    assert(a.reserve.insert{name=crate,count=6}==6 and a.pickup.insert{name=ore,count=288}==288)
+    a.stocked,a.fed=0,0
   end
   local row={t}
   for _,a in ipairs(storage.loops) do track(s,a,t,row) end

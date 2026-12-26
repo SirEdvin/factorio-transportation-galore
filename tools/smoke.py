@@ -33,7 +33,8 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         assert (benchmark or fixture.name in ('flume-migration.lua', 'courier-upgrade.lua', 'biter-upgrade.lua', 'brigade-conflict.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua')) and INFO['version'] != '0.1.1'
         old = legacy / mode
         source = old / 'mods' / 'transportation-galore_0.1.1.zip'
-        assert hashlib.sha256(source.read_bytes()).hexdigest() == (
+        assert hashlib.sha256(source.read_bytes()).hexdigest() in (
+            'd38f669a7f42aba60f5d25afdb96b84626353e82571b2a687f9f35b279f8f144',  # Portal
             '6761e9fdb6cfb4c1036c01b990401c407c9a2ffb9886802567ff1cab9e7c41e6')
         shutil.copyfile(archive, mods / archive.name)
     elif warm_setup:
@@ -54,6 +55,8 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         shutil.copyfile(ROOT / 'tests/biter-scene.lua', probe / 'biter-scene.lua')
     if benchmark or fixture.name.startswith('courier-'):
         shutil.copyfile(ROOT / 'tests/courier-scene.lua', probe / 'courier-scene.lua')
+    if fixture.name == 'flume-cargo.lua':
+        shutil.copyfile(ROOT / 'tests/flume-spoil.lua', probe / 'data.lua')
     if fixture.name == 'courier-service.lua':
         shutil.copyfile(ROOT / 'tests/courier-fuel.lua', probe / 'data.lua')
     if fixture.name.startswith('brigade-'):

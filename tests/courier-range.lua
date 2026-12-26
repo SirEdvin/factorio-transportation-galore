@@ -23,6 +23,7 @@ script.on_event(defines.events.on_tick,function(event)
     storage.lines={};storage.burners={}
     for i=0,2 do
       local f=game.create_force('range'..i)
+      f.technologies.electronics.researched=true
       f.technologies['circuit-network'].researched=true
       scene.tech(f,'range',i)
       local bank=put('burner',-4,i*6,4,f,{flywheel=true})

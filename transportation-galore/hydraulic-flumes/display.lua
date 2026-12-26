@@ -126,7 +126,7 @@ function view.boat(n,recheck)
     b.hull,b.goods,b.item=nil,nil,nil
   end
   if not b.hull then
-    b.hull=rendering.draw_sprite{sprite=prefix..'crate',surface=n.surface,target=b.box,
+    b.hull=rendering.draw_sprite{sprite=b.inv[1].name,surface=n.surface,target=b.box,
       x_scale=.58,y_scale=.58,render_layer='above-inserters'}
   end
   b.hull.visible=n.entity~=nil

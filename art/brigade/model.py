@@ -157,7 +157,6 @@ def pedestal(role, direction):
         drum(0, 0, z, h, r, mat)
     for i in range(8):
         drum(.46*m.cos(i*m.pi/4), .46*m.sin(i*m.pi/4), .72, .08, .06, black, sides=6)
-    save_scene(role+'-'+direction, 4)
 
 
 def save_scene(key, size, offset=(0, 0)):
@@ -242,4 +241,4 @@ if __name__ == '__main__':
     for d in ''.join(args[1:]):
         for name in ('arm', 'station', 'junction'):
             pedestal(name, d)
-    wrist('e', 4, False, 6)  # Inventory icons use the folded pose.
+            save_scene(name+'-'+d, 4)

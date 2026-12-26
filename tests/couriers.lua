@@ -24,8 +24,23 @@ end
 local function setup()
   check()
   assert(settings.startup['tg-enable-clockwork-couriers'].value)
-  for _,role in ipairs{'arrow','junction','loader','unloader','burner'} do assert(game.forces.player.recipes['tg-beetle-'..role].enabled) end
-  assert(game.forces.player.recipes['tg-beetle'].enabled)
+  local f=game.forces.player
+  local root=f.technologies['tg-clockwork-couriers']
+  local function starters(expected)
+    for _,suffix in ipairs{'','-arrow','-junction','-loader','-unloader','-burner'} do
+      assert(f.recipes['tg-beetle'..suffix].enabled==expected,suffix)
+    end
+    assert(not f.recipes['tg-beetle-electric'].enabled)
+  end
+  assert(root.enabled and not root.researched)
+  starters(false)
+  root.researched=true
+  starters(true)
+  for _,kind in ipairs{'basket','winding','range'} do
+    local first=f.technologies['tg-beetle-'..kind..'-1']
+    assert(not first.researched and first.prerequisites[root.name] and first.prerequisites['automation-science-pack'])
+    assert(f.technologies['tg-beetle-'..kind..'-2'].prerequisites[first.name])
+  end
   local p=game.connected_players[1]
   if p then assert(p.teleport({0,5})) end
   storage.winder=put('tg-beetle-burner',-5,2,0)
@@ -105,7 +120,12 @@ script.on_event(defines.events.on_tick,function(event)
     storage.resumed=true; log('TG_COLD '..t..' x='..x..' basket='..m..' '..serpent.line(script.active_mods))
   end
   if t==745 then assert(x==4.5 and y==2.5 and m==12 and block==800); log('TG_FULL '..t) end
-  if t==750 then game.forces.player.technologies['circuit-network'].researched=true end
+  if t==750 then
+    local f=game.forces.player
+    f.technologies.electronics.researched=true
+    assert(f.recipes['tg-beetle-electric'].enabled)
+    f.technologies['circuit-network'].researched=true
+  end
   if t==780 then
     local function signal(letter)
       return dst.get_signal({type='virtual',name='signal-'..letter},defines.wire_connector_id.circuit_red)
