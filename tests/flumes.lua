@@ -63,6 +63,18 @@ script.on_event(defines.events.on_tick,function(event)
     assert(not storage.pipe.get_fluid_segment_fluid(1) and src.get_item_count(ore)==78)
     storage.pipe.destroy()
     assert(storage.reserve.insert{name=crate,count=1}==1)
+  elseif t==200 then
+    assert(storage.pump.custom_status.label[1]=='tg-flume.starved' and storage.reserve.get_item_count(crate)==1)
+    local right=assert(s.create_entity{name='pipe',position={-3.5,-.5},force='player'})
+    storage.right=right
+    assert(right.get_fluid_segment_id(1)==s.find_entity('tg-flume-inlet',storage.pump.position).get_fluid_segment_id(1))
+    assert(right.add_fluid_segment_fluid(1,{name='water',amount=.125})==.125)
+  elseif t==229 or t==259 or t==289 then
+    assert(storage.pump.custom_status.label[1]=='tg-flume.starved' and storage.reserve.get_item_count(crate)==1)
+    assert(not storage.right.get_fluid_segment_fluid(1))
+    if game.is_multiplayer() then game.server_save('partial'..t) end
+    local amount=t==289 and 50 or .125
+    assert(storage.right.add_fluid_segment_fluid(1,{name='water',amount=amount})==amount)
   end
   local boats=s.find_entities_filtered{name='tg-flume-float'}
   local b=boats[1]
@@ -77,8 +89,12 @@ script.on_event(defines.events.on_tick,function(event)
     local x,y=b.position.x,b.position.y
     if not storage.boat then
       assert(m==0 and x==-3.5 and not b.operable and not b.prototype.selectable_in_game)
+      assert(t>289 and t<=314 and math.abs(storage.right.get_fluid_segment_fluid(1).amount-49.975)<.00001)
+      storage.launch=t
       storage.boat=b
     end
+    local debits=1+math.floor((t-storage.launch)/24)
+    assert(math.abs(50.375-storage.right.get_fluid_segment_fluid(1).amount-debits*.4)<.00001)
     assert(b==storage.boat and b.get_item_count(crate)==1)
     if m==48 and y==-1.5 and x>.6 and x<1.5 and game.is_multiplayer() and not storage.saved then
       storage.saved,storage.saved_x=t,x;game.server_save('tg');log('TG_SAVED '..t)

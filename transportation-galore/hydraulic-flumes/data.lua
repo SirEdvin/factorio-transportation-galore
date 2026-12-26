@@ -21,6 +21,7 @@ local function part(role,input,count)
   if not place then return end
   local picture={sheet={filename=art..role..'-base.png',size=128,scale=.5,frames=4}}
   local body={name=name,icon=icon(role),icon_size=64,max_health=160,
+    integration_patch=picture,integration_patch_render_layer='ground-patch',
     flags={'placeable-player','player-creation','hide-alt-info'},
     collision_box={{-.4,-.4},{.4,.4}},selection_box={{-.5,-.5},{.5,.5}},
     minable={mining_time=.2,result=name},placeable_by={item=name,count=1}}
@@ -31,9 +32,9 @@ local function part(role,input,count)
     body.fluid_box={volume=100,pipe_connections={{position={0,0},direction=defines.direction.west}}}
     body.window_bounding_box={{0,0},{0,0}}
     body.flow_length_in_ticks,body.show_fluid_icon=1,false
-    body.pictures={picture=picture}
+    body.pictures={picture=util.empty_sprite()}
   else
-    body.type,body.picture,body.direction_count='container',picture,4
+    body.type,body.picture,body.direction_count='container',util.empty_sprite(),4
     -- Retain old slot capacity until the configuration migration can stage every stack.
     body.inventory_size=legacy and 8 or 0
     if legacy then
@@ -86,6 +87,14 @@ data:extend{
    unit={count=100,time=30,ingredients={{'automation-science-pack',1},{'logistic-science-pack',1}}}},
 }
 
+-- Tank connections share a segment. A separate socket cannot bridge neighboring pipes.
+local inlet=private('storage-tank',prefix..'inlet')
+inlet.fluid_box={volume=.01,pipe_connections={{position={0,0},direction=defines.direction.east}}}
+inlet.window_bounding_box={{0,0},{0,0}}
+inlet.flow_length_in_ticks,inlet.show_fluid_icon=1,false
+inlet.pictures={picture=inlet.picture};inlet.picture=nil
+data:extend{inlet}
+
 local motor=private('electric-energy-interface',prefix..'motor')
 motor.energy_source={type='electric',buffer_capacity='30kJ',input_flow_limit=enabled and '120kW' or '0W',
   usage_priority='secondary-input',drain='0W',output_flow_limit='0W'}
@@ -113,7 +122,7 @@ port.circuit_wire_connection_points={points,points,points,points}
 port.activity_led_light_offsets={{0,0},{0,0},{0,0},{0,0}}
 data:extend{motor,float,reserve,port,wreck,{type='custom-input',name='tg-open-flume-pump',key_sequence='',
   linked_game_control='open-gui',consuming='none'}}
-for _,role in ipairs{'bed','rim','elbow-bed','elbow','channel-mark','sluice-mark','sluice-vertical','crate','steel-crate'} do
+for _,role in ipairs{'bed','dry-bed','dry-bend','dry-return','dry-fork','parked-sluice','rim','elbow-bed','elbow','channel-mark','sluice-mark','sluice-vertical','crate','steel-crate'} do
   data:extend{{type='sprite',name=prefix..role,filename=art..role..'.png',size=128,scale=.5}}
 end
 for _,role in ipairs{'water','bend'} do

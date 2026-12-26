@@ -27,6 +27,25 @@ local function setup()
   end
   assert(hot.k);hot.cap=hot.dst.get_fluid_capacity(hot.k)
   near(hot.src.add_fluid(1,steam(50,421.25)),50)
+  local west=crane(0,-10,left,right);storage.west=west
+  west.src=make('infinity-chest',-5.5,-9.5)
+  assert(not next(west.src.infinity_container_filters) and not west.src.remove_unfiltered_items)
+  west.dst=make('linked-chest',5.5,-9.5);west.dst.link_id=17
+  west.peer=make('linked-chest',8.5,-9.5);west.peer.link_id=17
+  assert(west.src.insert{name='copper-plate',count=30}==30)
+  make('character',-5.5,-9.5);make('tg-flume-reserve',-5.5,-9.5)
+  local cold=crane(20,-10,left,right);storage.cold=cold
+  cold.src=make('probe-reservoir',14.5,-9.5);cold.dst=make('chemical-plant',25.5,-9.5)
+  cold.dst.disabled_by_script=true;cold.dst.set_recipe('tg-probe-steam')
+  near(cold.src.add_fluid(1,steam(50,150)),50)
+  local water=crane(20,30,left,{f=5.5,r=-.5});storage.water=water
+  water.src=make('storage-tank',14.5,30.5);water.dst=make('chemical-plant',25.5,29.5)
+  water.dst.disabled_by_script=true;water.dst.set_recipe('sulfur')
+  assert(water.src.add_fluid(1,{name='water',amount=50})==50)
+  local barred=crane(20,40,left,right);storage.barred=barred
+  barred.src=chest(14.5,40.5,9);barred.dst=make('probe-insertion',25.5,40.5)
+  barred.src.get_inventory(defines.inventory.chest).set_bar(1)
+  barred.other=make('probe-stock',14.5,40.5)
   local stale=crane(0,30,left,right);storage.stale=stale
   stale.src=chest(-5.5,30.5,11);stale.dst=chest(5.5,30.5)
   local recipe=crane(0,40,left,right);storage.recipe=recipe
@@ -67,6 +86,35 @@ script.on_event(defines.events.on_tick,function(event)
   local r,s,m,p=storage.recipe,storage.stale,storage.missing,storage.partial
   assert(a.src.get_item_count()+a.bucket.get_item_count()+a.dst.get_item_count()==45)
   assert(storage.out.drive.energy==20000 and storage.out.src.get_item_count()==7)
+  local w,cold=storage.west,storage.cold
+  local water,barred=storage.water,storage.barred
+  assert(barred.src.get_item_count()+barred.bucket.get_item_count()+barred.dst.get_item_count()==9)
+  if t==61 then
+    assert(barred.drive.energy==20000);barred.other.destroy()
+  elseif t==87 then
+    assert(water.drive.energy==0);water.dst.set_recipe('tg-probe-steam')
+    assert(barred.drive.energy==20000);barred.src.get_inventory(defines.inventory.chest).set_bar()
+  elseif t==101 then
+    assert(water.dst.get_fluid_count('water')==0);water.dst.set_recipe('sulfur');water.drive.energy=10000
+  elseif t==300 then
+    assert(barred.bucket.get_item_count()==9 and barred.drive.energy==10000)
+    barred.dst.destroy();barred.dst=make('infinity-chest',25.5,40.5)
+  elseif t==610 then
+    assert(barred.dst.get_item_count()==9 and barred.drive.energy==0)
+    assert(water.drive.energy==0 and water.dst.get_fluid_count('water')==50 and not water.src.get_fluid(1))
+  end
+  local cu='copper-plate'
+  assert(w.src.get_item_count(cu)+w.bucket.get_item_count(cu)+w.peer.get_item_count(cu)==30)
+  if t==87 then w.dst.link_id=18 end
+  if t==101 then
+    assert(w.bucket.get_item_count(cu)==30 and w.dst.get_item_count()==0 and w.drive.energy==0)
+    w.dst.link_id=17;w.drive.energy=10000
+    assert(not cold.src.get_fluid(1) and cold.drive.energy==10000 and cold.dst.get_fluid_count('steam')==0)
+    cold.dst.destroy();cold.dst=make('probe-reservoir',25.5,-9.5)
+  elseif t==610 then
+    assert(w.dst.get_item_count(cu)==30 and w.peer.get_item_count(cu)==30 and w.drive.energy==0)
+    check(cold.dst.get_fluid(1),50,150);assert(cold.drive.energy==0)
+  end
   if t==61 then
     assert(a.src.get_item_count()==15 and a.bucket.get_item_count()==30 and a.drive.energy==10000)
     at('bundle',-4.5,2.74);at('liquid',-5.5,19.74)
@@ -82,7 +130,7 @@ script.on_event(defines.events.on_tick,function(event)
     assert(b.drive.energy==0 and c.drive.energy==10000)
     assert(p.dst.get_item_count()==100 and p.bucket.get_item_count()==25)
     check(h.dst.get_fluid(h.k),h.cap,421.25)
-    at('liquid',23,-.41);assert(count('jet')==2)
+    at('liquid',23,-.41);assert(count('jet')==4) -- two jets per rejected/partial machine contact
   elseif t==141 then
     check(c.dst.get_fluid(1),50,421.25);assert(c.drive.energy==0)
     assert(not b.src.get_fluid(1) and not h.src.get_fluid(1))

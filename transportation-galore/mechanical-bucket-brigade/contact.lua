@@ -2,42 +2,54 @@ local resolve = require('item-contact')
 local cfg = require('mechanical-bucket-brigade.settings')
 local contact = {}
 
-local function direction(e, i, wanted)
-  if e.type == 'storage-tank' then return true end
+local function reservoir(e)
+  -- The native tank orientation field is shared with generators and two-box reactors.
+  local p=e.prototype
+  return e.fluids_count==1 and p.two_direction_only~=nil and not p.maximum_temperature
+    and p.fluid_capacity>0
+end
+
+local function direction(e, i, wanted, bulk)
   local box = e.get_fluid_box_prototype(i)
+  if not box then return false end
+  if bulk then return box.production_type=='none' or box.production_type=='input-output' end
   if box.production_type then return box.production_type == wanted end
   -- A merged storage can have several constituent ports.
   for _,part in ipairs(box) do if part.production_type ~= wanted then return false end end
   return #box > 0
 end
 
-local function input(recipe, f)
-  if not recipe then return false end
-  for _,v in pairs(recipe.ingredients) do
-    if v.type == 'fluid' and v.name == f.name then
-      return (not v.minimum_temperature or f.temperature >= v.minimum_temperature)
-        and (not v.maximum_temperature or f.temperature <= v.maximum_temperature)
+local function recipe_port(recipe,pick,name,batch)
+  for _,v in pairs(pick and recipe.products or recipe.ingredients) do
+    if v.type=='fluid' and v.name==name then
+      return not batch or (not v.minimum_temperature or batch.temperature>=v.minimum_temperature)
+        and (not v.maximum_temperature or batch.temperature<=v.maximum_temperature)
     end
   end
   return false
 end
 
-local function fluid_port(e, recipe, pick, batch)
+local function fluid_port(e, recipe, pick, batch, selecting)
   -- Keep the batch intact until its provider is installed again.
-  if not pick and not prototypes.fluid[batch.name] then return end
-  if e.type ~= 'storage-tank' and (not recipe or not pick and not input(recipe,batch)) then return end
+  if batch and not prototypes.fluid[batch.name] then return end
+  local bulk=not recipe and reservoir(e)
+  if not recipe and not bulk then return end
   for i=1,e.fluids_count do
-    if direction(e,i,pick and 'output' or 'input') then
-      local f,filter = e.get_fluid(i),e.get_fluid_filter(i)
-      local name = pick and f and f.name or not pick and batch.name
-      if name and (filter and filter.name == name or not filter and e.type == 'storage-tank') then
-        if pick and f.amount > 0 or not pick and (not f or f.name == name and f.amount < e.get_fluid_capacity(i)) then
-          return i,name
-        end
+    if direction(e,i,pick and 'output' or 'input',bulk) then
+      local filter=e.get_fluid_filter(i)
+      if bulk or filter and recipe_port(recipe,pick,filter.name,batch) then
+        if selecting then return i end
+        local f=e.get_fluid(i)
+        local name=pick and f and f.name or batch and batch.name
+        if name and (not filter or filter.name==name) and (pick and f and f.amount>0 or
+            not pick and (not f or f.name==name and f.amount<e.get_fluid_capacity(i))) then return i,name end
       end
     end
   end
 end
+
+local function selectable(e,recipe,pick) return fluid_port(e,recipe,pick,nil,true) end
+function contact.resolve(owner,pos,pick) return resolve(owner,pos,pick,selectable) end
 
 function contact.load(n,inv,first)
   local slot = n.slot
@@ -68,7 +80,7 @@ end
 -- A booking owns no goods. Resolve the same live building, recipe and port twice.
 function contact.plan(n, pick, booked)
   local pos = cfg.tile(n,pick and n.cfg.pick or n.cfg.drop)
-  local e,inv,recipe,q = resolve(n.entity,pos,pick,true)
+  local e,inv,recipe,q = contact.resolve(n.entity,pos,pick)
   if not e then return end
   local plan = {e=e, pos=pos, pick=pick, recipe=recipe and recipe.name, quality=q and q.name}
   if booked and (booked.e ~= e or booked.recipe ~= plan.recipe or booked.quality ~= plan.quality
@@ -82,11 +94,12 @@ function contact.plan(n, pick, booked)
   if not plan.port and not plan.item and pick and liquid then plan.item,plan.stack = item_port(n,inv,true) end
   if not plan.item and not plan.port then return end
   if plan.item then
+    if e.get_inventory_name(defines.inventory.chest)=='linked_container_main' then plan.link=e.link_id end
     plan.name,plan.grade = plan.stack.name,plan.stack.quality.name
     plan.stack = nil
   end
   if booked and (booked.port ~= plan.port or booked.fluid ~= plan.fluid or booked.item ~= plan.item
-      or booked.name ~= plan.name or booked.grade ~= plan.grade) then return end
+      or booked.link ~= plan.link or booked.name ~= plan.name or booked.grade ~= plan.grade) then return end
   return plan,inv
 end
 
@@ -131,7 +144,8 @@ function contact.strand(n)
 end
 
 function contact.reclaim(player, tank)
-  if not tank or tank.type ~= 'storage-tank' or tank.name:match('^tg%-') or not tank.operable
+  if not tank or not tank.valid or not reservoir(tank) or tank.name:match('^tg%-') or not tank.operable
+      or not tank.prototype.selectable_in_game
       or tank.force ~= player.force or tank.surface ~= player.surface or tank.to_be_deconstructed()
       or not player.can_reach_entity(tank) or player.controller_type == defines.controllers.spectator
       or player.permission_group and not player.permission_group.allows_action(defines.input_action.rotate_entity) then return end

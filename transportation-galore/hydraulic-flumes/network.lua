@@ -84,6 +84,7 @@ local function refresh(g)
     elseif not n.route then reason='open'
     elseif g.stop then reason=g.stop
     elseif not g.power then reason='power'
+    elseif g.starved then reason=g.wrong and 'wrong' or 'starved'
     elseif not n.wet then reason=g.wrong and 'wrong' or g.pump.mode=='lubricant' and 'dry-lubricant' or 'dry' end
     n.fault,n.wait=reason,nil
     if n.boat then g.afloat=g.afloat+1 end
@@ -216,47 +217,70 @@ function net.flush(pump)
   for _,n in ipairs(pump.group.nodes) do
     n.fill,n.fluid=0,nil
     -- Require a fresh choice, even if the old supply is still connected.
-    if n.role=='pump' then n.mode=false end
+    if n.role=='pump' then n.mode,n.credit,n.paid_until=false,nil,nil end
   end
   net.rebuild({pump})
+end
+
+local function draw(pump,amount)
+  local total,wrong=0,false
+  for i=1,2 do
+    local e=i==1 and pump.entity or pump.inlet
+    local supply=e and e.valid and e.get_fluid_segment_fluid(1)
+    if supply and supply.name==pump.mode then
+      local removed=e.remove_fluid_segment_fluid(1,math.min(amount-total,supply.amount))
+      if removed then total=total+removed.amount end
+      if total>=amount then break end
+    elseif supply then wrong=true end
+  end
+  return total,wrong and total==0
+end
+
+local function prime(g)
+  local left,wrong=draw(g.pump,math.min(g.need,32))
+  local changed=g.wrong~=wrong
+  g.wrong=wrong
+  g.need=g.need-left
+  local first=g.cursor
+  while left>0 do
+    local n=g.dry[g.cursor]
+    local take=math.min(left,volume-n.fill)
+    n.fluid,g.fluid=g.pump.mode,g.pump.mode
+    n.fill,left=n.fill+take,left-take
+    if n.fill==volume then g.cursor=g.cursor+1 end
+  end
+  if first~=g.cursor then paths(g,true);return true end
+  return changed
 end
 
 function net.pulse(g)
   local pump=g.pump
   local motor=pump.motor
-  local paid=motor.valid and pump.entity.valid and motor.energy>=24000
-  local changed=g.power~=paid
-  g.power=paid
-  if paid then
-    motor.energy=motor.energy-24000
-    pump.paid_until=g.due
-    local n=g.dry[g.cursor]
-    if n then
-      local e=pump.entity
-      local supply=e.get_fluid_segment_fluid(1)
-      local wrong=supply and supply.name~=pump.mode or false
-      if wrong~=g.wrong then g.wrong=wrong; changed=true end
-      if supply and not wrong then
-        local removed=e.remove_fluid_segment_fluid(1,math.min(g.need,32,supply.amount))
-        local left=removed and removed.amount or 0
-        g.need=g.need-left
-        local completed=false
-        while n and left>0 do
-          local take=math.min(left,volume-n.fill)
-          n.fluid,g.fluid=pump.mode,pump.mode
-          n.fill,left=n.fill+take,left-take
-          if n.fill==volume then
-            completed=true
-            g.cursor=g.cursor+1
-            n=g.dry[g.cursor]
-          end
-        end
-        assert(left==0)
-        if completed then paths(g,true); changed=true end
+  local power=motor.valid and pump.entity.valid and motor.energy>=24000
+  local changed,starved=g.power~=power,false
+  g.power=power
+  if power then
+    local running=pump.wet
+    if not running and g.dry[g.cursor] then changed=prime(g) or changed end
+    if pump.wet then
+      -- Carry partial payments and native rounding on the pump, not the rebuilt route.
+      local due=g.period/60-(pump.credit or 0)
+      local paid,wrong=draw(pump,due)
+      pump.credit=paid-due
+      -- Native removals round down to a fluid quantum; carry the difference into the next bill.
+      if pump.credit < -1e-6 then
+        pump.credit=pump.credit+g.period/60
+        starved=true
+        changed=changed or g.wrong~=wrong
+        g.wrong=wrong
+      else
+        pump.paid_until=g.due
+        if running and g.dry[g.cursor] then changed=prime(g) or changed end
       end
     end
+    if not running or not starved then motor.energy=motor.energy-24000 end
   end
-  if changed then refresh(g) end
-  return paid and pump.wet
+  if changed or starved~=g.starved then g.starved=starved;refresh(g) end
+  return power and pump.wet and not starved
 end
 return net

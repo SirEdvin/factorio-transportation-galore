@@ -63,6 +63,8 @@ script.on_event(defines.events.on_robot_built_entity,function(event)
 end)
 script.on_event(defines.events.on_tick,function(event)
   local t,s,f=event.tick,game.surfaces[1],game.forces.player
+  if storage.old and storage.old.valid and storage.old.custom_status.label[1]=='tg-flume.flow' then storage.water=storage.water or t end
+  if storage.fluid and storage.fluid.custom_status.label[1]=='tg-flume.flow' then storage.lube=storage.lube or t end
   if t==2 then
     check();price(f)
     local other=game.create_force('fluid')
@@ -89,7 +91,8 @@ script.on_event(defines.events.on_tick,function(event)
     assert(storage.old.prototype.next_upgrade.name==advanced)
   elseif t==160 then
     assert(storage.machine.get_output_inventory().get_item_count(steel)==2)
-    assert(storage.a.get_fluid_segment_fluid(1).amount==32)
+    local debit=(1+math.floor((t-storage.water)/24))*24/60
+    assert(math.abs(storage.a.get_fluid_segment_fluid(1).amount-32+debit)<.00001)
     assert(storage.old.order_upgrade{force=f,target=advanced})
   elseif storage.player and not storage.stamp then
     assert(not storage.old.valid)
@@ -115,7 +118,8 @@ script.on_event(defines.events.on_tick,function(event)
     assert(storage.b.remove_fluid_segment_fluid(1,80).amount==80)
     assert(storage.b.add_fluid_segment_fluid(1,{name='lubricant',amount=80})==80)
   elseif storage.locked and t==storage.locked+480 then
-    assert(storage.b.get_fluid_segment_fluid(1).amount==32)
+    local debit=(1+math.floor((t-storage.lube)/12))*12/60
+    assert(math.abs(storage.b.get_fluid_segment_fluid(1).amount-32+debit)<.00001)
     assert(storage.fluid.custom_status.label[1]=='tg-flume.flow')
     assert(game.forces.fluid.recipes[advanced].enabled and f.technologies[lubrication].researched)
     assert(#s.find_entities_filtered{name='tg-flume-motor'}==2)

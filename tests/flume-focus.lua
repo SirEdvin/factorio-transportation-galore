@@ -1,4 +1,4 @@
--- Graphical client: try 1, reopen, apply 2, then reopen once more.
+-- Graphical client: try 1, reopen, type 2, Escape and reopen once more.
 local check=require('profile')
 local place=require('flume-scene')
 script.on_init(function()
@@ -26,7 +26,7 @@ script.on_event(defines.events.on_tick,function(event)
   if ui and not storage.last then
     storage.i=(storage.i or 0)+1
     assert(p.opened==ui)
-    local field=ui.children[4].children[2]
+    local field=ui.panels.main.fleet.target
     log('TG_VIEW '..storage.i..' target='..field.text)
     if storage.i==1 then
       local g=game.permissions.create_group('observer');g.add_player(p)

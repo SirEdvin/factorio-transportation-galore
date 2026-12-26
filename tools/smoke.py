@@ -26,9 +26,20 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
     if demo and changeover:
         warm_setup = None
     benchmark = fixture.name == 'transport-benchmark.lua'
+    transfer = fixture.name == 'flume-transfer.lua'
+    released = legacy and legacy.is_file()
+    if transfer and (not released or demo or direct_ticks):
+        raise ValueError('Transfer upgrade needs --legacy /path/to/transportation-galore_0.1.2.zip')
     if benchmark and (not legacy or demo or direct_ticks):
-        raise ValueError('Benchmark requires --legacy DIR and headless mode without --direct-ticks')
-    if legacy:
+        raise ValueError('Benchmark requires --legacy DIR_OR_ZIP and headless mode without --direct-ticks')
+    if released:
+        source = legacy.resolve()
+        if (not (transfer or benchmark) or source.name != 'transportation-galore_0.1.2.zip'
+                or hashlib.sha256(source.read_bytes()).hexdigest() !=
+                'e5c3e948086a0342ae77149ee153c9a27d2642fcf5413f55adf33d53c68ef1b8'):
+            raise ValueError('Expected the released 0.1.2 player ZIP for transfer upgrade or benchmark')
+        shutil.copyfile(archive, mods / archive.name)
+    elif legacy:
         # Keep the original ZIP and saves immutable; load only the built candidate.
         assert (benchmark or fixture.name in ('flume-migration.lua', 'courier-upgrade.lua', 'biter-upgrade.lua', 'brigade-conflict.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua')) and INFO['version'] != '0.1.1'
         old = legacy / mode
@@ -59,9 +70,10 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         shutil.copyfile(ROOT / 'tests/flume-spoil.lua', probe / 'data.lua')
     if fixture.name == 'courier-service.lua':
         shutil.copyfile(ROOT / 'tests/courier-fuel.lua', probe / 'data.lua')
-    if fixture.name.startswith('brigade-'):
+    if fixture.name.startswith('brigade-') or transfer:
         shutil.copyfile(ROOT / 'tests/brigade-scene.lua', probe / 'brigade-scene.lua')
-    if fixture.name in ('brigade-direct.lua', 'brigade-sort.lua', 'brigade-recovery.lua'):
+    if fixture.name in ('brigade-direct.lua', 'brigade-sort.lua', 'brigade-recovery.lua',
+                        'item-contacts.lua', 'flume-fleet.lua'):
         shutil.copyfile(ROOT / 'tests/brigade-fluid-data.lua', probe / 'data.lua')
     if fixture.name in ('flume-pump.lua', 'brigade-fluid.lua'):
         shutil.copyfile(fixture.with_name(fixture.stem + '-data.lua'), probe / 'data.lua')
@@ -135,19 +147,60 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         (probe / 'settings-final-fixes.lua').write_text(
             f"local s=data.raw['bool-setting']['tg-enable-{method}'];s.hidden=true;s.forced_value={str(value).lower()}")
 
+    if transfer:
+        # A prototype change triggers configuration even for same-version test builds.
+        profile = probe / 'profile.lua'
+        current = profile.read_text()
+        profile.write_text(current.replace(INFO['version'], '0.1.2'))
+        (mods / archive.name).unlink()
+        shutil.copyfile(source, mods / source.name)
+        phase('create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+        snapshot()
+        original = cold.rename(cold.with_name('rollback.zip'))
+        (mods / source.name).unlink()
+        shutil.copyfile(archive, mods / archive.name)
+        profile.write_text(current)
+        for state in ('enabled', 'hydraulic-flumes', 'mechanical-bucket-brigade'):
+            scene = case / f'{state}-input.zip'
+            shutil.copyfile(original, scene)
+            method = 'hydraulic-flumes' if state == 'enabled' else state
+            startup(method, state == 'enabled')
+            snapshot(state)
+            saved = cold.rename(cold.with_name(state + '.zip'))
+            if state != 'enabled':
+                phase(state + '-off', ['--test-save', saved, '--test-arg', 'off', '--test-ticks', '180'], 'TG_DELIVERED')
+                startup(method, True)
+            phase(state + '-resume', ['--test-save', saved, '--test-arg', 'resume', '--test-ticks', '1500'], 'TG_DELIVERED')
+        scene = case / 'split-input.zip'
+        shutil.copyfile(cold.with_name('enabled.zip'), scene)
+        snapshot('split')
+        split = cold.rename(cold.with_name('split.zip'))
+        for method in ('hydraulic-flumes', 'mechanical-bucket-brigade'):
+            scene = case / f'{method}-split.zip'
+            shutil.copyfile(split, scene)
+            startup(method, False)
+            snapshot(method + '-suspend')
+            startup(method, True)
+            saved = cold.rename(cold.with_name(method + '-suspended.zip'))
+            phase(method + '-restart', ['--test-save', saved, '--test-arg', 'resume', '--test-ticks', '1500'], 'TG_DELIVERED')
+        return
+
     if benchmark:
         profile = probe / 'profile.lua'
         current = profile.read_text()
         methods = ('mechanical-bucket-brigade', 'railway-postal-service', 'clockwork-couriers',
                    'cargo-biters', 'hydraulic-flumes', 'magnetic-freight-rails', 'quantum-exchange-chambers')
-        for state in ['disabled', 'empty', 'idle', 'active', *('off-' + m for m in methods)]:
-            (probe / 'case.lua').write_text(f"return '{state}'")
+        states = ['disabled', 'empty', 'idle', 'active', *('off-' + m for m in methods)]
+        if released:
+            states = ['disabled', 'empty', 'idle', 'circulating', 'active', 'off-hydraulic-flumes', 'off-mechanical-bucket-brigade']
+        for state in states:
+            (probe / 'case.lua').write_text(f"return {{name='{state}', direct={str(released).lower()}}}")
             (probe / 'settings-final-fixes.lua').write_text('\n'.join(
                 f"do local s=data.raw['bool-setting']['tg-enable-{m}'];s.hidden=true;"
                 f"s.forced_value={str(state not in ('disabled', 'off-' + m)).lower()} end" for m in methods))
             for package in (source, archive):
                 version = package.stem.split('_')[-1]
-                label = f'{version}-{state}'
+                label = f'{version}-{state}' if not released else ('released-' if package == source else 'candidate-') + state
                 profile.write_text(current.replace(INFO['version'], version))
                 (mods / (archive if package == source else source).name).unlink()
                 shutil.copyfile(package, mods / package.name)
@@ -233,6 +286,11 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
             raise RuntimeError('No graphical frames')
         return
     warm = snapshot()
+    if fixture.name == 'flumes.lua':
+        for tick in (229, 259, 289):
+            name = f'partial{tick}'
+            phase(name, ['--test-save', cold.with_name(name + '.zip'), '--test-arg', mode,
+                         '--test-ticks', '2600'], 'TG_DELIVERED')
     if fixture.name in ('brigade-fluid.lua', 'brigade-recovery.lua', 'courier-recovery.lua'):
         method = 'clockwork-couriers' if fixture.name == 'courier-recovery.lua' else 'mechanical-bucket-brigade'
         with ZipFile(cold) as save:
@@ -287,11 +345,13 @@ def main():
     parser.add_argument('--engines', type=Path,
                         default=Path.home() / '.local/share/factorio-engines' / VERSION)
     runs = parser.add_mutually_exclusive_group()
-    parser.add_argument('--legacy', type=Path, help='preserved 0.1.1 smoke directory for upgrades or benchmarks')
+    parser.add_argument('--legacy', type=Path, help='preserved 0.1.1 run directory or released 0.1.2 ZIP')
     runs.add_argument('--demo', action='store_true', help='use the graphical base client')
     runs.add_argument('--demo-space-age', action='store_true', help='use the graphical Space Age client')
     runs.add_argument('--direct-ticks', type=int, help='test a fresh scene without a mid-trip server save')
     args = parser.parse_args()
+    if args.legacy and args.legacy.resolve() == ROOT / f"{INFO['name']}_{INFO['version']}.zip":
+        parser.error('Store the preceding ZIP outside the build output path')
     root = Path(tempfile.mkdtemp(prefix='tg-smoke-'))
     print(root, flush=True)
     archive = build()

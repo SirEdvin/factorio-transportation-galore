@@ -50,7 +50,7 @@ local function loop(s,x,y,bent,advanced,fluid,period,queued)
   run(0,0);run(1,0)
   assert(#a.path==26)
   at('pipe',-1,1);at('pipe',-2,1)
-  assert(a.pump.add_fluid_segment_fluid(1,{name=fluid,amount=104})==104)
+  assert(a.pump.add_fluid_segment_fluid(1,{name=fluid,amount=150})==150)
   a.area={{x,y},{x+12,y+8}}
   return a
 end

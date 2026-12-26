@@ -38,7 +38,8 @@ local function loop(x)
     tile(x+8,y,8)
   end
   line.pipe=make('pipe',x-1,0)
-  assert(line.pipe.add_fluid_segment_fluid(1,{name='water',amount=116})==116)
+  make('pipe',x-2,0)
+  assert(line.pipe.add_fluid_segment_fluid(1,{name='water',amount=240})==240)
   return line
 end
 local function setup(s)
@@ -69,6 +70,13 @@ local function setup(s)
   storage.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=-1})
 end
 local function status(e,name) assert(e.custom_status.label[1]=='tg-flume.'..name,serpent.line(e.custom_status)) end
+local function meter(line,period,initial)
+  if line.pump.custom_status.label[1]~='tg-flume.flow' then return end
+  line.start=line.start or game.tick
+  local paid=(1+math.floor((game.tick-line.start)/period))*period/60
+  local amount=line.pipe.get_fluid_segment_fluid(1).amount
+  assert(math.abs(initial-amount-paid)<.00001,serpent.line{game.tick,line.start,initial,amount,paid})
+end
 local function warning(e,expected)
   local count=0
   for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
@@ -82,18 +90,22 @@ script.on_event(defines.events.on_tick,function(event)
   if t<2 or storage.done then return end
   if t==2 then setup(s) end
   local a,other=storage.a,storage.other
+  meter(other,24,240-96)
+  if t<=150 then meter(a,24,240-96)
+  elseif not storage.boat then meter(a,16,storage.remaining-8)
+  elseif storage.refilled then meter(a,12,140-96) end
   if t==150 then
     status(a.pump,'flow');status(other.pump,'flow');status(storage.b,'dry-lubricant')
     local reach=s.find_entity('tg-flume-entrance',{6.5,2.5}).custom_status.label
     assert(reach[1]=='tg-flume.reach' and tonumber(reach[3])==3,serpent.line(reach))
-    assert(a.pipe.get_fluid_segment_fluid(1).amount==20)
+    storage.remaining=a.pipe.get_fluid_segment_fluid(1).amount;a.start=nil
     assert(a.cut.destroy{raise_destroy=true});status(a.pump,'open')
     tile(6,-2,4)
     assert(a.pump.destroy{raise_destroy=true})
     a.pump,a.reserve=tile(0,0,0,'advanced-pump',{target=2})
   elseif t==270 then
     status(a.pump,'flow')
-    assert(a.pipe.get_fluid_segment_fluid(1).amount==12)
+    assert(a.start)
     assert(a.src.insert{name=ore,count=30}==30 and a.reserve.insert{name=crate,count=1}==1)
   end
   if t<=270 then return end
@@ -103,9 +115,10 @@ script.on_event(defines.events.on_tick,function(event)
   end
   if not b then assert(t<340);return end
   assert(b.get_item_count(crate)==1 and a.src.get_item_count(ore)+b.get_item_count(ore)+a.dst.get_item_count(ore)==30)
-  status(other.pump,'flow');assert(other.pipe.get_fluid_segment_fluid(1).amount==20)
+  status(other.pump,'flow')
   if not storage.boat and b.position.x>2.65 and b.position.x<3.4 then
     storage.boat,storage.x=b,b.position.x
+    storage.remaining=a.pipe.get_fluid_segment_fluid(1).amount;a.start=nil
     assert(a.gate.get_signal({type='virtual',name='signal-S'},defines.wire_connector_id.circuit_red)==-1)
     tile(5,-4,8);tile(5,-3,8);status(a.pump,'conflict')
     assert(storage.b.destroy{raise_destroy=true});status(a.pump,'mixed')
@@ -117,7 +130,7 @@ script.on_event(defines.events.on_tick,function(event)
     if not storage.refilled then
       assert(b.position.x==storage.x and b.get_item_count(ore)==30)
       local supply=a.pipe.get_fluid_segment_fluid(1)
-      assert(supply.name=='water' and supply.amount==12)
+      assert(supply.name=='water' and supply.amount==storage.remaining)
       if not storage.saved and t>storage.when+60 and a.pump.custom_status.label[1]=='tg-flume.wrong' then
         storage.saved=t
         if game.is_multiplayer() then game.server_save('tg') else game.auto_save('changeover') end
@@ -125,8 +138,8 @@ script.on_event(defines.events.on_tick,function(event)
       elseif cold then
         check();assert(t==storage.saved+1);status(a.pump,'wrong')
         warning(a.pump,1)
-        assert(a.pipe.remove_fluid_segment_fluid(1,12).amount==12)
-        assert(a.pipe.add_fluid_segment_fluid(1,{name='lubricant',amount=110})==110)
+        assert(a.pipe.remove_fluid_segment_fluid(1,storage.remaining).amount==storage.remaining)
+        assert(a.pipe.add_fluid_segment_fluid(1,{name='lubricant',amount=140})==140)
         storage.refilled=t;log('TG_COLD '..t..' x='..storage.x)
       elseif storage.saved then
         -- Client autosaves are queued. Record the last simulated tick, not the request.
@@ -149,7 +162,7 @@ script.on_event(defines.events.on_tick,function(event)
       assert(storage.covered and a.dst.get_item_count('iron-plate')==96 and second.get_item_count()==1)
       assert(storage.release and t>storage.release)
       warning(a.gate,0)
-      assert(a.pipe.get_fluid_segment_fluid(1).amount==14);status(a.pump,'flow')
+      assert(a.start);status(a.pump,'flow')
       assert(other.src.get_item_count(crate)==0 and other.src.get_item_count(ore)==0)
       storage.done=true;log('TG_DELIVERED loaded changeover');script.finish_test(true)
     end

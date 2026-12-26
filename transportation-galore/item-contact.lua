@@ -1,24 +1,37 @@
--- Resolve the exact building and current port at contact, never a nearby substitute.
+-- Inventory numbers alias across classes. Establish the role before opening a slot.
 local inv=defines.inventory
-local kinds={'container','logistic-container','assembling-machine','furnace'}
-local with_tanks={table.unpack(kinds)}
-with_tanks[#with_tanks+1]='storage-tank'
-return function(owner,pos,pick,liquid)
-  local target
-  for _,e in pairs(owner.surface.find_entities_filtered{position=pos,type=liquid and with_tanks or kinds,force=owner.force}) do
-    if e.operable and not e.to_be_deconstructed() and not e.name:match('^tg%-') and
-      (liquid or not e.has_flag(pick and 'no-automated-item-removal' or 'no-automated-item-insertion')) then
-      if target then return end
-      target=e
+local function inspect(e,pick,liquid)
+  local p=e.prototype
+  if not p.is_building or not p.selectable_in_game or e.name:match('^tg%-')
+    or not e.operable or e.to_be_deconstructed() then return end
+  local items=not e.has_flag(pick and 'no-automated-item-removal' or 'no-automated-item-insertion')
+  local role=e.get_inventory_name(inv.chest)
+  if role=='chest' or role=='linked_container_main' then
+    if items then return e.get_inventory(inv[role]) end
+    return
+  end
+  local port,recipe,quality
+  if e.get_inventory_name(inv.crafter_input)=='crafter_input' then
+    recipe,quality=e.get_recipe()
+    -- Automatic recipes (furnaces) expose their input before choosing a recipe.
+    if not recipe and p.fluid_boxes_off_when_no_fluid_recipe~=nil then return end
+    local key=pick and 'crafter_output' or 'crafter_input'
+    if items and e.get_inventory_name(inv[key])==key then
+      port=e.get_inventory(inv[key])
+      if port and (#port==0 or pick and port~=e.get_output_inventory()) then port=nil end
     end
   end
-  if not target then return end
-  if target.type=='storage-tank' then return target end
-  local items=not target.has_flag(pick and 'no-automated-item-removal' or 'no-automated-item-insertion')
-  if target.type=='container' or target.type=='logistic-container' then
-    return target,items and target.get_inventory(inv.chest)
+  return port,recipe,quality,liquid and liquid(e,recipe,pick)
+end
+
+return function(owner,pos,pick,liquid)
+  local target,inventory,recipe,quality
+  for _,e in pairs(owner.surface.find_entities_filtered{position=pos,force=owner.force}) do
+    local port,r,q,fluid=inspect(e,pick,liquid)
+    if port or fluid then
+      if target then return end
+      target,inventory,recipe,quality=e,port,r,q
+    end
   end
-  local recipe,quality=target.get_recipe()
-  if target.type=='assembling-machine' and not recipe then return end
-  return target,items and target.get_inventory(pick and inv.crafter_output or inv.crafter_input),recipe,quality
+  return target,inventory,recipe,quality
 end

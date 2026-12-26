@@ -196,7 +196,7 @@ The arm, station and junction SHALL each have a complete, distinct silhouette in
 - **THEN** their placed appearance, reach, routing, circuit connections and loaded and empty exchange animations remain unchanged
 
 ### Requirement: Independent direct crane contacts
-An ordinary arm SHALL support a player-selected pickup tile and drop tile independently within a six-tile radius of its pivot, including diagonals. Each configured end SHALL replace only that peer connection. No endpoint station SHALL be needed. Contacts MUST respect force, surface, authorization, live target, direction of transfer and available capacity.
+An ordinary arm SHALL support a player-selected pickup tile and drop tile independently within a six-tile radius of its pivot, including diagonals. Each configured end SHALL replace only that peer connection. No endpoint station SHALL be needed. Selection and transfer MUST identify compatible external storage, product outputs and ingredient inputs by capability, not entity type. Respect force, surface, authorization, live target, direction and capacity.
 
 #### Scenario: Reach two machines
 - **WHEN** the player selects a diagonal machine output and a legal recipe input within reach, with other buildings under the swing
@@ -213,8 +213,18 @@ An ordinary arm SHALL support a player-selected pickup tile and drop tile indepe
 - **THEN** only an actual compatible acceptance by the intended live endpoint counts, a partial transfer retains its remainder and no replacement receives a stale delivery
 - **AND** a save during the swing or after acceptance resumes with one owner, one payment and no replay
 
+#### Scenario: Serve a compatible building not listed by type
+- **WHEN** a player selects ordinary, logistic, infinity, linked or compatible modded storage or a working machine at a valid tile
+- **THEN** selection and operation agree about available port roles; a temporarily empty or full endpoint remains selectable but pays for no futile new swing
+- **AND** legal deposits and removals preserve native metadata and shared inventory counts; neither an overlapping character nor an unrelated helper becomes a contact
+
+#### Scenario: Protect other inventory roles
+- **WHEN** another inventory has the same numeric position as a storage or machine slot, automation is forbidden in one direction, or a target becomes inoperable during a swing
+- **THEN** the arm never touches personal stock, private freight, modules or fuel, takes no ingredients, never fills a product slot and respects each automation prohibition separately
+- **AND** restoring a legal port allows a new booking without replaying the refused swing
+
 ### Requirement: Universal item and liquid buckets
-Each intrinsic bucket SHALL carry at most one compatible item stack or one finite batch of one fluid. The same arm, relay, splitter and merger SHALL handle successive loads of either kind without barrels or specialization. Direct ends SHALL draw from tanks or machine outputs and pour into compatible tanks or machine inputs. Existing buffered item stations SHALL NOT accept liquid.
+Each bucket SHALL carry at most one compatible stack or one finite batch of one fluid. The same arm, relay, splitter and merger SHALL handle successive loads of either kind without barrels or specialization. Direct ends SHALL use port capabilities, not entity types: draw only from storage or outputs and pour only into compatible storage or inputs. Manual recovery SHALL require compatible storage. Buffered item stations SHALL NOT accept liquid.
 
 #### Scenario: Alternate kinds across a shared line
 - **WHEN** a source continuously offers both products and a filtered line has suitable receiving buildings
@@ -235,3 +245,20 @@ Each intrinsic bucket SHALL carry at most one compatible item stack or one finit
 - **WHEN** a mod that defines a carried fluid is removed and the save is reopened
 - **THEN** the batch remains in custody without a pour, including if the arm is mined; restoring the fluid allows the original amount and temperature to be delivered or recovered once
 - **AND** clearing or deleting the surface removes its recovery records without accessing destroyed buckets or affecting other surfaces
+
+#### Scenario: Identify a real storage port
+- **WHEN** a compatible modded storage building, ordinary pipe, unverified mixed-direction port and a machine with filtered inputs and outputs are considered for direct contact or recovery
+- **THEN** verified storage works in both directions and for authorized recovery; a mere fluid connection or uncertain role is not storage, and machines accept only legal direct operations for the current recipe
+- **AND** a changed port, recipe, filter or temperature constraint at contact cannot divert, discard or duplicate the load; a partial recovery retains the exact balance for a reachable authorized retry
+
+### Requirement: Capability checks across the brigade lifecycle
+Direct contact selection SHALL preserve relative blueprint positions and existing circuit routing without copying live ownership. Capability checks SHALL be local to selection, endpoint demand, contact or recovery, never a recurring scan of all buildings or sleeping relays.
+
+#### Scenario: Rebuild and interrupt a mixed route
+- **WHEN** robots rebuild a rotated or mirrored plan beside different eligible storage and a wired splitter, then a booked target is marked, replaced or disabled across a reload
+- **THEN** only the selected live ports and allowed branch receive new loads, the replacement cannot inherit an old swing, and any outstanding batch remains with one owner
+- **AND** disabling the brigade suspends transfer without preventing recovery or stopping flumes; re-enabling permits a safe retry
+
+#### Scenario: Compare idle and active contacts
+- **WHEN** a matched factory is measured with the brigade disabled, unbuilt, built idle and operating against storage and machines
+- **THEN** unbuilt and idle cost stays within baseline variation and active contacts maintain the normal stroke cadence without polling unrelated entities

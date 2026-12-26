@@ -84,6 +84,15 @@ for role in ('scoop','rollers'):
 bed = canvas()
 bed.paste(read('bed').crop((32,32,96,96)).convert('RGB'),(32,32))
 bed.save(out/'bed.png')
+paint = read('flow-paint')
+read('parked-sluice').save(out/'parked-sluice.png')
+for name,base,turns,offset in [('dry-bed',bed,[0],12), ('dry-bend',corner,[0],17),
+                               ('dry-return',corner,[1],17), ('dry-fork',bed,[0,1],18)]:
+    marked = base.copy()
+    for turn in turns:
+        marked.alpha_composite(ImageChops.offset(paint,0,-offset).rotate(-90*turn))
+    assert marked.getbbox() == base.getbbox()
+    marked.save(out/(name+'.png'))
 rim = canvas()
 rim.paste(read('rim').crop((32,28,44,92)),(32,32))
 rim = shade(rim,4,0)
