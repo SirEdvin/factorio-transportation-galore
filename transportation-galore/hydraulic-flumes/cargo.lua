@@ -1,13 +1,14 @@
 local view=require('hydraulic-flumes.display')
 local contact=require('item-contact')
 local cfg=require('hydraulic-flumes.settings')
+local circuit=require('hydraulic-flumes.circuit')
 local cargo={}
 local wood,steel='tg-flume-crate','tg-flume-steel-crate'
 local capacity={[wood]=48,[steel]=96}
 local chest=defines.inventory.chest
 
-function cargo.helper(n,role)
-  local e=assert(n.surface.create_entity{name='tg-flume-'..role,position={n.x,n.y},force=n.entity.force,
+function cargo.helper(n,role,direction)
+  local e=assert(n.surface.create_entity{name='tg-flume-'..role,position={n.x,n.y},force=n.entity.force,direction=direction,
     create_build_effect_smoke=false})
   e.operable,e.destructible,e.minable_flag=false,false,false
   return e
@@ -68,8 +69,12 @@ function cargo.retire(n)
 end
 
 local dx,dy={[0]=0,1,0,-1},{[0]=-1,0,1,0}
-local function matches(f,s)
-  return not f or f.name==s.name and (not f.quality or s.quality.name==f.quality)
+local function matches(filters,deny,s)
+  if not filters then return true end
+  for _,f in pairs(filters) do
+    if f.name==s.name and (not f.quality or s.quality.name==f.quality) then return not deny end
+  end
+  return deny
 end
 function cargo.service(n)
   local boat,c,g=n.boat,n.cfg,n.group
@@ -80,12 +85,13 @@ function cargo.service(n)
   local d=cfg.side(n)
   local _,port=contact(n,{n.x+dx[d],n.y+dy[d]},pick)
   if not port then return end
-  if not pick then return matches(c.filter,boat.slot) and port.transfer_from_stack(boat.slot)>0 end
+  local filters=circuit.filters(n)
+  if not pick then return matches(filters,c.deny,boat.slot) and port.transfer_from_stack(boat.slot)>0 end
   local limit=capacity[boat.inv[1].name]
   local last=port.supports_bar() and port.get_bar()-1 or #port
   for i=1,last do
     local s=port[i]
-    if s.valid_for_read and not capacity[s.name] and matches(c.filter,s) then
+    if s.valid_for_read and not capacity[s.name] and matches(filters,c.deny,s) then
       local count=batch(s,limit)
       if count and boat.slot.transfer_stack(s,count) then break end
       n.refused=true

@@ -13,7 +13,8 @@ roles['tg-flume-advanced-pump']='pump'
 for _,role in ipairs{'pump','channel','sluice','entrance','exit'} do roles['tg-flume-'..role]=role end
 local private={['tg-flume-float']=true,['tg-flume-motor']=true,['tg-flume-reserve']=true,['tg-flume-salvage']=true}
 private['tg-flume-port']=true
-local listen,watching
+private['tg-flume-inlet']=true
+local listen,watching,viewing
 local function beat()
   local state=storage.flumes
   traffic.move()
@@ -42,6 +43,11 @@ listen=function()
   if not state then return end
   local p=enabled and (next(state.pumps)~=nil or next(state.expiry)~=nil or next(state.moving)~=nil)
   if watching~=p then watching=p; script.on_nth_tick(2,p and beat or nil) end
+  local open=state.views and next(state.views)~=nil
+  if open~=viewing then
+    viewing=open
+    script.on_nth_tick(12,open and function() ui.refresh();listen() end or nil)
+  end
 end
 
 -- A tank flips to keep its pipe connected; its current must still follow the loop.
@@ -49,6 +55,10 @@ end
 local function orient(n)
   local reverse=n.role=='pump' and n.reflected
   n.dir=(n.entity.direction/4+(reverse and 2 or 0))%4
+  if n.role=='pump' then
+    if not n.inlet or not n.inlet.valid then n.inlet=cargo.helper(n,'inlet',n.entity.direction)
+    else n.inlet.direction=n.entity.direction end
+  end
 end
 local function transform(role,tags)
   if role=='channel' then
@@ -88,7 +98,7 @@ local function build(event)
   orient(n)
   local tag=tags.tg_flume
   n.cfg=cfg.read(n,source and source.cfg or tag)
-  e.operable=false
+  e.operable=enabled
   if role=='pump' then
     n.advanced=e.name=='tg-flume-advanced-pump'
     cargo.reserve(n)
@@ -114,6 +124,7 @@ local function remove(n,buffer,relocating)
   for index,v in pairs(state.views) do if v.node==n then ui.close(index) end end
   if n.motor then
     circuit.remove(n)
+    if n.inlet and n.inlet.valid then n.inlet.destroy() end
     if n.motor.valid then n.motor.destroy() end
   end
   if n.surface.valid then
@@ -150,6 +161,7 @@ local function configure()
   for id,n in pairs(state.nodes) do
     if n.entity.valid then
       n.force=n.entity.force
+      n.entity.operable=enabled
       orient(n)
       n.cfg=cfg.read(n,n.cfg)
       if n.motor then cargo.reserve(n);circuit.bind(n,cargo.helper) end
@@ -160,6 +172,7 @@ local function configure()
     else
       state.nodes[id],state.regs[n.reg]=nil,nil
       circuit.remove(n)
+      if n.inlet and n.inlet.valid then n.inlet.destroy() end
       if n.surface.valid then
         cargo.rescue(n,nil,n.reserve and n.inv)
         if n.reserve and n.reserve.valid then n.reserve.destroy() end
@@ -259,8 +272,11 @@ register(ev.on_entity_settings_pasted,function(event)
   dst.cfg=cfg.read(dst,src.cfg)
   view.section(dst)
 end)
-script.on_event('tg-open-flume-pump',ui.open)
-register(ev.on_gui_click,ui.click)
+register(ev.on_gui_opened,ui.open)
+for _,event in ipairs{ev.on_gui_click,ev.on_gui_checked_state_changed,ev.on_gui_switch_state_changed,
+    ev.on_gui_selection_state_changed,ev.on_gui_elem_changed,ev.on_gui_text_changed} do
+  register(event,ui.edit)
+end
 register(ev.on_player_changed_position,ui.moved)
 for _,event in ipairs{ev.on_gui_closed,ev.on_player_changed_force,ev.on_player_changed_surface,
     ev.on_player_left_game,ev.on_player_removed,ev.on_player_died} do
@@ -269,7 +285,7 @@ end
 local function blueprint(e,plan,index)
   local n=e.unit_number and storage.flumes.nodes[e.unit_number]
   if n and n.reflected then plan.set_blueprint_entity_tag(index,'tg_flume_reflected',true) end
-  if n and (n.motor or n.cfg.service) then
+  if n and (n.motor or n.cfg.side) then
     local tag=cfg.read(n,n.cfg)
     tag.mode=n.mode
     plan.set_blueprint_entity_tag(index,'tg_flume',tag)

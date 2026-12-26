@@ -60,7 +60,13 @@ local function reconcile(a)
     assert(e.get_item_count(a.hull)==1)
     total=total+e.get_item_count(a.item)
   end
-  assert(total==a.fed and not a.pump.get_fluid_segment_fluid(1))
+  assert(total==a.fed and #a.pipes==5)
+  local used=a.supplied-a.pump.get_fluid_segment_fluid(1).amount-832
+  if a.initial_use then
+    local elapsed=(game.tick-a.start)/60
+    assert(math.abs(used-a.initial_use-elapsed)<.001,serpent.line{a.id,used,a.initial_use,elapsed})
+    log('TG_METER '..a.id..' prime=832 used='..(used-a.initial_use)..' seconds='..elapsed)
+  else a.initial_use=used end
   assert(a.grid.energy>0)
   return a.grid.energy+a.motor.energy
 end
@@ -68,11 +74,15 @@ local function measure(a,t)
   if t==370 then
     assert(not a.pump.get_fluid_segment_fluid(1))
     assert(a.pump.add_fluid_segment_fluid(1,{name=a.fluid,amount=416})==416)
+    a.supplied=832
+  elseif t==371 or t%3000==0 and not a.done then
+    assert(a.pipes[5].add_fluid_segment_fluid(1,{name=a.fluid,amount=50})==50)
+    a.supplied=a.supplied+50
   end
   if t<800 or a.done then return end
   if t==800 then
-    assert(not a.pump.get_fluid_segment_fluid(1))
-    for _,pipe in pairs(a.pipes) do assert(pipe.destroy()) end
+    local remaining=a.pump.get_fluid_segment_fluid(1).amount
+    assert(remaining>0 and remaining<50)
     assert(a.reserve.insert{name=a.hull,count=52}==52)
   end
   local stock=a.src.get_item_count(a.item)

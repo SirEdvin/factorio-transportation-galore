@@ -14,11 +14,21 @@ script.on_init(function()
 end)
 local function shape(e,angle,rims)
   local n,bed,trim=0,0,0
+  local expected,dir='bed',e.direction/16
+  if e.name=='tg-flume-sluice' then expected='dry-fork'
+  elseif e.name=='tg-flume-channel' then
+    expected=angle and (angle==dir and 'dry-bend' or 'dry-return') or 'dry-bed'
+  else dir=0 end
   for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
+    assert(o.type~='text')
     if o.type=='sprite' and o.target.entity==e then
+      assert(not o.sprite:match('mark') and not o.sprite:match('arrow') and o.sprite~='tg-flume-sluice-vertical')
+      if o.render_layer=='floor' then
+        assert(o.sprite=='tg-flume-'..expected and o.orientation==(angle or dir),serpent.line{expected,angle,dir,o.sprite,o.orientation})
+        bed=bed+1
+      end
+      assert(o.sprite~='tg-flume-outlet' and o.render_layer~='floor-mechanics')
       if o.sprite=='tg-flume-rim' then n=n+1 end
-      if o.sprite=='tg-flume-bed' then assert(not angle);bed=bed+1 end
-      if o.sprite=='tg-flume-elbow-bed' then assert(o.orientation==angle);bed=bed+1 end
       if o.sprite=='tg-flume-elbow' then assert(o.orientation==angle);trim=trim+1 end
     end
   end

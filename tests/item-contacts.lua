@@ -1,24 +1,7 @@
 -- Exercise native ports before connecting them to either scheduler.
 local check=require('profile')
 local inv=defines.inventory
-local kinds={'container','logistic-container','assembling-machine','furnace'}
-local function resolve(owner,pos,pick)
-  local target
-  for _,e in pairs(owner.surface.find_entities_filtered{position=pos,type=kinds,force=owner.force}) do
-    if e.operable and not e.to_be_deconstructed() and not e.name:match('^tg%-') and
-      not e.has_flag(pick and 'no-automated-item-removal' or 'no-automated-item-insertion') then
-      if target then return end
-      target=e
-    end
-  end
-  if not target then return end
-  if target.type=='container' or target.type=='logistic-container' then
-    return target,target.get_inventory(inv.chest)
-  end
-  local recipe,quality=target.get_recipe()
-  if target.type=='assembling-machine' and not recipe then return end
-  return target,target.get_inventory(pick and inv.crafter_output or inv.crafter_input),recipe,quality
-end
+local resolve=require('__transportation-galore__.item-contact')
 local function book(owner,pos,pick)
   local e,port,recipe,quality=resolve(owner,pos,pick)
   if port then return {e=e,pos=pos,pick=pick,recipe=recipe,quality=quality} end
@@ -87,7 +70,19 @@ local function exercise(s,float)
   assert(foreign.insert{name=plate,count=1}==1 and not book(owner,foreign.position,true))
   local overlap=at('iron-chest',1.5)
   assert(not book(owner,chest.position,false));overlap.destroy()
+  for _,name in ipairs{'probe-removal','probe-insertion','passive-provider-chest','infinity-chest','linked-chest','probe-stock'} do
+    local target=at(name,12.5)
+    local take,put=book(owner,target.position,true),book(owner,target.position,false)
+    assert((take~=nil)==(name~='probe-removal') and (put~=nil)==(name~='probe-insertion'),name)
+    target.operable=false;assert(not book(owner,target.position,false));target.destroy()
+  end
+  for _,name in ipairs{'character','beacon','burner-inserter','lab','tg-brigade-bucket','tg-flume-reserve','pipe'} do
+    local target=at(name,12.5)
+    assert(not book(owner,target.position,true) and not book(owner,target.position,false),name)
+    target.destroy()
+  end
   local a=at('assembling-machine-2',4.5)
+  assert(not book(owner,a.position,false) and not book(owner,a.position,true))
   a.set_recipe('iron-gear-wheel')
   local old=book(owner,a.position,false);assert(old)
   a.set_recipe('iron-stick') -- same ingredient, different recipe

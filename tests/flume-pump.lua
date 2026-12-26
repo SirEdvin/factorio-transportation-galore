@@ -29,6 +29,9 @@ local function setup(s)
   at('electric-energy-interface',-6,4);at('substation',-2,4)
   local p=at('tg-flume-pump',2,0);storage.p=p
   storage.pipe=at('pipe',1,0)
+  storage.right=at('pipe',3,0)
+  assert(storage.right.add_fluid_segment_fluid(1,{name='lubricant',amount=82})==82)
+  storage.inlet=at('tg-flume-inlet',2,0)
   assert(p.add_fluid_segment_fluid(1,{name='water',amount=80})==80)
   local reserve=at('tg-probe-reserve',2,0);storage.reserve=reserve
   reserve.operable,reserve.destructible,reserve.minable_flag=false,false,false
@@ -70,6 +73,9 @@ local function setup(s)
 end
 local function inspect()
   local p,pipe=storage.p,storage.pipe
+  assert(storage.inlet.get_fluid_segment_id(1)==storage.right.get_fluid_segment_id(1))
+  assert(storage.inlet.get_fluid_segment_id(1)~=p.get_fluid_segment_id(1))
+  assert(storage.inlet.get_fluid_segment_fluid(1).amount==82)
   assert(p.get_fluid_segment_id(1)==pipe.get_fluid_segment_id(1) and pipe.get_fluid_segment_fluid(1).amount==80)
   assert(p.get_signal(tSignal,red,green)==7 and storage.pole.get_signal(tSignal,green)==0)
   local signals=storage.pole.get_signals(green) or {}

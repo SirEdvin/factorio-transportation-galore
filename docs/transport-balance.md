@@ -368,7 +368,8 @@ external inserters. Both editions gave the same bills.
   (104 crafts of two, one spare) and 52 crates (26 crafts of two).
   The standard pump costs 203 iron. At 100 tiles, 30/s needs
   1,150 belt iron; the standard water loop uses 30% of that. At 45 or 60/s
-  use two belts (2,300). Prime once with 832 water or lubricant. For a
+  use two belts (2,300). Prime with 832 water or lubricant and replenish
+  one unit per second per circulating pump, even without crates. For a
   lubricant line fed from an existing supply, omit the 7-iron offshore pump.
 - Four rails take two steel and two gears. Whole rail crafts add two spare
   rails (7 iron) to either bill. On a working robot grid with spare capacity,

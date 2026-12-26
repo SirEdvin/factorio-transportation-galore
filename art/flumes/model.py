@@ -63,6 +63,42 @@ def render(role, frame=None):
         kit.b.data.objects.remove(obj, do_unlink=True)
 
 
+# Painted into the bed at packing time, not a marker above the water.
+start('flow-paint')
+paint = worn('Traffic yellow', (.86,.51,.002))
+ramp = paint.node_tree.nodes.get('Color Ramp').color_ramp
+ramp.elements[0].color = (.69,.35,.001,1)
+paint.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = .02
+for mat,w,tip,heel,z in [(black,.218,.14,-.035,0),(paint,.184,.104,.005,.005)]:
+    outline = [(-w,tip-.114),(0,tip),(w,tip-.114),(w,heel-.114),(0,heel),(-w,heel-.114)]
+    mesh = kit.b.data.meshes.new(mat.name)
+    mesh.from_pydata([(x,y,z) for x,y in outline],[],[(5,4,3,2,1,0)])
+    obj = kit.b.data.objects.new(mat.name,mesh)
+    scene.collection.objects.link(obj)
+    obj.parent = kit.root
+    mesh.materials.append(mat)
+scene.view_settings.look = 'None'
+scene.view_settings.view_transform = 'Standard'
+render('flow-paint')
+scene.view_settings.view_transform = 'AgX'
+scene.view_settings.look = 'AgX - Medium High Contrast'
+
+# Park the blade against the closed bank while both outlets are exposed.
+start('parked-sluice')
+box((-.39,0,.048),(.21,.98,.12),iron)
+box((-.39,0,.117),(.16,.76,.045),yellow)
+for y in (-.12,.12):
+    box((-.39,y,.143),(.17,.067,.028),rail)
+for y,mat in ((.27,red),(-.27,green)):
+    drum(-.39,y,.135,.064,.106,steel)
+    drum(-.39,y,.199,.055,.073,mat)
+drum(.365,.337,.01,.095,.138,rail)
+drum(.365,.337,.105,.047,.085,steel,sides=6)
+render('parked-sluice')
+if 'paint-only' in sys.argv:
+    sys.exit(0)
+
+
 def elbow(r,a,z):
     return .5-r*m.cos(a),.5-r*m.sin(a),z
 

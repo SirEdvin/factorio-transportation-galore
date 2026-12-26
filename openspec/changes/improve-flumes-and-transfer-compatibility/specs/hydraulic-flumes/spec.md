@@ -88,16 +88,17 @@ Players SHALL be able to identify direction, loaded versus empty crates, sluice 
 
 #### Scenario: Diagnose the stoppage
 - **WHEN** a queue at a forced blocked exit is followed by a power cut and restoration
-- **THEN** the player sees flowing fluid beneath the queue, then still fluid and a power indication, then renewed flow with the queue still present until space opens; no floating status sentences or built direction arrows appear even in Alt-mode
+- **THEN** the player sees flowing fluid beneath the queue, then still fluid and a power indication, then renewed flow with the queue still present until space opens; no world text, floating arrows or permanent arrow trails appear even in Alt-mode
 
 #### Scenario: Inspect a dry bend
 - **WHEN** a player previews a channel, places it and inspects a dry bend or a sluice
-- **THEN** preview cues disappear on construction, a recessed feature in the bed identifies the downstream outlet without selection until the section fills, selection identifies outlets and faults without color alone, and working currents, crate contents and gate movement remain visible without overlays
+- **THEN** preview cues disappear on construction and a simple yellow belt-style arrow painted on the exposed bed points downstream on straights, bends and merges, with one arrow per sluice outlet
+- **AND** selection identifies outlets and faults without color alone, and working currents, crate contents and gate movement remain visible without overlays
 
 #### Scenario: Walk behind a working channel on screen
 - **WHEN** a character overlaps the image of a dry or running straight, bend, merge, pump, service fitting, sluice, crossing mouth or passing full crate in any orientation
 - **THEN** flume parts, moving fluid and freight do not paint over the character; cargo remains legible outside the overlap and disappears correctly under covers
-- **AND** at normal zoom with Alt off, partially filled and dry outlets are recognizable without arrow trails or text; full channels show the current instead, with no change to walking or collision
+- **AND** at normal zoom with Alt off beside a vanilla transport belt, the bed arrows remain legible on dry and partially filled sections without selection; full sections hide them even when stopped, with no change to walking or collision
 
 ## ADDED Requirements
 

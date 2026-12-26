@@ -15,6 +15,34 @@ script.on_event(defines.events.on_tick,function(event)
   local s=game.surfaces[1]
   if event.tick==2 then
     profile()
+    for i,name in ipairs{'tg-flume-pump','tg-flume-advanced-pump'} do
+      for d=0,3 do
+        local x,y=6*i+.5,6*d+10.5
+        local function at(kind,a,b) return assert(s.create_entity{name=kind,position={x+a,y+b},direction=4*d,force='player',raise_built=true}) end
+        local dx,dy=({1,0,-1,0})[d+1],({0,1,0,-1})[d+1]
+        local l,r=at('pipe',-dx,-dy),at('pipe',dx,dy)
+        assert(r.add_fluid_segment_fluid(1,{name='lubricant',amount=70})==70)
+        local p=at(name,0,0)
+        local h=assert(s.find_entity('tg-flume-inlet',p.position))
+        local function id(e) return e.get_fluid_segment_id(1) end
+        assert(id(l)==id(p) and id(r)==id(h) and id(l)~=id(r))
+        assert(l.add_fluid_segment_fluid(1,{name='water',amount=80})==80)
+        assert(take(h,'water',1)==0 and take(p,'water',1)==1 and take(h,'lubricant',1)==1)
+        local function update()
+          assert(p.order_deconstruction(p.force));p.cancel_deconstruction(p.force)
+        end
+        assert(p.rotate() and p.direction==(4*d+4)%16);update()
+        assert(id(h)~=id(l) and id(h)~=id(r) and id(p)~=id(l) and id(p)~=id(r))
+        assert(p.rotate{reverse=true});update()
+        assert(id(p)==id(l) and id(h)==id(r))
+        assert(r.get_fluid_segment_fluid(1).amount==69 and l.get_fluid_segment_fluid(1).amount==79)
+        assert(take(h,'lubricant',100)==69 and r.add_fluid_segment_fluid(1,{name='water',amount=28})==28)
+        assert(take(p,'water',79)==79 and take(h,'water',28)==28)
+        assert(p.flip{horizontal=true});update()
+        assert(id(h)~=id(p) and ((id(h)==id(l) and id(p)==id(r)) or (id(h)==id(r) and id(p)==id(l))))
+        assert(p.destroy{raise_destroy=true} and not h.valid)
+      end
+    end
     storage.pump=assert(s.create_entity{name='tg-flume-pump',position={4.5,4.5},direction=4,force='player',raise_built=true})
     storage.pipe=assert(s.create_entity{name='pipe',position={4.5,3.5},force='player'})
     assert(storage.pump.get_fluid_segment_id(1)==storage.pipe.get_fluid_segment_id(1))

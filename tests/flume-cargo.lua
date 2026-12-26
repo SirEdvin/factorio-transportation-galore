@@ -35,7 +35,7 @@ local function setup(s)
     storage[offset==0 and 'reserve' or y==7 and 'spare' or 'fleet']=inv
     if offset==0 then storage.pump=pump end
     local feed=at('pipe',left-.5,y+1.5)
-    assert(feed.add_fluid_segment_fluid(1,{name='water',amount=80})==80)
+    assert(feed.add_fluid_segment_fluid(1,{name='water',amount=180})==180)
   end
   storage.mixed=at('steel-chest',-16.5,-.5);storage.sink=at('steel-chest',-10.5,-.5)
   storage.extra=at('steel-chest',1.5,6.5);storage.endpoint=at('steel-chest',7.5,6.5)

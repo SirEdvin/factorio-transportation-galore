@@ -92,6 +92,13 @@ script.on_event(defines.events.on_tick,function(event)
   assert(count==233 and (bend or t>1 and enabled))
   assert(storage.stop.valid and storage.stop.direction==4)
   assert(#s.find_entities_filtered{name='tg-flume-salvage'}==2)
+  -- The old fixture holds exactly the prime. Retain its paid bend, then fund new steps.
+  if enabled and t==(client and 1 or 90) then
+    local pipe=assert(s.find_entity('pipe',{-.5,1.5}))
+    assert(not pipe.get_fluid_segment_fluid(1))
+    if not client then assert(storage.pump.custom_status.label[1]=='tg-flume.starved') end
+    assert(pipe.add_fluid_segment_fluid(1,{name='water',amount=30})==30)
+  end
   if client then
     local p=game.connected_players[1]
     if t>=60 and p and not storage.marked then

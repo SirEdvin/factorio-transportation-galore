@@ -1,4 +1,4 @@
-local resolve = require('item-contact')
+local resolve = require('mechanical-bucket-brigade.contact').resolve
 local cfg = require('mechanical-bucket-brigade.settings')
 local display = require('mechanical-bucket-brigade.display')
 local ports = require('mechanical-bucket-brigade.ports')
@@ -63,7 +63,7 @@ local function grid(p,v)
     local offset = cfg.offset(n,x,y)
     local label,tip = '',string.format('%+.1f, %+.1f',x,y)
     if offset then
-      local e = resolve(n.entity,cfg.tile(n,offset),v.key=='pick',true)
+      local e = resolve(n.entity,cfg.tile(n,offset),v.key=='pick')
       if e then label='•';tip={'',e.localised_name,'  ',tip} end
       for _,key in ipairs{'pick','drop'} do
         local t = v.draft[key]

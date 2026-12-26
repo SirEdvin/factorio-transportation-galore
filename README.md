@@ -35,6 +35,17 @@ pivot, including diagonals. **Clear** either end to reconnect it to a peer.
   tile on the plant for delivery. Supply petroleum gas separately to keep
   the plant running. The arm pours up to 50 water at a time, without barrels.
 
+Dots mark a unique usable port, even when the building is empty or full.
+Arms and flumes can use ordinary, logistic, infinity, linked and modded public
+chests. Linked chests share one stock. **Check existing neighbors on upgrade:**
+a previously ignored building can now start transferring. Neither method reaches
+past a bar or automation ban, takes ingredients, or uses fuel, module, personal
+or private slots. A replacement doesn't inherit a swing already in progress.
+
+Arms can also draw from a recipe's fluid outputs and fill its inputs within
+their temperature limits. Only bulk storage works both ways or accepts
+recovery. Pipes, ambiguous ports and buildings marked for removal don't count.
+
 A direct pickup or delivery costs 10 kJ. That's 20 kJ for a one-arm trip,
 plus 20 kJ for each peer handoff. A full input costs nothing while waiting;
 a paid swing can't be refunded. Any remainder stays in the bucket. A shared
@@ -462,11 +473,14 @@ home. For a short one-way trip, a belt saves water, power and space.
 ### A loop with a bypass
 
 Each symbol is one tile. Use ordinary channels for the arrows, **A** and
-**B**. Point the pump **P**, pickup **A**, sluice **S** and delivery **B**
-east. At the bottom junction use a west-facing channel. Rotate with **R**.
+**B**. Point the pump **P**, Take channel **A**, sluice **S** and Put channel
+**B** east. At the bottom junction use a west-facing channel. Press **R** or
+**Shift+R** to turn a part in hand or under the cursor. A yellow arrow like
+those on a transport belt points downstream on the exposed bed. A bend or
+merge has one arrow; a sluice has one at each outlet. You can still see the
+paint through shallow water. Once the channel fills, follow the current.
 A channel with a single side inlet forms a bend; add a second inlet for a
-merge. Hover to check outlets and faults. The arrows below are building
-instructions, not permanent markings.
+merge. Hover to check outlets and faults.
 
 ```text
   pipe source    destination
@@ -478,19 +492,20 @@ instructions, not permanent markings.
  ↑ ← ← ← ← ← ← ← ← ← ←
 ```
 
-1. Connect water to the **left** of the pump (north here) and supply **60 kW**.
-   The 31 tiles take 124 water once. Wait for both paths to flow before
-   disconnecting the pipe. Replace a tile and it needs another four water.
+1. Connect water to **either side** of the pump (north or south here) and supply
+   **60 kW**. The 31 tiles take 124 water to prime, then **1 water per second**
+   while circulating, even without crates. Keep the pipe connected. Replacing
+   a tile costs another four water. The ports never join the two pipe networks.
 2. Put 78 iron ore in a steel chest immediately north of A. With an empty
-   cursor click A, select **Pickup**, **North**, iron ore, then **Apply**.
-   Put a wooden chest north of B. Set B to **Delivery**, **North**, then
-   **Apply**. Blank filters accept any suitable item. Plain channels do nothing.
+   cursor click A, select **Take**, **North**, turn on **Use filters** and
+   choose iron ore. Put a wooden chest north of B. Set B to **Put**, **North**.
+   Changes take effect immediately. **Pass** carries crates without service.
 3. Carry one wooden flume crate. Click P and **Add stack**, then set **Manual
-   target** to 1 and **Apply**. An inserter can also put crates into the pump.
+   target** to 1. An inserter can also put crates into the pump.
    A new pump starts at zero; a request never creates stock. The first 48 ore
    ride straight through S. The same crate returns for the remaining 30.
    S alternates, so a loaded crate may take the bypass before reaching B.
-4. **To drain**, set the target to 0 and apply it. New pickups pause while
+4. **To drain**, set the target to 0. New pickups pause while
    above target. Keep deliveries open, release any forced gate and leave room
    in the pump. **Take stack** or an inserter frees reserve space. Excess
    empties return at P. A loaded crate keeps circulating until unloaded.
@@ -509,10 +524,24 @@ A loaded crate never tops up. A partial or refused delivery continues to the nex
 without retrying while queued. Cargo ages normally. A batch that could
 spoil into more than a slot can hold stays at the source.
 
-### Optional flume circuits
+### Filters and optional flume circuits
+
+For a west-side copper pickup, put a chest immediately west of a northbound
+channel. Choose **Take → West**, **Use filters → Allowlist**, then copper plate
+in one of the five slots. Leave **Any** checked for any quality where shown.
+Choose **Put → West** at a different channel to unload to its west instead.
+The side rotates with the channel. Filters off accepts any legal cargo; an
+empty allowlist accepts nothing and an empty denylist excludes nothing.
+
+**Set filters** replaces those slots with the first five positive item signals
+from red and green combined, sorted by internal name then quality. A disconnected
+allowlist stops transfers until the signals return. Turn **Set filters** off to
+restore your manual slots and their previous on/off setting. This is separate
+from **Enable/disable**, which compares a signal to a signed number or a second
+signal. A missing signal counts as zero.
 
 Wire P to A with **one** red wire. On A keep the iron ore filter, check
-**Transfer if**, pick the iron ore item signal and set **< 48**. The first
+**Enable/disable**, pick the iron ore item signal and set **< 48**. The first
 batch loads; another empty skips that pickup while 48 ore are aboard.
 Each arrival reads the last settled sum of red and green once. A condition
 permits a batch, not a reservation: simultaneous pickups can overshoot.
@@ -523,15 +552,15 @@ Each pump wire reports onboard items by quality plus **C** (afloat), **E**
 (empty) and **L** (loaded), including covered and stopped crates. The same
 report appears on both colors; connecting both to a reader doubles it.
 Reserve, chests and salvage are excluded. Transfers change the next circuit
-update. Conflicting pumps clear their reports. Enable **Use T** to request
+update. Conflicting pumps clear their reports. Enable **Set target from T** to request
 the summed red and green **T** instead of the saved manual target. Missing
-or negative T means zero. At least one seat is kept free. Uncheck **Use T**
-and apply to return to the manual target.
+or negative T means zero. At least one seat is kept free. Uncheck **Set target
+from T** to return to the manual target.
 
 * **Sluices** accept from behind. Zero or disconnected virtual **S** alternates
   available exits, straight first. Red plus green **S > 0** forces straight
   (**+**); **S < 0** forces the side outlet (**−**), normally right. Mirroring
-  a plan swaps the sluice side and pump pipe side. A forced crate waits rather than
+  a plan swaps the sluice side. A forced crate waits rather than
   diverting. Change S before it enters the exit, not after. Merging channels
   take turns between waiting approaches. Only actual passages count.
 * **Covered flumes** need an entrance and aligned exit pointing the same way,
@@ -550,6 +579,19 @@ and apply to return to the manual target.
   working paths after re-enabling. Back up first. Restore the backup rather
   than opening a populated save with the mod removed.
 
+### Upgrading from 0.1.2
+
+Back up the save and mod ZIP together. **Reconnect disconnected pumps**: water
+or lubricant now costs one unit per game second per powered circulating pump,
+not per inlet or crate. Both sides can supply the selected fluid; check nearby
+pipes before resuming. A shortage stops the next step, not the one already
+paid for. Restore the selected supply to resume without losing fill or cargo.
+Check both flume and brigade contacts before restarting: previously ignored
+infinity chests, linked chests and compatible modded storage can now transfer.
+Single filters move to slot one; blank filters stay off. Existing thresholds
+stay active, and circuit **Set filters** starts off.
+For rollback, restore both backups, not just the old mod.
+
 ### Upgrading from 0.1.1
 
 Back up the save **and the old mod ZIP**. Load a copy first. Old loaders and
@@ -559,8 +601,8 @@ Follow the map links in chat and retrieve **Recovered flume cargo** at each
 former stop. Spare crates go to the sole pump if they fit; otherwise they
 stay in local recovery. The initial target matches the crates already afloat.
 
-Place a chest or machine beside each former stop. Configure **Pickup** or
-**Delivery**, select its side and filter, and check the pump target. Reconnect
+Place a chest or machine beside each former stop. Configure **Take** or
+**Put**, select its side and filter, and check the pump target. Reconnect
 old chest-reading wires to the new inventory, not the channel: its wires now
 gate transfers. Save new blueprints after retargeting. To roll back, restore
 both backups rather than loading the converted factory in the older mod.
@@ -584,9 +626,10 @@ unlike fills stops the loop until you separate or flush them.
 Build the perimeter of a **103 × 3** rectangle, clockwise. Number columns
 0–102 from the left. Point the pump north in the middle of the left edge and
 connect five pipes to its west side. Use **207 channels** for the rest. On
-the eastbound top row, configure **Pickup** at 1 and **Delivery** at 101,
+the eastbound top row, configure **Take** at 1 and **Put** at 101,
 both facing a chest to the north. Prime all 208 sections with **832 units
-once**, then disconnect the supply. Stock the pump with **52 wooden crates**, set
+once**, then keep supplying **1 unit/s** (892 total after a minute of flow).
+Stock the pump with **52 wooden crates**, set
 its target to **52**, supply iron ore and keep the receiving chest drained.
 
 The standard wooden setup costs **345 iron, 18 copper and 26 wood**, including
@@ -594,8 +637,9 @@ the crates, pipes and an offshore pump. Whole crafts leave one spare channel.
 The pump accounts for 203 iron. Both comparisons exclude the source and
 receiver inventories. A line of 100 fast belts costs 1,150 iron. Switching all 52 crates to steel takes 26 steel plates,
 bringing the loop to **449 iron equivalents, 18 copper and no wood** before
-productivity. The lubricant option needs its own initial supply instead
-of the offshore pump; neither fluid is fuel.
+productivity. At 30 ore/s, each ore costs 2 kJ and 1/30 water after priming.
+Lubricant replaces the water supply and needs continuous production; its
+production costs are not included in the motor figures.
 
 | Pump / fill (wood) | Tiles/s | First receipt from feed | Ore/s | Motor |
 |---|---:|---:|---:|---:|
@@ -862,10 +906,21 @@ For the [matched update-time comparison](docs/transport-balance.md), run
 `python3 -B tools/smoke.py tests/transport-benchmark.lua --legacy DIR` with
 that preserved directory. Keep other clients closed while measuring.
 
+For the flume and brigade upgrade, keep the **released** 0.1.2 ZIP outside
+the build directory. Run `python3 -B tools/smoke.py tests/flume-transfer.lua
+--legacy /path/to/transportation-galore_0.1.2.zip`. This creates a populated
+rollback save per edition and upgrades copies with both methods on and each
+disabled in turn. It also saves a partial delivery after conversion and checks
+that each method can stop and restart while the other keeps working. Use the
+same ZIP argument with `tests/transport-benchmark.lua` for the released versus
+candidate comparison. It separates dry idle from powered zero-crate circulation
+and adds a direct arm from a steel chest to a paused gear assembler. Check
+`TG_DIRECT` for 30 plates per 120 ticks alongside the station-line totals.
+
 Run `python3 -B tools/smoke.py tests/flume-focus.lua --demo` in a disposable
-client. Open the pump and apply a target of **1**. The fixture revokes settings
+client. Open the pump and type a target of **1**. The fixture revokes settings
 access while the window is open. Reopen it: the target must still be **0**.
-Apply **2** with access restored and reopen. Moving out of reach should close
+Type **2** with access restored, press Escape and reopen. Moving out of reach should close
 the panel and return focus. Close the client after `TG_DELIVERED`.
 
 Run `python3 -B tools/smoke.py tests/item-contacts.lua --direct-ticks 10`
@@ -974,15 +1029,18 @@ salvage; `tests/flume-upgrade.lua --direct-ticks 2000` for pump and steel resear
 100-tile measurements run `python3 -B tools/smoke.py tests/flume-rate.lua --direct-ticks 56000`.
 
 For the flume loop run `python3 -B tools/smoke.py tests/flumes.lua`. This
-primes both paths, disconnects the pipe and saves just past the sluice.
+primes both paths, exhausts the supply, reloads three fractional payments,
+restarts from the opposite bank and saves just past the sluice.
 It checks a full chest, rerouting and two deliveries by the same crate in a fresh process.
 Run `python3 -B tools/smoke.py tests/flume-cargo.lua --direct-ticks 5200` for
 cargo identity, aging, power loss and salvage, and `python3 -B tools/smoke.py
 tests/flume-fleet.lua --direct-ticks 3900` for machine contacts, gate queues,
 independent pickup clocks and draining with a full reserve. Run
 `python3 -B tools/smoke.py tests/flume-wires.lua --direct-ticks 2900` for
-both wire colors, stopped cargo, rebuilds and independent conditions.
-Add `--demo` for the continuous graphical replay.
+both wire colors, stopped cargo, rebuilds, filters and all six comparisons.
+Run `tests/flume-meter.lua --direct-ticks 4200` for matched minutes across
+both pumps, both fluids and four fleet states. Use `tests/flume-depth.lua --demo`
+for the dry, shallow, stopped and running views; close after the fork comparison.
 Run `python3 -B tools/smoke.py tests/flume-corners.lua` to compare equal-length
 trips at all four pump and fluid combinations, including reloads entering a
 bend, leaving it and waiting in a queue. Run
@@ -990,6 +1048,17 @@ bend, leaving it and waiting in a queue. Run
 sluice outlets, rotation, merges and a robot-built blueprint. Run
 `python3 -B tools/smoke.py tests/flume-plan.lua --direct-ticks 6000` for
 rotated and mirrored loops that start empty and deliver independently.
+
+For native controls, run `python3 -B tools/smoke.py tests/flume-turn.lua --demo`
+(or `--demo-space-age`). For each supplied pair, press **R**, place one,
+then **Shift+R** and place the other above it, clear of the lower row.
+Shift-right-click the lone upper-left channel and Shift-left-click the wired
+channel at the left of the lower row. Open the wired channel, check the five
+signal filters, uncheck **Set filters** and check for a battery in slot five.
+Close it. Left to right, turn each of the six lower parts four times forward
+then four times back. Turn the unwired inserter once each way. After the test
+revokes rotation, try both turns on the wired channel; neither should move it.
+
 Rebuild the art with
 `blender -b -t 3 --python-exit-code 1 -P art/flumes/model.py -- "$frames"`
 and `python3 -B art/flumes/pack.py "$frames"` in an empty frame directory.

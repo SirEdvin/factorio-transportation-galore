@@ -32,24 +32,48 @@ local function setup(s)
   end
   local f=at('stone-furnace',1,-1)
   storage.a=f.get_output_inventory();assert(storage.a[1].set_stack{name=plate,count=48})
-  storage.b=at('steel-chest',2.5,-.5);assert(storage.b.insert{name=plate,count=192}==192)
+  storage.b=at('probe-stock',2.5,-.5);assert(storage.b.insert{name=plate,count=192}==192)
+  at('character',2.5,-.5);at('tg-brigade-bucket',2.5,-.5)
+  local copper='copper-plate'
+  for y=-6,-2 do
+    place(s,'player',-12,y,y==-6 and 4 or 0,y==-2 and 'pump' or 'channel',
+      y==-2 and {target=1} or y==-3 and {service='pickup',side=3,filter={name=copper}}
+      or y==-4 and {service='delivery',side=3,filter={name=copper}} or nil)
+    place(s,'player',-9,y,8)
+  end
+  for x=-11,-10 do place(s,'player',x,-6,4);place(s,'player',x,-1,12) end
+  place(s,'player',-9,-1,12);place(s,'player',-12,-1,0)
+  at('substation',-14,0);at('electric-energy-interface',-17,0)
+  local pipe=at('pipe',-12.5,-1.5)
+  assert(pipe.add_fluid_segment_fluid(1,{name='water',amount=160})==160)
+  local reserve=s.find_entity('tg-flume-reserve',{-11.5,-1.5})
+  assert(reserve.insert{name=crate,count=1}==1)
+  storage.west=at('infinity-chest',-12.5,-2.5)
+  storage.sink=at('linked-chest',-12.5,-3.5);storage.sink.link_id=19
+  storage.shared=at('linked-chest',-14.5,-3.5);storage.shared.link_id=19
+  assert(not next(storage.west.infinity_container_filters) and not storage.west.remove_unfiltered_items)
+  assert(storage.west.insert{name=copper,count=37}==37 and storage.west.insert{name='coal',count=1}==1)
+  storage.block=at('iron-chest',-12.5,-2.5)
   storage.partial=machine(4,2);storage.fullport=machine(7,0)
   storage.queue=machine(10,2);storage.last=machine(14)
   for x=0,16 do
     local service=(x==1 or x==2) and 'pickup' or (x==4 or x==7 or x==10 or x==14) and 'delivery' or nil
-    local e=place(s,'player',x,0,x==16 and 8 or 4,x==11 and 'sluice' or 'channel',
-      service and {service=service,side=3,filter={name=plate}})
-    if x==11 then storage.gate=e end
+    local cfg=service and {service=service,side=3,filter={name=plate}}
+    if x==10 then cfg.condition={signal={type='virtual',name='signal-D'},op='≥',limit=0} end
+    local e=place(s,'player',x,0,x==16 and 8 or 4,x==11 and 'sluice' or 'channel',cfg)
+    if x==10 then storage.stop=e elseif x==11 then storage.gate=e end
     place(s,'player',x,2,x==0 and 0 or 12)
   end
   place(s,'player',16,1,8)
   storage.pump,storage.reserve=place(s,'player',0,1,0,'pump',{target=3})
   storage.zero=place(s,'player',-8,1,0,'pump',{target=0})
   at('pipe',-.5,1.5)
-  assert(storage.pump.add_fluid_segment_fluid(1,{name='water',amount=144})==144)
+  at('pipe',-1.5,1.5)
+  assert(storage.pump.add_fluid_segment_fluid(1,{name='water',amount=224})==224)
   local c=at('constant-combinator',12.5,-3.5)
   local red=defines.wire_connector_id.circuit_red
   assert(c.get_wire_connector(red,true).connect_to(storage.gate.get_wire_connector(red,true)))
+  assert(c.get_wire_connector(red,true).connect_to(storage.stop.get_wire_connector(red,true)))
   storage.signal=c.get_or_create_control_behavior().get_section(1)
   storage.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=-1})
 end
@@ -58,7 +82,14 @@ script.on_event(defines.events.on_tick,function(event)
   if t<2 then return end
   if t==2 then setup(s) end
   local r=storage.reserve
-  local boats=s.find_entities_filtered{name='tg-flume-float'}
+  local boats=s.find_entities_filtered{name='tg-flume-float',area={{-1,-1},{18,4}}}
+  local west=s.find_entities_filtered{name='tg-flume-float',area={{-13,-7},{-8,0}}}
+  local held=west[1] and west[1].get_item_count('copper-plate') or 0
+  local delivered=storage.shared.get_item_count('copper-plate')
+  assert(#west<=1 and storage.sink.get_item_count('copper-plate')==delivered)
+  assert(storage.west.get_item_count('copper-plate')+held+delivered==37 and storage.west.get_item_count('coal')==1)
+  if t==350 then assert(#west==1 and held+delivered==0);storage.block.destroy() end
+  if t==850 then assert(delivered==37) end
   if t<200 then assert(#boats==0 and storage.a.get_item_count()==48);return end
   if t==200 then assert(r.insert{name=crate,count=2}==2) end
   assert(#boats+r.get_item_count()==2+(storage.added or 0))
@@ -78,7 +109,13 @@ script.on_event(defines.events.on_tick,function(event)
     for _,b in pairs(boats) do positions[b.position.x]=b.get_item_count(plate) end
     assert(positions[11.5]==44 and positions[10.5]==48,serpent.line(positions))
     storage.removed=q.remove{name=plate,count=100};assert(storage.removed==100)
+    storage.signal.set_slot(2,{value={type='virtual',name='signal-D',quality='normal'},min=-1})
+  elseif t==750 then
+    -- Reopening the receiver's gate must not grant a second Put on this visit.
+    assert(storage.stop.get_signal({type='virtual',name='signal-D'},defines.wire_connector_id.circuit_red)==-1)
+    storage.signal.set_slot(2,{value={type='virtual',name='signal-D',quality='normal'},min=1})
   elseif t==850 then
+    assert(storage.stop.get_signal({type='virtual',name='signal-D'},defines.wire_connector_id.circuit_red)==1)
     assert(q.get_item_count()==full-100 and storage.last.is_empty())
     storage.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=1})
     assert(storage.a[1].set_stack{name=plate,count=96});storage.new=96

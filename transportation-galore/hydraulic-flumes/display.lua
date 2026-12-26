@@ -12,7 +12,8 @@ function view.status(n)
   local label=text(reason)
   if n.role=='channel' or n.role=='sluice' then
     label={'',label,'   •   ',direction(n.dir)}
-    if n.cfg.service then label={'',label,'   •   ',text(n.cfg.service),': ',direction(cfg.side(n))} end
+    if n.cfg.service then label={'',label,'   •   ',text(n.cfg.service),': ',direction(cfg.side(n))}
+    elseif n.role=='channel' then label={'',label,'   •   ',text('pass')} end
     if n.role=='sluice' then label={'',label,' (+) / ',direction(cfg.branch(n)),' (−)'} end
   end
   if n.span or n.role=='exit' then label=text('reach',label,n.length or 0) end
@@ -58,19 +59,26 @@ function view.section(n)
   n.group.lifts[n.id]=nil
   view.clear(n)
   local angle=n.corner and n.corner/4
-  draw(n,angle and 'elbow-bed' or 'bed','cargo-hatch',nil,angle or 0)
+  local bed,facing=angle and 'elbow-bed' or 'bed',angle or 0
+  if n.fill<4 then
+    if n.role=='sluice' then bed,facing='dry-fork',(n.reflected and cfg.branch(n) or n.dir)/4
+    elseif angle then bed=n.corner==n.dir and 'dry-bend' or 'dry-return'
+    elseif n.role=='channel' then bed,facing='dry-bed',n.dir/4 end
+  end
+  draw(n,bed,'floor',nil,facing)
   if n.fill>0 then
     local speed=n.fault and 0 or 8/n.group.period
     if angle and n.corner~=n.dir then speed=-speed end
-    n.water=draw(n,angle and 'bend' or 'water','higher-object-under',speed,angle)
+    n.water=draw(n,angle and 'bend' or 'water','transport-belt',speed,angle)
     -- Sample adjacent windows of the same three-tile current.
     local along=math.floor(n.dir%2==0 and n.y or n.x)
     n.water.animation_frame=(along*((n.dir==0 or n.dir==3) and 8 or -8))%24
-    if n.fluid=='lubricant' then n.water.color=n.fault and {.5,.64,.22,1} or {.85,1,.28,1}
+    if n.fill<4 then n.water.color=n.fluid=='lubricant' and {.24,.32,.08,.32} or {.18,.28,.32,.32}
+    elseif n.fluid=='lubricant' then n.water.color=n.fault and {.5,.64,.22,1} or {.85,1,.28,1}
     elseif n.fault then n.water.color={.55,.68,.73,1} end
   end
   if angle then
-    draw(n,'elbow','higher-object-above',nil,angle)
+    draw(n,'elbow','item',nil,angle)
   else
     local open={[n.dir]=true}
     if n.role=='sluice' then open[cfg.branch(n)]=true end
@@ -80,7 +88,7 @@ function view.section(n)
     end
     if not next(n.inputs) then open[(n.dir+2)%4]=true end
     for side=0,3 do
-      if not open[side] then draw(n,'rim','higher-object-above',nil,((side+1)%4)/4) end
+      if not open[side] then draw(n,'rim','item',nil,((side+1)%4)/4) end
     end
   end
   local role=n.advanced and 'advanced-pump' or n.role
@@ -88,12 +96,15 @@ function view.section(n)
   if n.cfg.service then
     local fitting=n.cfg.service=='pickup' and 'scoop' or 'rollers'
     local side=cfg.side(n)
-    n.machine=draw(n,side==0 and fitting or fitting..'-'..side,'train-stop-top',0,0)
+    n.machine=draw(n,side==0 and fitting or fitting..'-'..side,'lower-object',0,0)
   elseif n.role=='entrance' or n.role=='exit' then
-    local hood=draw(n,part,'higher-object-above',nil,0)
+    local hood=draw(n,part,'lower-object',nil,0)
     if not n.length then hood.color={1,.4,.32,1} end
+  elseif n.role=='sluice' and n.fill<4 then
+    local gate=draw(n,'parked-sluice','lower-object')
+    if n.reflected then gate.x_scale=-1 end
   elseif n.role~='channel' then
-    n.machine=draw(n,part,'train-stop-top',n.role=='pump' and not n.fault and .35 or 0,0)
+    n.machine=draw(n,part,'lower-object',n.role=='pump' and not n.fault and .35 or 0,0)
     if n.reflected then
       if n.dir%2==0 then n.machine.x_scale=-1 else n.machine.y_scale=-1 end
     end
@@ -119,7 +130,7 @@ end
 function view.boat(n,recheck)
   local b=n.boat
   local item=b.slot.valid_for_read and b.slot.name or nil
-  if recheck and b.hull and b.hull.x_scale==1 then
+  if recheck and b.hull and b.hull.render_layer~='lower-object-overlay' then
     -- Replace pre-elbow sprites and their taller cargo offset, never the native box.
     b.hull.destroy()
     if b.goods then b.goods.destroy() end
@@ -127,7 +138,7 @@ function view.boat(n,recheck)
   end
   if not b.hull then
     b.hull=rendering.draw_sprite{sprite=b.inv[1].name,surface=n.surface,target=b.box,
-      x_scale=.58,y_scale=.58,render_layer='above-inserters'}
+      x_scale=.58,y_scale=.58,render_layer='lower-object-overlay'}
   end
   b.hull.visible=n.entity~=nil
   local due=storage.flumes.expiry
@@ -146,7 +157,7 @@ function view.boat(n,recheck)
     b.item=item
     if item then
       b.goods=rendering.draw_sprite{sprite='item/'..item,surface=n.surface,target={entity=b.box,offset={0,-.15}},
-        x_scale=.46,y_scale=.46,render_layer='air-object'}
+        x_scale=.46,y_scale=.46,render_layer='object-under'}
     end
   end
   if b.goods then b.goods.visible=b.hull.visible end

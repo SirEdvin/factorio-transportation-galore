@@ -1,3 +1,4 @@
+local cfg=require('hydraulic-flumes.settings')
 local circuit={}
 local ids=defines.wire_connector_id
 local function signal(key) return {type='virtual',name='signal-'..key,quality='normal'} end
@@ -9,12 +10,31 @@ function circuit.request(n)
   return n.cfg.wired and math.max(0,read(n,target)) or n.cfg.target
 end
 function circuit.permits(n)
+  if not n.cfg.enabled then return true end
   local c=n.cfg.condition
-  if not c then return true end
-  local v=read(n,c.signal)
-  if c.op=='<' then return v<c.limit end
-  if c.op=='>' then return v>c.limit end
-  return v==c.limit
+  return cfg.compare[c.op](read(n,c.signal),c.right and read(n,c.right) or c.limit)
+end
+
+-- Keep just the first five combined signals, even on a large bus.
+function circuit.filters(n)
+  local c=n.cfg
+  if not c.set_filters then return c.use_filters and c.filters or nil end
+  local slots={}
+  for _,entry in ipairs(n.entity.get_signals(ids.circuit_red,ids.circuit_green) or {}) do
+    local s=entry.signal
+    if entry.count>0 and (s.type or 'item')=='item' then
+      local q=s.quality or 'normal'
+      for i=1,5 do
+        local f=slots[i]
+        if not f or s.name<f.name or s.name==f.name and q<f.quality then
+          table.insert(slots,i,{name=s.name,quality=q})
+          slots[6]=nil
+          break
+        end
+      end
+    end
+  end
+  return slots
 end
 
 -- A distinct output on each wire keeps a red input off the green bus.

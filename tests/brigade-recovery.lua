@@ -1,5 +1,26 @@
 local scene=require('brigade-scene')
 local make,crane=scene.make,scene.crane
+local contact=require('__transportation-galore__.mechanical-bucket-brigade.contact')
+-- Exercise the shipped recovery function against a companion-owned spill and a real player.
+local function recover()
+  local p=assert(game.get_player(1))
+  local tank=make('probe-reservoir',-17.5,5.5)
+  local r={fluid=scene.steam(50,421.25),force=p.force,surface=p.surface,position={x=-18,y=3},
+    marker=rendering.draw_sprite{sprite='fluid/steam',surface=p.surface,target={-18,3}}}
+  storage.brigade={reclaim={r}}
+  assert(p.teleport({20,20}) and not p.can_reach_entity(tank))
+  contact.reclaim(p,tank);assert(not tank.get_fluid(1))
+  assert(p.teleport({-18,2}) and p.can_reach_entity(tank))
+  tank.force='enemy';contact.reclaim(p,tank);assert(not tank.get_fluid(1));tank.force=p.force
+  local pipe=make('pipe',-16.5,2.5);contact.reclaim(p,pipe);assert(not pipe.get_fluid(1))
+  local cap=tank.get_fluid_capacity(1)
+  assert(tank.add_fluid(1,scene.steam(cap-12.5,421.25))==cap-12.5)
+  contact.reclaim(p,tank);scene.check(tank.get_fluid(1),cap,421.25)
+  scene.check(r.fluid,37.5,421.25);assert(r.marker.valid)
+  scene.check(tank.remove_fluid(1,50),50,421.25)
+  contact.reclaim(p,tank);contact.reclaim(p,tank)
+  scene.check(tank.get_fluid(1),cap-12.5,421.25);assert(not r.marker.valid and not next(storage.brigade.reclaim))
+end
 local enabled=settings.startup['tg-enable-mechanical-bucket-brigade'].value
 local phase
 script.on_load(function() phase=storage.stage end)
@@ -64,6 +85,7 @@ script.on_event(defines.events.on_tick,function(event)
   end
   assert(enabled==(script.test_arg=='resumed'))
   if t==storage.last+100 then
+    recover()
     assert(e.drive.energy==0)
     for _,n in ipairs{c,e} do
       if enabled then scene.check(n.dst.get_fluid(1),50,421.25);assert(n.peer.drive.energy==0)
