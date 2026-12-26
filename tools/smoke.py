@@ -58,7 +58,7 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         shutil.copyfile(ROOT / 'tests/courier-fuel.lua', probe / 'data.lua')
     if fixture.name.startswith('brigade-'):
         shutil.copyfile(ROOT / 'tests/brigade-scene.lua', probe / 'brigade-scene.lua')
-    if fixture.name in ('brigade-direct.lua', 'brigade-sort.lua'):
+    if fixture.name in ('brigade-direct.lua', 'brigade-sort.lua', 'brigade-recovery.lua'):
         shutil.copyfile(ROOT / 'tests/brigade-fluid-data.lua', probe / 'data.lua')
     if fixture.name in ('flume-pump.lua', 'brigade-fluid.lua'):
         shutil.copyfile(fixture.with_name(fixture.stem + '-data.lua'), probe / 'data.lua')

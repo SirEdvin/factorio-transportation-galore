@@ -7,3 +7,10 @@ mixed.name='tg-probe-mixed'
 mixed.main_product='light-oil'
 mixed.results[#mixed.results+1]={type='item',name='iron-plate',amount=1}
 data:extend{recipe,mixed}
+
+-- Simulate removing and restoring a fluid provider across the recovery saves.
+if settings.startup['tg-enable-mechanical-bucket-brigade'].value then
+  local fluid=table.deepcopy(data.raw.fluid.steam)
+  fluid.name='tg-probe-vapour'
+  data:extend{fluid}
+end
