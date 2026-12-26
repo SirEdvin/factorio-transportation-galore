@@ -22,6 +22,7 @@ script.on_event(defines.events.on_tick,function(event)
     storage.lines={}
     for i=0,2 do
       local f=game.create_force('range'..i)
+      f.technologies.electronics.researched=true
       f.technologies['circuit-network'].researched=true
       scene.tech(f,'range',i)
       for j=0,1 do table.insert(storage.lines,lane(f,i,i*6+j*2,j==1)) end

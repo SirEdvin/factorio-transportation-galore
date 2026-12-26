@@ -23,6 +23,7 @@ local function setup(s)
   storage.lanes={}
   for i=0,2 do
     local f=game.create_force('tier'..i)
+    f.technologies.electronics.researched=true
     scene.tech(f,'winding',i)
     for k,role in ipairs{'burner','electric'} do
       local y=i*6+k*2
@@ -33,6 +34,8 @@ local function setup(s)
     end
   end
   local f=game.forces.player
+  f.technologies['tg-clockwork-couriers'].researched=true
+  f.technologies.electronics.researched=true
   f.technologies['circuit-network'].researched=true
   storage.booked=station(f,0,20,'electric',640000,{spring=true,flywheel=true})
   storage.deploy=station(f,0,23,'electric',640000,{mode='wire',reserve=true,flywheel=true})

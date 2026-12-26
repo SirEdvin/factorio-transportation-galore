@@ -1,6 +1,6 @@
 local view=require('hydraulic-flumes.display')
 local cargo={}
-local crate='tg-flume-crate'
+local capacity={['tg-flume-crate']=48,['tg-flume-steel-crate']=96}
 local chest=defines.inventory.chest
 
 function cargo.helper(n,role)
@@ -11,9 +11,9 @@ function cargo.helper(n,role)
 end
 
 -- Never split an aging batch into more slots than the hold actually has.
-local function batch(slot)
+local function batch(slot,limit)
   local p=slot.prototype
-  local count=math.min(slot.count,p.stack_size,48)
+  local count=math.min(slot.count,p.stack_size,limit)
   if not p.spoil_result then return count end
   local seen={}
   while p and not seen[p.name] do
@@ -26,20 +26,28 @@ end
 
 function cargo.load(n)
   if (n.next_launch or 0)>game.tick then return end
-  local boat,empty,src,count=n.boat
+  local boat=n.boat
   if boat and boat.slot.valid_for_read then return end
   n.refused=false
+  local empty=boat and boat.inv[1]
+  if not empty then
+    for i=1,#n.inv do
+      local s=n.inv[i]
+      if s.valid_for_read and capacity[s.name] then empty=s; break end
+    end
+    if not empty then return end
+  end
+  local limit=capacity[empty.name]
+  local src,count
   for i=1,#n.inv do
     local s=n.inv[i]
-    if s.valid_for_read then
-      if s.name==crate then empty=empty or s
-      elseif not src then
-        count=batch(s)
-        if count then src=s else n.refused=true end
-      end
+    if s.valid_for_read and not capacity[s.name] then
+      count=batch(s,limit)
+      if count then src=s; break end
+      n.refused=true
     end
   end
-  if not count or not (boat or empty) then return end
+  if not src then return end
   if not boat then
     local box=cargo.helper(n,'float')
     local inv=box.get_inventory(chest)
@@ -56,7 +64,7 @@ function cargo.load(n)
     return
   end
   local slot=boat.slot
-  local limit=math.min(48,slot.prototype.stack_size)
+  limit=math.min(limit,slot.prototype.stack_size)
   -- Let the engine merge compatible stacks; don't average different spoil deadlines.
   if slot.count<limit and slot.spoil_tick==0 then
     for i=1,#n.inv do

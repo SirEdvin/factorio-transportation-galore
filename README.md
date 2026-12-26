@@ -145,9 +145,12 @@ Re-enable to resume service. Back up the save before removing the mod itself.
 
 [Watch the winder, loading scoop and receiving crane in action](docs/couriers.gif)
 
-Before electricity, handcraft a beetle, a burner winder, a loader, an
-unloader, two arrows and a junction. The beetle walks straight until it
-hits an instruction. You only need to mark the turns. Press **Alt** to see
+Craft **four iron gear wheels** to unlock **Clockwork couriers** without a
+lab or electricity. The gears are yours to use in the beetle. Forces
+upgrading from the old starter recipes keep them automatically.
+Handcraft a beetle, a burner winder, a loader, an unloader, two arrows
+and a junction. The beetle walks straight until it hits an instruction.
+You only need to mark the turns. Press **Alt** to see
 the turn arrows, station exits and stopped beetles’ status. A solid bar
 marks a stop; a broken bar marks pass-through. Hover for cargo and range.
 Try this loop (coordinates in tiles, east is right, south is down):
@@ -171,7 +174,8 @@ Winder ↑                                                 (7,2) ← Unloader
 3. For a jam, use the 12-plate batch and fill the unloader with eight stacks
    of copper before arrival. Leave the output inserter off for this test.
    The beetle waits upright with all 12 plates. Take out one stack. The iron
-   goes into that slot and the beetle heads west to wind again. Use inserters
+   goes into that slot and the beetle heads west to wind again. Add 12 more
+   plates to the loader; the next trip brings the total to 24. Use inserters
    at the chests for repeat trips. The basket isn't an inserter target.
 
 **Controls.** Open a station or hover over it or a junction and press
@@ -250,9 +254,13 @@ Restore the backup before switching to a package without courier prototypes.
 
 Research **Domesticated cargo biters** with red and green science after oil
 processing, batteries, steel and advanced circuits. No wild nest or robot
-research is needed. A chemical plant turns one coal, 20 petroleum gas and
-40 water into five stable pellets. Space Age adds **Pellet fermentation**
-after agriculture as an alternative, not a requirement.
+research is needed. For a quick start, select **Make colony pellets from fish**
+by hand or in an assembler. One raw fish makes ten stable pellets. Put two
+in the nest with a saddle and the other eight in the trough. Raw fish itself
+won’t feed a worker. For a steady supply without fishing, a chemical plant
+turns one coal, 20 petroleum gas and 40 water into five of the same pellets.
+Space Age adds **Pellet fermentation** after agriculture: five nutrients
+make five pellets.
 
 ### Supply a wall without wires
 
@@ -411,7 +419,12 @@ needs a different item or changes the time to cross a tile.
    the right branch, even for an empty. Replace the middle down arrow of
    that branch with a south-facing collector to serve a second bank.
 
-Loaders take up to 48 compatible items, never more than one native stack.
+After **Hydraulic flumes** and **Steel processing**, research **Steel flume
+crates** (50 red and green science). One steel plate makes two crates. Run
+them alongside wooden ones: a returning empty gets first pick, otherwise the
+loader takes the first crate in inventory order. Wood carries up to **48**
+compatible items and steel **96**, both capped at one native stack. That’s
+96 iron plates but only 50 iron ore in steel.
 Partial batches leave as they are. Returning empties and new crates share
 one loading slot every four tiles of travel. Loaded crates pass through.
 Collectors take only what fits.
@@ -460,15 +473,17 @@ Build the perimeter of a **103 × 3** rectangle, clockwise. Number columns
 collector at 101. Point the pump north in the middle of the left edge and
 connect five pipes to its west side. Use channels for the other 205 tiles.
 Prime all 208 sections with **832 units once**, then disconnect the supply.
-Feed the loader 52 crates and iron ore and keep the collector drained.
+Feed the loader 52 wooden crates and iron ore and keep the collector drained.
 
-The standard setup costs **345 iron, 18 copper and 26 wood**, including
+The standard wooden setup costs **345 iron, 18 copper and 26 wood**, including
 the crates, pipes and an offshore pump. Whole crafts leave one spare channel.
 The pump and stations account for 204 iron. For comparison, 100 fast belts
-cost 1,150 iron. The lubricant option needs its own initial supply instead
+cost 1,150 iron. Switching all 52 crates to steel takes 26 steel plates,
+bringing the loop to **449 iron equivalents, 18 copper and no wood** before
+productivity. The lubricant option needs its own initial supply instead
 of the offshore pump; neither fluid is fuel.
 
-| Pump / fill | Tiles/s | First receipt from feed | Ore/s | Motor |
+| Pump / fill (wood) | Tiles/s | First receipt from feed | Ore/s | Motor |
 |---|---:|---:|---:|---:|
 | Standard / water | 2.5 | 40.32 s | 30 | 60 kW |
 | Twin-piston / water | 3.75 | 26.72 s | 45 | 90 kW |
@@ -479,6 +494,25 @@ Factorio 2.1.25, base and Space Age: direct feed in ordinary 50-ore stacks,
 48 ore per crate, no stacking bonus. Over complete laps after three minutes
 of warm-up, all four used **2 kJ per ore** including empty returns. Inserters,
 smaller batches and queues can reduce throughput.
+
+### When steel pays off
+
+On the same standard water loop, steel changes capacity, not speed. At 30/s
+both fleets spend the same power. A busy plate line can get twice the output
+without changing the pump, but ore gains only two items a trip.
+
+| 100-tile route | Input per dispatch | First receipt | Items/s | kW | kJ/item |
+|---|---:|---:|---:|---:|---:|
+| Red belt, ore or plates | 1 per lane every 4 ticks | 26.67 s | 30 | 0 | 0 |
+| Wood, ore or plates | 48 | 40.32 s | 30 | 60 | 2 |
+| Steel, metered ore or plates | 48 | 40.32 s | 30 | 60 | 2 |
+| Steel, saturated ore | 50 | 40.32 s | 31.25 | 60 | 1.92 |
+| Steel, saturated plates | 96 | 40.32 s | 60 | 60 | 1 |
+
+Measured in both editions over eight full laps after warm-up, counting only
+items removed at the destination. Direct feed and drain exclude inserters.
+Saturated loaders received stacks of 50 ore or 100 plates; the metered loader
+received only 48 per opening. All flumes dispatched every 96 ticks.
 
 ## Magnetic freight rails
 
@@ -694,6 +728,12 @@ process, checks every bucket and releases the jam. No player saves are used.
 With a graphical installation under `base/`, add `--demo` to capture the
 same scene without the reload. Close the client after delivery.
 
+Run `python3 -B tools/smoke.py tests/research.lua --demo` in English and
+repeat with `--demo-space-age`. The client checks translated technology names,
+descriptions, recipe names and effects, then opens Clockwork couriers. Search
+for Courier baskets, Automatic winding and Courier springs. Each should have
+two levels with a single level number and a distinct benefit in the tooltip.
+
 Use `python3 -B tools/smoke.py tests/brigade-midpoint.lua` to interrupt a
 12-tile handoff, restore it, then check six-tile priority. Run
 `python3 -B tools/smoke.py tests/brigade-conflict.lua` to check a saved
@@ -712,8 +752,14 @@ All four run off-grid. Add `--demo` for
 the cargo view in the base client. Regenerate
 the postal artwork with `blender -b --python-exit-code 1 -P art/postal/model.py -- "$frames"`
 and `python3 art/postal/pack.py "$frames"` using an empty temporary directory.
+Render the fitted wagon separately with `research=$(mktemp -d)`,
+`blender -b -t 2 --python-exit-code 1 -P art/postal/research.py -- "$research"`
+then `python3 art/pack-research.py transportation-galore/railway-postal-service/art "$research"/*.png`.
 
-For the beetle loop run `python3 -B tools/smoke.py tests/couriers.lua`.
+Run `python3 -B tools/smoke.py tests/courier-start.lua --direct-ticks 4500`
+for the four-gear unlock, handcrafting and two pre-electric deliveries.
+Replace `--direct-ticks 4500` with `--demo` or `--demo-space-age` to watch.
+For the shorter restart loop run `python3 -B tools/smoke.py tests/couriers.lua`.
 The same trip runs in both profiles. It saves halfway out of the junction,
 checks the basket after a cold restart, reads the blocked dock, frees one
 slot and checks all 12 plates and the empty beetle back at the winder.
@@ -726,10 +772,15 @@ For fresh scenes use `tests/courier-basket.lua --direct-ticks 5000`,
 Regenerate the artwork with
 `blender -b -t 1 --python-exit-code 1 -P art/couriers/model.py -- "$frames"` and
 `python3 art/couriers/pack.py "$frames"` in a fresh temporary frame directory.
+For research icons, use a separate empty directory:
+`blender -b -t 2 --python-exit-code 1 -P art/couriers/research.py -- "$research"`
+then `python3 art/pack-research.py transportation-galore/clockwork-couriers/art "$research"/*.png`.
 
 For the colony, `python3 -B tools/smoke.py tests/biters.lua` restarts mid-trip,
 checks a refused load, its return and delivery after repair. Add `--demo` to
-watch without restarting. Use `tests/biter-returns.lua` without extra flags
+watch the handcraft, machine batches and trip without restarting. Run
+`tests/biter-return-feed.lua --direct-ticks 13500` for the loaded detour
+on fish pellets. Use `tests/biter-returns.lua` without extra flags
 for a cold restart with identical cargo from two suppliers, a lost origin
 and salvage. Run `tests/biter-rounds.lua`, `tests/biter-saddle.lua`,
 `tests/biter-dispatch.lua` and `tests/biter-stamp.lua` with `--direct-ticks 6000`.
@@ -741,9 +792,15 @@ then disable the list on the second. Click **Apply** after each change.
 To rebuild the
 hardware and editable scenes, run `blender -b -t 1 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
 then `python3 -B art/biters/pack.py "$frames"` with an empty frame directory.
+Render the research icons separately with `research=$(mktemp -d)`,
+`blender -b -t 2 --python-exit-code 1 -P art/biters/research.py -- "$research"`
+then `python3 art/pack-research.py transportation-galore/domesticated-cargo-biters/art "$research"/*.png`.
 
 Run `python3 -B tools/smoke.py tests/flume-changeover.lua` to check the mixed
-loop and its connected sluice. Add `--demo` for the pump controls. For the
+loop and its connected sluice. Add `--demo` for the pump controls. Run
+`tests/flume-mixed.lua` for robot construction, a blackout, reload and
+salvage; `tests/flume-cargo.lua --direct-ticks 5200` for mixed loads; and
+`tests/transport-bills.lua --direct-ticks 10` for recipe costs. For the
 100-tile measurements run `python3 -B tools/smoke.py tests/flume-rate.lua --direct-ticks 56000`.
 
 For the flume loop run `python3 -B tools/smoke.py tests/flumes.lua`. This
@@ -757,6 +814,9 @@ bend, leaving it and waiting in a queue. Run
 sluice outlets, rotation, merges and a robot-built blueprint. Rebuild the art with
 `blender -b -t 3 --python-exit-code 1 -P art/flumes/model.py -- "$frames"`
 and `python3 -B art/flumes/pack.py "$frames"` in an empty frame directory.
+For flume research icons, use a separate empty directory:
+`blender -b -t 2 --python-exit-code 1 -P art/flumes/research.py -- "$research"`
+then `python3 art/pack-research.py transportation-galore/hydraulic-flumes/art "$research"/*.png`.
 
 Run `python3 -B tools/smoke.py tests/magnetic.lua` for the shuttle above in
 both profiles. It compares reloads during departure, coasting and arrival
@@ -770,6 +830,10 @@ For interrupted transfers run
 Rebuild the art with
 `blender -b -t 1 --python-exit-code 1 -P art/magnetic/model.py -- "$frames"`
 and `python3 -B art/magnetic/pack.py "$frames"` in an empty frame directory.
+
+Render the research artwork separately with `research=$(mktemp -d)`,
+`blender -b -t 2 --python-exit-code 1 -P art/magnetic/research.py -- "$research"`
+then `python3 art/pack-research.py transportation-galore/magnetic-freight-rails/art "$research"/*.png`.
 
 Run `python3 -B tools/smoke.py tests/quantum.lua` for the canal trade in both
 profiles. The fixture also wires readouts, marks and restores the partner,
@@ -794,6 +858,11 @@ blender -b "$frames/vault.blend" -t 1 --python-exit-code 1 -P art/quantum/shadow
 python3 -B art/quantum/pack.py "$frames"
 ```
 
+Render the research artwork separately with `research=$(mktemp -d)`,
+`blender -b -t 2 --python-exit-code 1 -P art/quantum/research.py -- "$research"`
+then `python3 art/pack-research.py transportation-galore/quantum-exchange/art "$research"/*.png`.
+The interplanetary PNG contains just the chambers. Space Age draws its Nauvis and Vulcanus star map icons behind them.
+
 The brigade's [Blender source and editable scenes](art/brigade/) are outside
 the mod. Rebuild the sprites with Blender 4 and Pillow. To regenerate the
 sounds as well, install ffmpeg and append `--audio` to the last command.
@@ -803,6 +872,18 @@ frames=$(mktemp -d)
 blender -b -t 1 --python-exit-code 1 -P art/brigade/model.py -- "$frames" ewns
 python3 art/brigade/pack.py "$frames" ewns
 ```
+
+Render the fitted inventory art separately:
+
+```sh
+icons=$(mktemp -d)
+blender -b -t 2 --python-exit-code 1 -P art/brigade/icons.py -- "$icons"
+python3 -B art/brigade/pack-icons.py transportation-galore/mechanical-bucket-brigade/art "$icons"/*-icon.png
+```
+
+Render the research artwork separately with `research=$(mktemp -d)`,
+`blender -b -t 2 --python-exit-code 1 -P art/brigade/research.py -- "$research"`
+then `python3 art/pack-research.py transportation-galore/mechanical-bucket-brigade/art "$research"/*.png`.
 
 ## License
 

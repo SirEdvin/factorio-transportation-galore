@@ -1,0 +1,61 @@
+-- Run in English with --demo or --demo-space-age. Check resolved engine text,
+-- not just the presence of keys in the locale files.
+local check=require('profile')
+local benefits={basket={'24','48'},winding={'160','320'},range={'128','256'}}
+script.on_init(function()
+  check()
+  remote.call('freeplay','set_skip_intro',true)
+  remote.call('freeplay','set_disable_crashsite',true)
+  log('TG_SCENE_READY')
+end)
+local function inspect(p)
+  local tech=p.force.technologies
+  local age=script.active_mods['space-age']~=nil
+  assert((tech['tg-biter-culture']~=nil)==age and (tech['tg-quantum-planetary']~=nil)==age)
+  storage.pending={};storage.count=0;storage.nodes={}
+  local function ask(key,value,benefit)
+    local id=assert(p.request_translation(value),key)
+    storage.pending[id]={key=key,benefit=benefit};storage.count=storage.count+1
+  end
+  for name,t in pairs(tech) do
+    if name:sub(1,3)=='tg-' then
+      assert(t.enabled,name)
+      table.insert(storage.nodes,name)
+      ask('name:'..name,t.localised_name)
+      ask('description:'..name,t.localised_description)
+      local kind,level=name:match('^tg%-beetle%-(%a+)%-(%d+)$')
+      local effects=t.prototype.effects
+      assert(#effects>0,name)
+      for _,effect in pairs(effects) do
+        if effect.type=='unlock-recipe' then
+          ask('recipe:'..effect.recipe,p.force.recipes[effect.recipe].localised_name)
+        else
+          assert(effect.type=='nothing',name)
+          ask('effect:'..name,effect.effect_description,kind and benefits[kind][tonumber(level)])
+        end
+      end
+    end
+  end
+  ask('recipe:tg-beetle-electric',p.force.recipes['tg-beetle-electric'].localised_name)
+  assert(#storage.nodes==(age and 20 or 18),serpent.line(storage.nodes))
+end
+script.on_event(defines.events.on_string_translated,function(e)
+  local q=storage.pending and storage.pending[e.id]
+  if not q then return end
+  local s=e.result
+  assert(e.translated and s~='' and not s:find('Unknown key') and not s:find('__%d+__'),q.key..' '..s)
+  if q.benefit then assert(s:find(q.benefit,1,true),s) end
+  local level=q.key:match('^name:tg%-beetle%-%a+%-(%d+)$')
+  if level then assert(s:match('^%D+ '..level..'$'),s) end
+  log('TG_TEXT '..q.key..' '..s)
+  storage.pending[e.id]=nil
+end)
+script.on_event(defines.events.on_tick,function(event)
+  local p=game.connected_players[1]
+  if not p or storage.done then return end
+  if not storage.pending then inspect(p);return end
+  if next(storage.pending) then assert(event.tick<900);return end
+  storage.done=true
+  p.open_technology_gui('tg-clockwork-couriers')
+  log('TG_DELIVERED '..#storage.nodes..' technologies, '..storage.count..' strings')
+end)

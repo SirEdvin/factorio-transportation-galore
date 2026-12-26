@@ -20,7 +20,7 @@ local function recipe(role,ingredients,product,count,chem,effects)
   data:extend{{type='recipe',name=name,enabled=false,hidden=not enabled,energy_required=chem and 2 or 1,
     categories=chem and {'chemistry'} or {'crafting'},ingredients=input,auto_recycle=not product,
     results={{type='item',name=product or name,amount=count or 1}},
-    allow_productivity=false,allow_quality=role~='feed' and role~='culture'}}
+    allow_productivity=false,allow_quality=(product or name)~='tg-biter-feed'}}
   local list=effects or unlocks
   list[#list+1]={type='unlock-recipe',recipe=name}
 end
@@ -124,18 +124,22 @@ hardware('vent',1,1,1,1)
 hardware('saddle',5,3,3,5,2)
 recipe('repair',{{'tg-biter-broken',1},{'steel-plate',2},{'advanced-circuit',2},{'battery',1}},'tg-biter-saddle')
 recipe('feed',{{'coal',1},{'petroleum-gas',20,'fluid'},{'water',40,'fluid'}},nil,5,true)
-local function research(name,role,needs,effects,blue)
+recipe('fish-feed',{{'raw-fish',1}},'tg-biter-feed',10)
+local fish=data.raw.recipe['tg-biter-fish-feed']
+fish.icon='__base__/graphics/icons/fish.png'
+fish.localised_name={'recipe-name.tg-biter-fish-feed'}
+local function research(name,needs,effects,blue)
   local science={{'automation-science-pack',1},{'logistic-science-pack',1}}
   if blue then science[3]={'chemical-science-pack',1} end
-  data:extend{{type='technology',name=name,icon=icon(role),icon_size=64,enabled=enabled,hidden=not enabled,
+  data:extend{{type='technology',name=name,icon=art..name:sub(4)..'.png',icon_size=256,enabled=enabled,hidden=not enabled,
     prerequisites=needs,effects=enabled and effects or {},unit={count=blue and 100 or 60,time=30,ingredients=science}}}
 end
-research(tech,'walk',{'oil-processing','battery','steel-processing','advanced-circuit'},unlocks)
-research('tg-biter-capacity','saddle',{tech,'chemical-science-pack'},{{type='nothing',effect_description={'tg-biter.upgrade'}}},true)
+research(tech,{'oil-processing','battery','steel-processing','advanced-circuit'},unlocks)
+research('tg-biter-capacity',{tech,'chemical-science-pack'},{{type='nothing',effect_description={'tg-biter.upgrade'}}},true)
 if mods['space-age'] then
   local effects={}
   recipe('culture',{{'nutrients',5}},'tg-biter-feed',5,false,effects)
-  research('tg-biter-culture','feed',{tech,'agriculture'},effects)
+  research('tg-biter-culture',{tech,'agriculture'},effects)
 end
 -- The cinch turns with the back; the load sits level on the swivel above it.
 local gait=table.deepcopy(data.raw.unit['medium-biter'].run_animation)

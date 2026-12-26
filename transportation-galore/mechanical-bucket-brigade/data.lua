@@ -3,7 +3,7 @@ local prefix = 'tg-brigade-'
 local art = '__transportation-galore__/mechanical-bucket-brigade/art/'
 local tech = {
   type = 'technology', name = 'tg-mechanical-bucket-brigade',
-  icon = art .. 'arm-icon.png', icon_size = 64,
+  icon = art .. 'mechanical-bucket-brigade.png', icon_size = 256,
   enabled = enabled, hidden = not enabled, prerequisites = {'logistic-science-pack'},
   unit = {count = 50, time = 20, ingredients = {{'automation-science-pack', 1}, {'logistic-science-pack', 1}}},
   effects = {},
@@ -51,6 +51,7 @@ machine('station', 39, 22, 1)
 machine('junction', nil, 1, 1)
 local speed = table.deepcopy(tech)
 speed.name = 'tg-brigade-speed'
+speed.icon = art .. 'brigade-speed.png'
 speed.prerequisites = {tech.name}
 speed.effects = {{type = 'nothing', effect_description = {'tg-brigade.speed'}}}
 data:extend{tech, speed, {type = 'custom-input', name = 'tg-brigade-toggle', key_sequence = 'CONTROL + B'}}

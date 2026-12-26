@@ -1,6 +1,7 @@
 -- Equal 26-step laps. The collector is nine steps away on both routes.
 local check=require('profile')
 local ore,crate='iron-ore','tg-flume-crate'
+local steel='tg-flume-steel-crate'
 local cold
 script.on_init(function()
   check()
@@ -74,13 +75,13 @@ end
 local function queue(s,a,t,row)
   local boats=s.find_entities_filtered{name='tg-flume-float',area=a.area}
   local total=a.loader.get_item_count(ore)+a.collector.get_item_count(ore)
-  assert(#boats+a.loader.get_item_count(crate)==6)
+  assert(#boats+a.loader.get_item_count(crate)+a.loader.get_item_count(steel)==6)
   for _,b in pairs(boats) do
     if not a.ids[b.unit_number] then
       a.order[#a.order+1]=b
       a.ids[b.unit_number]=#a.order
     end
-    assert(b.get_item_count(crate)==1)
+    assert(b.get_item_count(a.ids[b.unit_number]%2==1 and crate or steel)==1)
   end
   for i,b in ipairs(a.order) do
     assert(b.valid and a.ids[b.unit_number]==i)
@@ -91,7 +92,10 @@ local function queue(s,a,t,row)
     -- Crates not yet launched at save time can receive different unit numbers on a new server.
     row[#row+1]=string.format('%d:%g:%g:%d',i,b.position.x,b.position.y,n)
   end
-  assert(total==288)
+  assert(total==a.fed)
+  if #boats<6 and a.loader.get_item_count(ore)==0 then
+    assert(a.loader.insert{name=ore,count=48}==48);a.fed=a.fed+48
+  end
   if t==900 then assert(#boats==6 and a.collector.remove_item{name='copper-plate',count=800}==800) end
 end
 script.on_event(defines.events.on_tick,function(event)
@@ -107,7 +111,7 @@ script.on_event(defines.events.on_tick,function(event)
       end
     end
     local a=loop(s,0,40,true,false,'water',24)
-    storage.queue=a;a.order={};a.ids={}
+    storage.queue=a;a.order={};a.ids={};a.fed=48
     assert(a.collector.insert{name='copper-plate',count=800}==800)
   end
   if t<150 then return end
@@ -116,7 +120,9 @@ script.on_event(defines.events.on_tick,function(event)
       assert(a.loader.insert{name=crate,count=1}==1 and a.loader.insert{name=ore,count=48}==48)
     end
     local a=storage.queue
-    assert(a.loader.insert{name=crate,count=6}==6 and a.loader.insert{name=ore,count=288}==288)
+    local inv=a.loader.get_inventory(defines.inventory.chest)
+    for i=1,6 do assert(inv[i].set_stack{name=i%2==1 and crate or steel,count=1}) end
+    assert(a.loader.insert{name=ore,count=48}==48)
   end
   local row={t}
   for _,a in ipairs(storage.loops) do track(s,a,t,row) end

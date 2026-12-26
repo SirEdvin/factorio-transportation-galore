@@ -65,10 +65,19 @@ script.on_event(defines.events.on_tick,function(event)
     log('TG_PRIMED detached; motor='..storage.motor.energy)
   end
   local boats=s.find_entities_filtered{name='tg-flume-float'}
-  local b=boats[1]
+  local b,second
+  for _,boat in pairs(boats) do
+    if boat.get_item_count(crate)==1 then b=boat else second=boat end
+  end
+  if storage.received then
+    local steel,plate='tg-flume-steel-crate','iron-plate'
+    assert(src.get_item_count(steel)+(second and second.get_item_count(steel) or 0)==1)
+    assert(src.get_item_count(plate)+(second and second.get_item_count(plate) or 0)+dst.get_item_count(plate)==96)
+    if second then storage.second=second end
+  end
   local a,m,z=src.get_item_count(ore),b and b.get_item_count(ore) or 0,dst.get_item_count(ore)
   local block=dst.get_item_count(copper)
-  assert(#boats<=1 and a+m+z==30 and (a==30 or m==30 or z==30),'cargo '..t..' '..a..'+'..m..'+'..z)
+  assert(#boats<=(storage.received and 2 or 1) and a+m+z==30 and (a==30 or m==30 or z==30),'cargo '..t..' '..a..'+'..m..'+'..z)
   assert(src.get_item_count(crate)+(b and b.get_item_count(crate) or 0)==(t>=130 and 1 or 0))
   if cold and not storage.resumed then
     check(); assert(t==storage.saved+1 and m==30 and block==800 and b==storage.boat)
@@ -101,6 +110,7 @@ script.on_event(defines.events.on_tick,function(event)
     if z==30 and not storage.received then
       assert(storage.full and t>storage.full+150 and block==700 and x==3.5)
       storage.received=t; log('TG_RECEIPT '..t..' ore='..z)
+      assert(src.insert{name='tg-flume-steel-crate',count=1}==1 and src.insert{name='iron-plate',count=96}==96)
     end
     if storage.received and x==-4.375 and y==-1.375 then
       assert(m==0 and b.get_item_count(crate)==1)
@@ -111,8 +121,9 @@ script.on_event(defines.events.on_tick,function(event)
       storage.passed=t; log('TG_PUMP '..t)
     end
     if storage.passed and t>storage.passed and x==-1.5 and y==-1.5 then
+      assert(storage.second and storage.second==second)
       assert(a==0 and m==0 and z==30 and block==700 and (not storage.saved or storage.resumed))
-      storage.done=true; log('TG_DELIVERED '..t..' ore=0+0+30 copper=700+100 crates=1 empty at loader')
+      storage.done=true; log('TG_DELIVERED '..t..' ore=0+0+30 copper=700+100 wooden empty at loader, steel circulating')
       if cold then script.finish_test(true) else game.print('Delivery complete. Close Factorio.') end
     end
   end

@@ -21,6 +21,14 @@ local function setup(s)
   end
   storage.grid=at('electric-energy-interface',-5,5);at('substation',0,5)
   local function tile(x,y,d,role) return at('tg-flume-'..(role or 'channel'),x+.5,y+.5,d) end
+  at('electric-energy-interface',-15,5);at('substation',-20,5)
+  for x=-18,-10 do
+    local e=tile(x,0,x==-10 and 8 or 4,x==-17 and 'loader' or x==-11 and 'collector' or nil)
+    if x==-17 then storage.mixed=e elseif x==-11 then storage.sink=e end
+    tile(x,2,x==-18 and 0 or 12)
+  end
+  tile(-10,1,8);tile(-18,1,0,'pump')
+  assert(at('pipe',-18.5,1.5).add_fluid_segment_fluid(1,{name='water',amount=80})==80)
   for x=0,8 do
     local role=x==1 and 'loader' or x==7 and 'collector' or 'channel'
     local e=tile(x,7,x==8 and 8 or 4,role)
@@ -39,6 +47,53 @@ local function setup(s)
   local pipe=at('pipe',-.5,1.5)
   assert(pipe.add_fluid_segment_fluid(1,{name='water',amount=80})==80)
 end
+local steel,plate='tg-flume-steel-crate','iron-plate'
+local function mixed(s,t,age)
+  local src=storage.mixed
+  local inv=src.get_inventory(defines.inventory.chest)
+  local boats=s.find_entities_filtered{name='tg-flume-float',area={{-18,0},{-9,3}}}
+  if t==150 then
+    assert(inv[2].set_stack{name=steel,count=1} and inv[4].set_stack{name=crate,count=1})
+  elseif t==210 then
+    assert(#boats==0 and src.get_item_count()==2)
+    if age then assert(inv[1].set_stack{name='tg-test-aging',count=96}) end
+  elseif t==270 then
+    assert(#boats==0 and src.get_item_count(steel)==1 and src.get_item_count(crate)==1)
+    if age then assert(src.custom_status.label[1]=='tg-flume.refused') end
+    assert(inv[3].set_stack{name=plate,count=60} and inv[6].set_stack{name=plate,count=84})
+    if age then assert(inv[5].set_stack{name=plate,count=40,quality='uncommon'}) end
+  end
+  if #boats==0 then assert(t<310);return end
+  if not storage.launch then
+    local b=boats[1];storage.launch=t;storage.firstSteel=b
+    assert(b.get_item_count(steel)==1 and b.get_item_count(plate)==96 and inv[6].count==48)
+    if age then assert(inv[1].count==96 and inv[5].count==40);inv[1].clear();inv[5].clear() end
+  end
+  local dt=t-storage.launch
+  if dt==96 then
+    assert(#boats==2 and src.get_item_count()==0)
+    for _,b in pairs(boats) do if b.get_item_count(crate)==1 then storage.wood=b end end
+    assert(storage.wood.get_item_count(plate)==48)
+    assert(inv[1].set_stack{name=ore,count=50} and inv[7].set_stack{name=steel,count=1})
+  elseif dt==192 then
+    assert(#boats==3 and src.get_item_count()==0)
+    for _,b in pairs(boats) do if b.get_item_count(ore)==50 then storage.oreBoat=b end end
+    assert(storage.oreBoat.get_item_count(steel)==1)
+  elseif dt==470 then
+    assert(storage.sink.get_item_count(plate)==144 and storage.sink.get_item_count(ore)==50)
+    assert(inv[1].set_stack{name=crate,count=1} and inv[2].set_stack{name=plate,count=96})
+  elseif dt==480 then
+    assert(#boats==3 and storage.firstSteel.get_item_count(plate)==96 and src.get_item_count(crate)==1)
+    inv[1].clear()
+  elseif dt==662 then
+    assert(inv[1].set_stack{name=plate,count=7})
+  elseif dt==672 then
+    assert(storage.oreBoat.get_item_count(plate)==7 and storage.oreBoat.get_item_count(steel)==1)
+  elseif dt==840 then
+    assert(storage.sink.get_item_count(plate)==247 and storage.sink.get_item_count(ore)==50)
+    log('TG_MIXED steel=96 wood=48 ore=50 partial=7 returning steel first');storage.mixedDone=true
+  end
+end
 local function quality(e,q) return e.get_item_count{name=ore,quality=q} end
 script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
@@ -48,6 +103,7 @@ script.on_event(defines.events.on_tick,function(event)
   local src,dst=storage.src,storage.dst
   local inv=src.get_inventory(defines.inventory.chest)
   local age=script.feature_flags.quality
+  if not storage.mixedDone then mixed(s,t,age) end
   if t==150 then
     assert(storage.extra.insert{name=crate,count=1}==1)
     assert(storage.extra.insert{name='nuclear-reactor',count=11}==11)
@@ -135,7 +191,7 @@ script.on_event(defines.events.on_tick,function(event)
       local salvage=s.find_entities_filtered{name='tg-flume-salvage'}
       assert(#salvage==1 and salvage[1].get_item_count(ore)==48 and salvage[1].get_item_count(crate)==1)
       assert(#s.find_entities_filtered{name='tg-flume-float',area={{0,0},{9,3}}}==4)
-      assert(storage.limit and storage.endpoint.get_item_count('nuclear-reactor')==10)
+      assert(storage.mixedDone and storage.limit and storage.endpoint.get_item_count('nuclear-reactor')==10)
       assert(not age or storage.aged and storage.endpoint.get_item_count('spoilage')==12)
       log('TG_DELIVERED reuse, queue, power, removal, stack limit; quality and aging='..tostring(age))
       script.finish_test(true)

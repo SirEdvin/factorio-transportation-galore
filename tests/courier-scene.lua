@@ -27,6 +27,9 @@ function scene.put(role,x,y,d,force,tag)
   return assert(s.create_entity{name=name,position=p,force=force,direction=d,orientation=d/16,raise_built=true,create_build_effect_smoke=false},name)
 end
 function scene.tech(force,kind,tier)
+  force.technologies['tg-clockwork-couriers'].researched=true
+  if tier>0 then force.technologies['automation-science-pack'].researched=true end
+  if tier>1 then force.technologies['logistic-science-pack'].researched=true end
   for i=1,tier do force.technologies['tg-beetle-'..kind..'-'..i].researched=true end
 end
 function scene.signal(e,letter)

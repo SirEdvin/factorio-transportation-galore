@@ -40,6 +40,8 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
         shutil.copyfile(ROOT / 'tests/biter-scene.lua', probe / 'biter-scene.lua')
     if fixture.name.startswith('courier-'):
         shutil.copyfile(ROOT / 'tests/courier-scene.lua', probe / 'courier-scene.lua')
+    if fixture.name == 'flume-cargo.lua':
+        shutil.copyfile(ROOT / 'tests/flume-spoil.lua', probe / 'data.lua')
     if fixture.name == 'courier-service.lua':
         shutil.copyfile(ROOT / 'tests/courier-fuel.lua', probe / 'data.lua')
     (probe / 'info.json').write_text(json.dumps(dict(name='tg-smoke', title='TG smoke',

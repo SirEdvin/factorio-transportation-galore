@@ -44,9 +44,6 @@ def sheet(images, columns):
 
 for role in ('arm', 'station', 'junction'):
     save(sheet([shadow(read(role+'-'+d), 24, 11) for d in 'nesw'], 4), role)
-    icon = read(role+'-e')
-    icon.alpha_composite(read('e4'), (-192, -176))
-    save(icon.crop(icon.getbbox()).resize((64, 64), Image.Resampling.LANCZOS), role+'-icon')
 
 reach = Image.new('RGBA', (1600, 1600))
 for i in range(4):

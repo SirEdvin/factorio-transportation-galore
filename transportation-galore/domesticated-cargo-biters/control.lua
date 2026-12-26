@@ -157,7 +157,7 @@ local function configure()
       local tech=force.technologies[id]
       if tech then tech.enabled=enabled end
     end
-    for _,role in ipairs{'nest','trough','loader','unloader','vent','feed','saddle','repair','culture'} do
+    for _,role in ipairs{'nest','trough','loader','unloader','vent','feed','fish-feed','saddle','repair','culture'} do
       local recipe=force.recipes['tg-biter-'..role]
       if recipe then recipe.enabled=enabled and force.technologies[role=='culture' and 'tg-biter-culture' or 'tg-cargo-biters'].researched end
     end

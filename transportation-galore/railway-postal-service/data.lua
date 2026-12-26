@@ -6,7 +6,7 @@ data:extend{rack}
 
 local enabled = settings.startup['tg-enable-railway-postal-service'].value
 local art = '__transportation-galore__/railway-postal-service/art/'
-local tech = {type='technology', name='tg-railway-postal-service', icon=art..'wagon.png', icon_size=64,
+local tech = {type='technology', name='tg-railway-postal-service', icon=art..'railway-postal-service.png', icon_size=256,
   enabled=enabled, hidden=not enabled, prerequisites={'automated-rail-transportation'}, effects={},
   unit={count=50, time=20, ingredients={{'automation-science-pack',1},{'logistic-science-pack',1}}}}
 local connector = {points={wire={red={-.7,-.98}, green={.7,-.98}}, shadow={red={-.11,-.28}, green={1.29,-.28}}}}

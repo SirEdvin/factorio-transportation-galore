@@ -55,6 +55,10 @@ def render(role, frame=None):
         name = role if frame is None else f'{role}-{i}-{frame}'
         scene.render.filepath = str(kit.out / (name+'.png'))
         kit.b.ops.render.render(write_still=True)
+    if role=='steel-crate':
+        swivel.rotation_euler.z = m.radians(24)
+        scene.render.filepath = str(kit.out / 'steel-crate-icon.png')
+        kit.b.ops.render.render(write_still=True)
     for obj in [*swivel.children, swivel, root]:
         kit.b.data.objects.remove(obj, do_unlink=True)
 
@@ -233,3 +237,30 @@ for role in ('pump','advanced-pump','loader','collector','sluice','entrance','ex
                     box((sign*.29,.305,.292+.246*lift),(.283,.15,.197),blue)
                     box((sign*.214,.305,.385+.246*lift),(.112,.16,.051),brass)
         render(role,frame)
+
+start('steel-crate')
+# A pressed well between two rolled, banded flotation tubes.
+box((0,0,.108),(.645,.54,.19),iron)
+box((0,0,.209),(.59,.51,.04),blue)
+for i in range(-2,3):
+    box((i*.104,0,.24),(.054,.46,.036),steel)
+for sign in (-1,1):
+    y = sign*.238
+    box((0,y,.205),(.595,.076,.343),blue)
+    box((0,y,.38),(.567,.09,.061),bright)
+    for i in (-1,0,1):
+        box((i*.165,sign*.282,.204),(.077,.058,.32),steel)
+    x = sign*.309
+    pipe((x,-.245,.244),(x,.245,.244),.132,steel)
+    for end in (-1,1):
+        pipe((x,end*.234,.244),(x,end*.306,.244),.137,iron,top=.083)
+        pipe((x,end*.306,.244),(x,end*.32,.244),.057,brass,sides=8)
+        pipe((x,end*.104,.244),(x,end*.18,.244),.148,rail)
+        pipe((x,end*.11,.244),(x,end*.162,.244),.151,yellow)
+        box((sign*.226,end*.237,.372),(.092,.122,.106),iron)
+        drum(sign*.226,end*.237,.425,.026,.032,bright,sides=6)
+    box((0,sign*.305,.192),(.123,.038,.102),black)
+    pipe((-.077,sign*.337,.203),(.077,sign*.337,.203),.024,brass)
+scene.cycles.samples = 48
+scene.render.resolution_x = scene.render.resolution_y = 384
+render('steel-crate')

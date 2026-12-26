@@ -54,11 +54,14 @@ listen=function()
 end
 
 local function recipes(force)
+  local root=force.technologies['tg-clockwork-couriers']
+  root.enabled=enabled
   for _,kind in ipairs{'basket','winding','range'} do
     for level=1,2 do force.technologies['tg-beetle-'..kind..'-'..level].enabled=enabled end
   end
   for name,role in pairs(roles) do
-    force.recipes[name].enabled=enabled and (role~='electric' or force.technologies.electronics.researched)
+    local tech=role=='electric' and force.technologies.electronics or root
+    force.recipes[name].enabled=enabled and tech.researched
   end
 end
 local function upgrade(n)
@@ -160,9 +163,14 @@ local function remove(n,buffer)
 end
 
 local function configure()
-  storage.couriers=storage.couriers or {version=1,nodes={},regs={},grids={},scopes={},dirty={},alerts={},
+  storage.couriers=storage.couriers or {version=2,nodes={},regs={},grids={},scopes={},dirty={},alerts={},
     views={},salvage={},active={},slow={{},{},{},{},{}}}
   local c=storage.couriers
+  if c.version==1 then
+    -- Starter recipes were free on these forces, even if upgrading with couriers switched off.
+    for _,force in pairs(game.forces) do force.technologies['tg-clockwork-couriers'].researched=true end
+    c.version=2
+  end
   c.enabled,c.due=enabled,{}
   c.active,c.slow={},{{},{},{},{},{}}
   for _,grid in pairs(c.grids) do grid.owners,grid.plates={},{} end

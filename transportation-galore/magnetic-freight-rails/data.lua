@@ -55,7 +55,7 @@ part('station',cost(24,8,40,36,6,12))
 part('coil',cost(4,2,12,8,4,8))
 part('shell',cost(10,4,4,2))
 data:extend{{type='technology',name='tg-magnetic-freight-rails',hidden=not enabled,enabled=enabled,
-  icon=art..'station-icon.png',icon_size=64,prerequisites={'robotics','electric-energy-accumulators'},
+  icon=art..'magnetic-freight-rails.png',icon_size=256,prerequisites={'robotics','electric-energy-accumulators'},
   effects=enabled and effects or {},unit={count=150,time=30,ingredients={{'automation-science-pack',1},
     {'logistic-science-pack',1},{'chemical-science-pack',1}}}},
   {type='custom-input',name='tg-mag-panel',key_sequence='CONTROL + SHIFT + M'},

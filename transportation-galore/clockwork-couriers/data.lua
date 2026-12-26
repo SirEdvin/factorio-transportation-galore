@@ -29,6 +29,8 @@ local salvage = private('container','tg-beetle-salvage')
 salvage.inventory_size, salvage.quality_affects_inventory_size = 16,false
 data:extend{basket,output,salvage}
 
+local root={type='technology',name='tg-clockwork-couriers',icon=art..'clockwork-couriers.png',icon_size=256,
+  enabled=enabled,hidden=not enabled,effects={},research_trigger={type='craft-item',item='iron-gear-wheel',count=4}}
 local function machine(role,plates,gears)
   local name = role=='beetle' and 'tg-beetle' or 'tg-beetle-'..role
   local electric = role=='electric'
@@ -62,9 +64,12 @@ local function machine(role,plates,gears)
   data:extend{body,{type='item',name=name,icon=body.icon,icon_size=64,subgroup='transport',
     localised_name={'entity-name.'..name},order='z[clockwork]-'..role,stack_size=50,
     hidden=not enabled,place_result=enabled and name or nil},
-    {type='recipe',name=name,enabled=enabled and not electric,hidden=not enabled,
+    {type='recipe',name=name,enabled=false,hidden=not enabled,
       ingredients=ingredients,results={{type='item',name=name,amount=1}}}}
-  if enabled and electric then table.insert(data.raw.technology.electronics.effects,{type='unlock-recipe',recipe=name}) end
+  if enabled then
+    local tech=electric and data.raw.technology.electronics or root
+    table.insert(tech.effects,{type='unlock-recipe',recipe=name})
+  end
 end
 machine('beetle',4,4)
 machine('arrow',1)
@@ -73,15 +78,16 @@ machine('loader',2,2)
 machine('unloader',2,2)
 machine('burner',2,4)
 machine('electric',1,2)
+data:extend{root}
 
 for _,kind in ipairs{'basket','winding','range'} do
   local prefix='tg-beetle-'..kind..'-'
-  local icon=kind=='basket' and 'loader' or kind=='winding' and 'burner' or 'beetle'
   for level=1,2 do
     local packs={{'automation-science-pack',1}}
     if level==2 then packs[2]={'logistic-science-pack',1} end
-    data:extend{{type='technology',name=prefix..level,icon=art..icon..'-icon.png',icon_size=64,
-      enabled=enabled,hidden=not enabled,prerequisites=level==2 and {prefix..'1','logistic-science-pack'} or {'automation-science-pack'},
+    data:extend{{type='technology',name=prefix..level,
+      icon=art..kind..'-'..level..'.png',icon_size=256,
+      enabled=enabled,hidden=not enabled,prerequisites=level==2 and {prefix..'1','logistic-science-pack'} or {root.name,'automation-science-pack'},
       effects={{type='nothing',effect_description={'tg-beetle.'..kind..'-'..level}}},
       unit={count=25*level,time=level==1 and 15 or 20,ingredients=packs}}}
   end

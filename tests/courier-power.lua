@@ -40,6 +40,11 @@ script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
   if t<2 then return end
   if t==2 then
+    local tech=game.forces.player.technologies
+    tech['tg-clockwork-couriers'].researched=true
+    tech.electronics.researched=true
+    tech['automation-science-pack'].researched=true
+    tech['logistic-science-pack'].researched=true
     local function build(name,x,y)
       return assert(s.create_entity{name=name,position={x,y},force='player',raise_built=true})
     end

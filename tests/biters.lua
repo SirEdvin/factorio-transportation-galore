@@ -16,16 +16,80 @@ script.on_init(function()
   log('TG_SCENE_READY '..serpent.line(script.active_mods))
 end)
 script.on_load(function() cold=storage.saved end)
+local fish,alternate,culture='raw-fish','tg-biter-fish-feed','tg-biter-culture'
+local function prepare_feed(s,f,p)
+  local r=f.recipes[alternate]
+  assert(r.enabled and not game.create_force('untrained').recipes[alternate].enabled)
+  assert(#r.ingredients==1 and r.ingredients[1].name==fish and r.ingredients[1].amount==1)
+  assert(#r.products==1 and r.products[1].name==feed and r.products[1].amount==10)
+  local effects=r.prototype.allowed_effects
+  assert(not effects.productivity and not effects.quality)
+  assert(not f.recipes[alternate..'-recycling'])
+  local reverse=f.recipes[feed..'-recycling']
+  for _,result in pairs(reverse and reverse.products or {}) do assert(result.name~=fish) end
+  if p then
+    assert(p.get_item_count(feed)==0 and p.get_item_count(fish)==0)
+    assert(p.insert{name=fish,count=1}==1 and p.begin_crafting{recipe=alternate,count=1}==1)
+    storage.crafter=p
+  end
+  local function at(name,x,y)
+    return assert(s.create_entity{name=name,position={x,y},force=f})
+  end
+  at('electric-energy-interface',-9,5);at('substation',-5,5);at('substation',6,1)
+  local function machine(name,x,recipe,input,n)
+    local e=at(name,x,4.5);e.set_recipe(recipe)
+    assert(e.get_recipe().name==recipe and e.insert{name=input,count=n}==n)
+    return e
+  end
+  storage.pellet=machine('assembling-machine-1',-1.5,alternate,fish,1)
+  local chem=machine('chemical-plant',2.5,feed,'coal',1)
+  assert(chem.insert_fluid{name='petroleum-gas',amount=20}==20 and chem.insert_fluid{name='water',amount=40}==40)
+  storage.chem=chem
+  if f.recipes[culture] then
+    assert(not f.recipes[culture].enabled and not f.technologies.agriculture.researched)
+    assert(f.technologies[culture].prerequisites.agriculture and f.technologies[culture].prerequisites['tg-cargo-biters'])
+    f.technologies.agriculture.researched=true
+    assert(not f.recipes[culture].enabled);f.technologies[culture].researched=true
+    assert(f.recipes[culture].enabled)
+    storage.ferment=machine('assembling-machine-1',7.5,culture,'nutrients',5)
+  end
+end
+local function stock()
+  local function batch(machine,n)
+    local out=machine.get_output_inventory()[1]
+    assert(machine.products_finished==1 and out.name==feed and out.count==n and out.quality.name=='normal' and out.spoil_tick==0)
+    return out
+  end
+  local pellets=batch(storage.pellet,10)
+  assert(storage.pellet.get_item_count(fish)==0)
+  if storage.crafter then
+    local p=storage.crafter
+    assert(p.get_item_count(fish)==0 and p.get_item_count(feed)==10 and p.crafting_queue_size==0)
+    log('TG_HAND one fish made ten pellets')
+  end
+  if storage.ferment then batch(storage.ferment,5) end
+  local nest,trough=storage.nest,storage.trough
+  assert(nest.get_item_count('tg-biter-saddle')==1 and nest.remove_item{name=fish,count=2}==2)
+  assert(trough.remove_item{name=fish,count=4}==4)
+  local chest=defines.inventory.chest
+  assert(nest.get_inventory(chest)[2].transfer_stack(pellets,2))
+  local meal=trough.get_inventory(chest)[1]
+  assert(meal.transfer_stack(pellets) and meal.count==8)
+  local synthetic=batch(storage.chem,5)
+  assert(meal.transfer_stack(synthetic,4) and meal.count==12 and synthetic.count==1)
+  log('TG_FEED ten fish pellets, five synthetic, fermentation='..tostring(storage.ferment~=nil))
+end
 local function setup(s)
   check()
   assert(settings.startup['tg-enable-cargo-biters'].value)
   local f=game.forces.player
-  assert(not f.recipes[feed].enabled)
+  assert(not f.recipes[feed].enabled and not f.recipes[alternate].enabled)
   f.technologies['tg-cargo-biters'].researched=true
   assert(f.recipes[feed].enabled and f.recipes['tg-biter-saddle'].enabled)
   assert((f.recipes['tg-biter-culture']~=nil)==(script.active_mods['space-age']~=nil))
   local p=game.connected_players[1]
-  if p then assert(p.teleport({4,5})) end
+  if p then assert(p.teleport({4,-4})) end
+  prepare_feed(s,f,p)
   local ghosts={}
   local function stop(role,x,y,index,links,cfg)
     local name='tg-biter-'..role
@@ -43,8 +107,8 @@ local function setup(s)
     storage[role]=assert(entity)
   end
   assert(storage.nest.insert{name='tg-biter-saddle',count=1}==1)
-  assert(storage.nest.insert{name=feed,count=2}==2)
-  assert(storage.trough.insert{name=feed,count=12}==12)
+  assert(storage.nest.insert{name=fish,count=2}==2)
+  assert(storage.trough.insert{name=fish,count=4}==4)
   assert(storage.loader.insert{name=ammo,count=4}==4)
   assert(storage.unloader.insert{name='copper-plate',count=800}==800)
   log('TG_ENABLED '..serpent.line(script.active_mods))
@@ -61,6 +125,8 @@ script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
   if t<2 or storage.done then return end
   if not storage.nest then setup(s) end
+  if t<240 then assert(not s.find_entities_filtered{name='tg-cargo-biter'}[1]);return end
+  if t==240 then stock() end
   local src,dst=storage.loader,storage.unloader
   local a,m,z=src.get_item_count(ammo),carried(),dst.get_item_count(ammo)
   local block=dst.get_item_count('copper-plate')
