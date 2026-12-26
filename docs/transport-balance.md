@@ -111,6 +111,20 @@ Factorio 2.1.25, build 88022, normal quality, base and Space Age. The player ZIP
 - Before smooth motion (`dd72dd2`): `c450f906effbacd127b80c004f356719dafca126f8e45d3d7047a8d015b531ec`
 - Smooth magnetic motion: `5c262cd9cd5cf774d79c42bba376768541cdef1494e27a7b9809fe6b9725c64a`
 
+## Explicit brigade arms (design budget, not measured throughput)
+
+For the same 48-tile crossing, use five powered pivots at 12-tile intervals
+and two ordinary chests. Excluding common chests and external handling, five
+arms cost 410 iron (38 plates and 22 gears each), versus 552 for 48 red belts.
+Each load costs 100 kJ: two direct strokes and four two-ended exchanges.
+With a full bucket every three beats, the nominal limits are 15 plates/s
+at 40 ticks and 30 plates/s at 20 ticks. Belts need no power or overhead
+clearance. The station-line measurements elsewhere in this report are legacy.
+
+A full 75-unit direct liquid trip costs 20 kJ. At three beats per trip the
+nominal rates are 37.5 and 75 units/s. The older companion below used 50;
+its measurements do not establish production performance for this arm.
+
 ## Liquid brigade feasibility (0.1.2 companion, not production throughput)
 
 Run `python3 -B tools/smoke.py tests/brigade-fluid.lua`. In both 2.1.25 profiles
@@ -126,7 +140,7 @@ per tier. These are not pipe capacity limits.
 | 40 ticks | 1,500 | 25/s | 600 kJ | 10 kW |
 | 20 ticks | 3,000 | 50/s | 1,200 kJ | 20 kW |
 
-Use **50 units** per bucket: 0.4 kJ/unit for a full direct delivery. The arm
+This comparison used **50 units** per bucket: 0.4 kJ/unit for a full direct delivery. The arm
 buys an overhead crossing and a choice of machine port, not cheaper plumbing.
 
 The chemical plant took 40 partial pours of 421.25 °C steam. The largest

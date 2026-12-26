@@ -100,7 +100,7 @@ local function open(event)
   local p=game.get_player(event.player_index)
   if event.in_gui or p.opened or not p.is_cursor_empty() or not p.selected then return end
   local n=storage.brigade.nodes[p.selected.unit_number]
-  if not access(p,n) then return end
+  if not access(p,n) or n.mode=='crane' then return end
   close(p.index)
   local root=p.gui.screen.add{type='frame',name='tg_brigade',caption=n.entity.localised_name,direction='vertical'}
   local v={root=root,n=n,mode=n.mode,original=n.cfg,dir=n.entity.direction,key='pick',draft=cfg.read(n.mode,n.cfg)}

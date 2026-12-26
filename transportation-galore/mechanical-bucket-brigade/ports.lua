@@ -44,7 +44,7 @@ function ports.attach(n)
       local pos = {p.x + steps*dx[d], p.y + steps*dy[d]}
       for _, entity in pairs(n.entity.surface.find_entities_filtered{position = pos, type = 'container'}) do
         local other = storage.brigade.nodes[entity.unit_number]
-        if other and spaced(p, entity.position, d, steps) then
+        if other and other.mode~='crane' and spaced(p, entity.position, d, steps) then
           n.near[d], other.near[(d+8)%16] = other, n
           break
         end

@@ -7,33 +7,43 @@ the complete builds, matched robot and belt comparisons, and save checks.
 
 ## Mechanical bucket brigade
 
-Research **Mechanical bucket brigade** with red and green science. Put the 2×2
-pedestals on a powered grid, **12 or 6 tiles from center to center**. Only
-the feet need ground. Swing over a belt, pipe, ground railway, cliff or narrow
-stretch of water without moving it.
-
-A pedestal at 6 tiles blocks the longer reach, even if it faces the wrong
-way. Removing it can connect the two ends automatically. Existing six-tile
-lines keep working. To link previously separate machines 12 tiles apart in
-an older save, rebuild one end.
+Research **Mechanical bucket brigade** with red and green science. Craft a
+**Brigade arm**, put its 2×2 base on a powered grid and connect it to ordinary
+storage or machines. New arms start disconnected. They reach building tiles
+within **6 tiles** and other arm centers within **12**, including diagonals.
+Only the feet need ground. Swing over belts, pipes, ground rails or water.
 
 ### Connect buildings directly
 
-[Watch the arms relay 90 plates and pour 150 water into a chemical plant](docs/brigade.gif)
+Click the arm with an empty cursor. Choose **Add pickup** (circle), click
+one or more targets in the world and press **Esc**. Repeat with **Add delivery**
+(square). Click a target again to deselect it. **Apply** saves the whole edit;
+**Cancel** discards it. A delivery to another arm appears as a pickup there,
+not a return route. Remove it from either end. A ghost or missing endpoint
+holds its place until rebuilt or removed from the list with the trash button.
 
-Click a powered arm with an empty cursor. Choose **Pickup** (circle), then
-**Delivery** (square) on the grid and press **Apply**. The four `+` cells are
-its feet. Dots mark buildings. A tile center must be within six tiles of the
-pivot, including diagonals. **Clear** either end to reconnect it to a peer.
+Try two arms at (−5, −1) and (+5, +2), measured east and south. Give the first
+a pickup at an iron chest at (−9.5, −1.5) and a delivery to the second arm.
+Give the second a delivery to a chest at (+9.5, +2.5). No wires are needed.
+Bar the last chest, then put 30 iron plates in the first. The second arm
+will hold the plates until you open a slot. The first arm only needs an
+available, compatible neighbor, not a complete route.
+
+[Watch the diagonal relay deliver the 30 plates](docs/brigade-relay.gif)
+
+Hold a building to see nearby working radii. Select an arm to see both ranges.
+A big electric pole, substation or third arm crossing a span raises an alert;
+inspect the arm or use **Alt** to find the obstruction. Other spans keep
+working. Clear the path to restart. Empty, missing and full targets just wait.
 
 * **Items:** Put a steel chest at (−4.5, +3.5) and a second at (+4.5, −3.5)
   relative to the arm center (east and south are positive). Select those two
-  cells and put 45 iron plates in the first chest. The arm moves 30, then 15.
+  chests and put 45 iron plates in the first. The arm moves 30, then 15.
   You can also take a machine's output or feed its current recipe.
 * **Liquid:** Put a water tank at (−5.5, +0.5) and a chemical plant at
   (+5.5, −0.5). Set the plant to sulfur. Select the tank for pickup and a
   tile on the plant for delivery. Supply petroleum gas separately to keep
-  the plant running. The arm pours up to 50 water at a time, without barrels.
+  the plant running. The arm carries up to 75 water at a time, without barrels.
 
 Dots mark a unique usable port, even when the building is empty or full.
 Arms and flumes can use ordinary, logistic, infinity, linked and modded public
@@ -54,7 +64,30 @@ If you remove a loaded arm, hover over a compatible storage tank within six
 tiles of the marked spill and press **Ctrl+Shift+U**. Make room and repeat
 if necessary. Recovery works without power, even with the method disabled.
 
-### Sort a mixed line
+### Sort a mixed chest
+
+Pick up from one chest of iron and copper plates. Select both a gear assembler
+and a cable assembler for delivery. If the gear input fills, the arm skips
+iron and takes copper. Pickups and deliveries take turns independently after
+successful transfers. A partly emptied bucket finishes before the next pickup.
+
+**Use filters** applies one allowlist or denylist to all incoming cargo, not
+to deliveries already in hand. For a wired sorter, connect a constant
+combinator and turn on **Set filters**. Send copper plate = 1 to accept only
+copper. Red and green add together; only positive item and fluid totals count.
+No positive signal means no pickup. Turn it off to restore the manual list.
+Independently, set **Enable/disable** to **A > 0** and send virtual A = 1 to
+run. Remove A to pause after the paid stroke. Neither option sets bucket size.
+
+### Upgrading an automatic line
+
+Back up the save first. Legacy arms, stations and junctions are no longer
+craftable. Existing machines, old plans and spare stock retain their roles;
+robots still need the old items. A legacy arm uses the old single-target grid
+and automatic 6/12-tile links, with the closer pedestal taking precedence.
+New arms do not join those links. Use a public chest to bridge the two systems.
+
+[Watch the legacy line relay plates and pour water](docs/brigade.gif)
 
 Click a junction in Split mode. Put iron plates in **Left** and water in
 **Right**, then **Apply**. Sides follow the fork. Each row accepts up to eight
@@ -65,7 +98,7 @@ the next booking. A load that spoils during the swing must still match the
 original filter at contact. Blueprints rotate and mirror targets and filters;
 settings paste copies configuration, not cargo or power.
 
-### Try a right-angle crossing
+#### Legacy right-angle crossing
 
 Use these centers relative to your first station.
 Point **all five forks east**, even the one at the end. Rotate with **R**.
@@ -106,6 +139,14 @@ plates each; make room and both loads arrive without touching the arms.
   backup before removing the mod itself; that also removes its prototypes.
 
 ### A straight 48-tile line
+
+Place five new arms 12 tiles apart. Connect each to the next, then select
+chests at (+0.5, +2.5) and (+48.5, +2.5) relative to the first arm for pickup
+and final delivery. Budget 100 kJ per load including both chest contacts.
+The five arms cost 410 iron before chests. The measurements below are for
+the **old station line**, not a benchmark of the new arms.
+
+#### Legacy station measurements
 
 Place stations at 0 and 48 with three arms at 12, 24 and 36.
 Face all five forward; set the last to Unload. Keep the first chest stocked

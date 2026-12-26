@@ -3,6 +3,7 @@ local cfg = require('mechanical-bucket-brigade.settings')
 local ports = require('mechanical-bucket-brigade.ports')
 local display = require('mechanical-bucket-brigade.display')
 local cargo = require('mechanical-bucket-brigade.cargo')
+local dispatch = require('mechanical-bucket-brigade.dispatch')
 local motion = {}
 local cost = 10000
 local tick
@@ -72,12 +73,14 @@ local function contact(pair)
   local a, b, d = pair.a, pair.b, pair.direction
   if pair.direct then
     pair.coupled = ports.live(a) and direct.transfer(a,pair.direct)
-    if not pair.coupled then display.status(a,'changed') end
+    if not pair.coupled then display.status(a,'changed')
+    elseif pair.direct.point then dispatch.advance(a,pair.direct.pick and 'take' or 'put',pair.direct.point) end
     display.pose(a)
     schedule(a,pair.finish)
     return
   end
-  if not ports.connected(a,b,d) or not cargo.loaded(a) or cargo.loaded(b)
+  if pair.outlet and not dispatch.connected(pair) or not pair.outlet and not ports.connected(a,b,d)
+      or not cargo.loaded(a) or cargo.loaded(b)
       or not cfg.matches(pair.allow,a) or a.fluid and b.mode == 'unload' then
     motion.cancel(a)
     return
@@ -89,6 +92,10 @@ local function contact(pair)
     return
   end
   pair.coupled = true
+  if pair.outlet then
+    dispatch.advance(a,'put',pair.outlet)
+    dispatch.advance(b,'take',pair.inlet)
+  end
   if a.mode == 'split' then a.turn = (d + 8 - a.entity.direction) % 16 end
   if b.mode == 'merge' then b.turn = (d - b.entity.direction) % 16 end
   display.pose(a)
@@ -143,18 +150,20 @@ local function offer(n, side, offers, now)
   return true
 end
 
-local function stroke(n, pick, now, beat)
-  local plan = n.drive.energy >= cost and direct.plan(n,pick)
+local function stroke(n, pick, now, beat, plan)
+  plan = plan or n.drive.energy >= cost and direct.plan(n,pick)
   if not plan then
     display.status(n,n.drive.energy < cost and 'power' or pick and 'no-source' or 'no-room')
     schedule(n,now+3*beat)
     return
   end
+  unschedule(n)
   n.pair = {a=n, direct=plan, beat=beat, finish=now+beat}
   n.drive.energy = n.drive.energy-cost
   schedule(n,now+beat/2)
   display.status(n)
   display.sound('lift',n,n)
+  display.pose(n)
 end
 
 local function service(n, now, senders)
@@ -217,7 +226,11 @@ local function boundary(list, now)
       work[n] = true
     end
   end
-  for n in pairs(work) do service(n, now, senders) end
+  local explicit={}
+  for n in pairs(work) do
+    if n.mode=='crane' then explicit[n]=true;display.pose(n) else service(n, now, senders) end
+  end
+  if next(explicit) then dispatch.run(explicit,now,cost,cadence,schedule,book,stroke) end
   for n in pairs(senders) do
     local ok
     if n.mode == 'split' then

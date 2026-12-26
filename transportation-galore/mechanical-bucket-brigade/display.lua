@@ -1,5 +1,6 @@
 local pose = require('mechanical-bucket-brigade.reach')
 local cfg = require('mechanical-bucket-brigade.settings')
+local clearance = require('mechanical-bucket-brigade.clearance')
 local on_tick = require('on-tick')
 local display = {}
 local function clear(object)
@@ -8,7 +9,10 @@ end
 
 local icon = {type = 'item', name = 'tg-brigade-arm'}
 local function warn(e)
-  if e.valid then e.force.add_custom_alert(e, icon, {'tg-brigade.conflict'}, true) end
+  if e.valid then
+    local n=storage.brigade.nodes[e.unit_number]
+    e.force.add_custom_alert(e,icon,{n and n.obstruction and 'tg-brigade.obstructed' or 'tg-brigade.conflict'},true)
+  end
 end
 
 local function renew()
@@ -111,7 +115,7 @@ function display.pose(n)
 end
 
 function display.status(n,key)
-  if n.conflict or not n.entity.valid then return end
+  if n.conflict or n.obstruction or not n.entity.valid then return end
   local state = key or n.mode
   if n.state == state then return end
   n.state = state
@@ -119,16 +123,22 @@ function display.status(n,key)
     or defines.entity_status_diode.green}
 end
 
-local function cue(n,point,pick,list,player)
+local function cue(n,point,pick,list,player,block)
   local e=n.entity;local p=e.position;local x,y=point.x,point.y
   local c=pick and {.28,.94,.88} or {1,.69,.19}
   local function draw(fn,args)
     args.surface=e.surface;args.color=c;args.only_in_alt_mode=not player
-    if player then args.players={player} end
+    if player then args.players={player} else args.forces={e.force} end
     list[#list+1]=fn(args)
   end
   local function line(a,b) draw(rendering.draw_line,{from=a,to=b,width=3}) end
-  draw(rendering.draw_line,{from=p,to=point,width=2,dash_length=.31,gap_length=.15})
+  if block then
+    c={1,.28,.13}
+    local box=block.selection_box
+    draw(rendering.draw_rectangle,{left_top=box.left_top,right_bottom=box.right_bottom,width=4,filled=false})
+    line(box.left_top,box.right_bottom)
+  end
+  draw(rendering.draw_line,{from=p,to=point,width=2,dash_length=.31,gap_length=block and .44 or .15})
   if pick then
     draw(rendering.draw_circle,{target=point,width=3,radius=.54,filled=false})
     for i=-1,1,2 do line({x+i*.32,y},{x+i*.69,y}) end
@@ -138,10 +148,20 @@ local function cue(n,point,pick,list,player)
   end
 end
 
-function display.guide(n,settings,player,list)
+function display.guide(n,settings,player,list,reach)
   if player then
     list[#list+1]=rendering.draw_circle{surface=n.entity.surface,target=n.entity,color={.85,.88,.79,.78},
       width=2,radius=6,filled=false,players={player}}
+    if reach then list[#list+1]=rendering.draw_circle{surface=n.entity.surface,target=n.entity,
+      color={.53,.81,1,.75},width=3,radius=12,filled=false,players={player}} end
+  end
+  if settings.version then
+    for _,key in ipairs(cfg.roles) do
+      for _,p in ipairs(settings[key]) do
+        local q=cfg.tile(n,p)
+        cue(n,q,key=='take',list,player,clearance.blocker(n.entity,q))
+      end
+    end
   end
   if settings.pick then cue(n,cfg.tile(n,settings.pick),true,list,player) end
   if settings.drop then cue(n,cfg.tile(n,settings.drop),false,list,player) end
@@ -152,22 +172,21 @@ function display.ports(node, enabled)
   clear(node.label)
   for _, marker in pairs(node.markers) do clear(marker) end
   node.markers = {}
-  local state = not enabled and 'disabled' or node.conflict and 'conflict' or node.mode
+  local state = not enabled and 'disabled' or node.obstruction and 'obstructed' or node.conflict and 'conflict' or node.mode
   node.state = state
-  local label = {'tg-brigade.' .. state}
-  e.custom_status = {label = label, diode = node.conflict and defines.entity_status_diode.red
+  local label = enabled and node.obstruction or {'tg-brigade.' .. state}
+  e.custom_status = {label = label, diode = (node.conflict or node.obstruction) and defines.entity_status_diode.red
     or enabled and defines.entity_status_diode.green or defines.entity_status_diode.yellow}
-  if state == 'conflict' then
+  if state == 'conflict' or state=='obstructed' then
     node.label = rendering.draw_sprite{sprite='utility/warning_icon',surface=e.surface,
       target={entity=e,offset={0,.81}},x_scale=.32,y_scale=.32,only_in_alt_mode=true,render_layer='entity-info-icon'}
-  elseif node.mode ~= 'arm' then
-    local symbols = {load='↑',unload='↓',split='Y',merge='∧'}
-    node.label = rendering.draw_text{text=symbols[node.mode],
-      target={entity=e,offset={0,.64}},surface=e.surface,color={1,.91,.62},alignment='center',scale=.85,
-      only_in_alt_mode=true}
+  elseif node.mode ~= 'arm' and node.mode~='crane' then
+    local input=node.mode=='load' or node.mode=='merge'
+    local p=cfg.tile(node,{f=input and -1 or 1,r=0})
+    cue(node,p,input,node.markers)
   end
   display.guide(node,node.cfg,nil,node.markers)
-  alert(node, state == 'conflict')
+  alert(node, state == 'conflict' or state=='obstructed')
   for d, peer in pairs(node.outputs) do
     if peer.entity.valid then
       local p, q = e.position, peer.entity.position
