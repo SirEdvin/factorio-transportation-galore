@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.3
+Date: 2026-12-27
+  Info:
+    - Back up your save and matching mods before upgrading. Load a copy first. Restore both backups to roll back.
+    - Keep pumps supplied. After priming, each circulating pump uses one unit of water or lubricant per second, even without crates. Check pipes on both sides.
+    - Old brigade arms, stations and junctions keep their roles but can no longer be crafted. Old blueprints need spare parts. Use a chest to connect old and new lines.
+    - Check nearby storage before restarting. Linked, infinity and compatible modded chests can now transfer items.
+  Features:
+    - Choose multiple pickups and deliveries for one brigade arm. Relay items or fluids between arms, including diagonally, and use filters or circuits to control pickups.
+    - Set flume channels to Take, Put or Pass. Use up to five filters or supply filters by circuit independently of Enable/disable.
+  Graphics:
+    - Follow the yellow markings on dry or shallow flumes and the current on full channels.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.2
 Date: 2026-12-26
   Info:
