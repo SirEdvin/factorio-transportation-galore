@@ -1,5 +1,6 @@
 -- Articulate two hydraulic sections and move the bail independently of the rim.
 local tau=math.pi*2
+local capacity=require('mechanical-bucket-brigade.settings').capacity
 local water={.18,.71,1}
 local function part(n,key,name,x,y,layer)
   local o=n.parts[key]
@@ -38,12 +39,13 @@ local function pose(n,dest,frame,peer,side,pouring)
   local rest=1-f
   local cx=x+.83*rest+dx*f
   local cy=y-1.10+dy*f-.83*lift
-  local vertical=peer and dx==0
-  if vertical then
-    cx=cx+side*.69*f
-  elseif peer then
-    -- Keep both buckets on their own tracks across the latch, even as the wrists swap.
-    cy=cy+side*.69*f
+  local sx,sy
+  if peer then
+    -- Both wrists use the sender's normal, even after custody swaps at the latch.
+    local scale=side*.69*f/math.max(.01,math.sqrt(dx*dx+dy*dy))
+    if n.pair.b==n then scale=-scale end
+    sx,sy=-dy*scale,dx*scale
+    cx,cy=cx+sx,cy+sy
   else
     cy=cy+.34*f
   end
@@ -61,7 +63,7 @@ local function pose(n,dest,frame,peer,side,pouring)
   local wx,wrist=cx,tip
   if peer then
     local slide=math.max(0,1-math.abs(frame-20)/5)
-    if vertical then wx=cx-side*.69*f*slide else wrist=tip-side*.69*f*slide end
+    wx,wrist=cx-sx*slide,tip-sy*slide
     if slide>0 then beam(n,'slide','heel',wx,wrist,cx,tip,.45,'higher-object-above') end
   end
   if n.parts.slide then n.parts.slide.visible=peer and math.abs(frame-20)<5 or false end
@@ -78,7 +80,7 @@ local function pose(n,dest,frame,peer,side,pouring)
     local fill=part(n,'fill','bundle',cx,cy,'item-in-inserter-hand')
     fill.color={1,1,1};fill.x_scale=1;fill.y_scale=1
   elseif n.fluid or tilt>0 and frame<=23 then
-    local level=(n.fluid and n.fluid.amount or 0)/50
+    local level=(n.fluid and n.fluid.amount or 0)/capacity
     if tilt>0 then level=math.min(level+.38,math.max(0,(24-frame)/8)) end
     if level>0 then
       local fill=part(n,'fill','liquid',cx+tilt*.075,cy+.20*(1-level)+.045*tilt,'item-in-inserter-hand')

@@ -1,5 +1,6 @@
 local resolve = require('item-contact')
 local cfg = require('mechanical-bucket-brigade.settings')
+local clearance = require('mechanical-bucket-brigade.clearance')
 local contact = {}
 
 local function reservoir(e)
@@ -29,7 +30,7 @@ local function recipe_port(recipe,pick,name,batch)
   return false
 end
 
-local function fluid_port(e, recipe, pick, batch, selecting)
+local function fluid_port(e, recipe, pick, batch, selecting, accept, booked)
   -- Keep the batch intact until its provider is installed again.
   if batch and not prototypes.fluid[batch.name] then return end
   local bulk=not recipe and reservoir(e)
@@ -41,7 +42,8 @@ local function fluid_port(e, recipe, pick, batch, selecting)
         if selecting then return i end
         local f=e.get_fluid(i)
         local name=pick and f and f.name or batch and batch.name
-        if name and (not filter or filter.name==name) and (pick and f and f.amount>0 or
+        if name and (not booked or booked.port==i) and (not filter or filter.name==name)
+            and (not accept or accept(nil,f,e)) and (pick and f and f.amount>0 or
             not pick and (not f or f.name==name and f.amount<e.get_fluid_capacity(i))) then return i,name end
       end
     end
@@ -67,31 +69,43 @@ function contact.load(n,inv,first)
   end
 end
 
-local function item_port(n, inv, pick)
+local function item_port(slot, inv, pick, accept, booked, e)
   if not inv then return end
   if not pick then
-    if n.slot.valid_for_read and inv.can_insert(n.slot) then return true,n.slot end
+    if slot and slot.valid_for_read and inv.can_insert(slot) then return true,slot end
     return
   end
   local limit = inv.supports_bar() and inv.get_bar()-1 or #inv
-  for i=1,limit do if inv[i].valid_for_read then return i,inv[i] end end
+  if booked then
+    local i=booked.item
+    if i and i<=limit and inv[i].valid_for_read then return i,inv[i] end
+    return
+  end
+  for i=1,limit do
+    if inv[i].valid_for_read and (not accept or accept(inv[i],nil,e)) then return i,inv[i] end
+  end
 end
 
 -- A booking owns no goods. Resolve the same live building, recipe and port twice.
-function contact.plan(n, pick, booked)
-  local pos = cfg.tile(n,pick and n.cfg.pick or n.cfg.drop)
+function contact.plan(n, pick, booked, point, accept, sample)
+  point=point or booked and booked.point
+  if point and not cfg.index(pick and n.cfg.take or n.cfg.put,point) then return end
+  local pos = cfg.tile(n,point or (pick and n.cfg.pick or n.cfg.drop))
+  if point and clearance.blocker(n.entity,pos) then return end
   local e,inv,recipe,q = contact.resolve(n.entity,pos,pick)
   if not e then return end
-  local plan = {e=e, pos=pos, pick=pick, recipe=recipe and recipe.name, quality=q and q.name}
+  local plan = {e=e, pos=pos, pick=pick, point=point, capacity=cfg.capacity, recipe=recipe and recipe.name, quality=q and q.name}
   if booked and (booked.e ~= e or booked.recipe ~= plan.recipe or booked.quality ~= plan.quality
       or booked.pos.x ~= pos.x or booked.pos.y ~= pos.y) then return end
-  local liquid = not pick and n.fluid or pick and n.prefer_fluid
+  local load=sample or n
+  local liquid = not pick and load.fluid or pick and n.prefer_fluid
+  if pick and point then liquid=n.prefer and n.prefer[point.f..':'..point.r] end
   if booked then liquid = booked.fluid end
-  if not liquid then plan.item,plan.stack = item_port(n,inv,pick) end
-  if not plan.item and (pick or n.fluid) then
-    plan.port,plan.fluid = fluid_port(e,recipe,pick,n.fluid)
+  if not liquid then plan.item,plan.stack = item_port(load.slot,inv,pick,accept,booked,e) end
+  if not plan.item and (pick or load.fluid) then
+    plan.port,plan.fluid = fluid_port(e,recipe,pick,load.fluid,false,accept,booked)
   end
-  if not plan.port and not plan.item and pick and liquid then plan.item,plan.stack = item_port(n,inv,true) end
+  if not plan.item and not plan.port and pick and liquid then plan.item,plan.stack = item_port(load.slot,inv,true,accept,booked,e) end
   if not plan.item and not plan.port then return end
   if plan.item then
     if e.get_inventory_name(defines.inventory.chest)=='linked_container_main' then plan.link=e.link_id end
@@ -114,12 +128,15 @@ function contact.transfer(n, booked)
   if not p then return false end
   if p.pick then
     if p.port then
-      n.fluid = p.e.remove_fluid(p.port,50)
+      n.fluid = p.e.remove_fluid(p.port,booked.capacity or 50)
     else
       contact.load(n,inv,p.item)
     end
     if not n.fluid and not n.slot.valid_for_read then return false end
-    n.prefer_fluid = not n.fluid
+    if p.point then
+      n.prefer=n.prefer or {}
+      n.prefer[p.point.f..':'..p.point.r]=not n.fluid
+    else n.prefer_fluid = not n.fluid end
     return true
   elseif p.port then
     local ok = pour(p.e,p.port,n.fluid)

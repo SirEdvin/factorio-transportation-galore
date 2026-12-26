@@ -7,46 +7,56 @@ Carry item batches over factory obstacles by exchanging suspended buckets betwee
 ## Requirements
 
 ### Requirement: Independent availability
-The brigade SHALL be enabled by default through its own startup setting and unlock the arm, junction and station together through one automation and logistic science technology in Factorio 2.1 base and Space Age. It SHALL NOT require a separate bucket item or alter unrelated logistics.
+The brigade SHALL remain independently enabled by default in Factorio 2.1 base and Space Age. The existing automation and logistic science unlock SHALL offer just the Brigade arm for new construction. Neither a separate bucket item nor changes to unrelated logistics are required.
 
 #### Scenario: Research in either content mode
 - **WHEN** a force completes the brigade technology in an enabled game
-- **THEN** it can craft all three machines from base ingredients and begin exchanging buckets without another unlock or bucket supply
+- **THEN** it can craft the arm from base ingredients and configure transfers immediately; neither station nor junction is craftable, including for previously researched forces
 
 #### Scenario: Disabled on a fresh game
 - **WHEN** the brigade is disabled before map creation
 - **THEN** no brigade research, crafting or transport is available and unrelated logistics remain usable
 
 ### Requirement: Directed overhead connections
-Brigade peer ports not assigned to building contact SHALL connect automatically through compatible cardinal ports exactly six or twelve tiles apart center to center, on the same surface and force. The nearest real brigade pedestal at either spacing SHALL take precedence. Placement SHALL indicate reach and direction. An ordinary arm SHALL take one incoming line straight through or around a right angle, never act as a merge.
+New arms SHALL use only explicit, directed, same-force and same-surface peer connections at any nonzero distance up to 12 tiles between pivots, including diagonals. A delivery and the reciprocal pickup SHALL describe one connection. Legacy automatic lines retain their old rules separately.
 
 #### Scenario: Interrupt a long reach
-- **WHEN** a real pedestal is built halfway along a twelve-tile link before contact
+- **WHEN** a third arm is built halfway along an explicit twelve-tile link before contact
 - **THEN** the original pair cannot exchange through it, even if the nearer pedestal cannot receive
-- **AND** removing the middle pedestal restores the longer link if both ends remain compatible
+- **AND** removing it restores the original connection if both ends remain compatible, without adding a route through it
 
 #### Scenario: Cross a busy corridor
-- **WHEN** compatible pedestals stand on valid ground with belts, pipes, ground rails, a cliff or a narrow water gap between them
+- **WHEN** explicitly connected arms stand on valid ground with belts, pipes, ground rails, a cliff or a narrow water gap between them
 - **THEN** the handoff crosses that span without changing the intervening terrain, track or other logistics
 
 #### Scenario: Reject invalid neighbors
-- **WHEN** a candidate is diagonal, at another spacing, on another force or surface, a ghost or facing output to output
+- **WHEN** a candidate is beyond reach, on another force or surface, unselected, a ghost or the arm itself
 - **THEN** no load passes over that connection
 
 #### Scenario: Correct a conflicting layout
-- **WHEN** two outputs point into one ordinary arm
+- **WHEN** two old outputs point into one automatic relay on an upgraded legacy line
 - **THEN** it raises a native alert and accepts neither input until the ambiguity is removed, after which the alert clears and valid transfers resume automatically
 
 #### Scenario: Read a line without overlays
 - **WHEN** a player watches an unselected line outside Alt-mode
-- **THEN** the forward fork, pivot and open or loaded bucket show orientation and cargo without permanent arrows or text
+- **THEN** the pivot, moving arm and open or loaded bucket show transfer direction and cargo without permanent arrows or text
 - **AND** Alt-mode reveals connected spans and compact role or fault cues, with localized detail on inspection rather than repeated captions
 
+#### Scenario: Make and break a connection from either end
+- **WHEN** a player selects a delivery from A to B or a pickup on B from A at a legal off-axis spacing
+- **THEN** both views show one directed connection, not a return route; removing it from either end removes both views and stops new bookings
+- **AND** a fresh neighbor at 6 or 12 tiles never joins by proximity, clearing or rotation; two selected inputs take turns without a conflict alert
+
+#### Scenario: Remember an absent target
+- **WHEN** a selected building or peer is mined, a target is selected as a ghost or one end is built first
+- **THEN** the surviving connection remembers its position and direction but cannot transfer through absence, an incompatible replacement or a ghost
+- **AND** a compatible rebuild restores service automatically with a fresh booking unless the player removed the connection while it was absent
+
 ### Requirement: Inserter-served endpoints
-One station type SHALL support loading and unloading. Ordinary inserters SHALL access the station buffer but not a suspended bucket. Each station departure SHALL carry at most one compatible stack within both the bucket and native stack limits. A loader SHALL dispatch a partial load at its next eligible service opportunity.
+Legacy stations SHALL retain loading and unloading, their eight-slot public item buffer and ordinary inserter access. Inserters SHALL NOT access a suspended bucket. Each departure SHALL carry at most one compatible stack within both bucket and native limits. A loader SHALL dispatch a partial load at its next eligible opportunity.
 
 #### Scenario: Sparse and mixed input
-- **WHEN** an inserter supplies a single item followed by incompatible cargo and the route is available
+- **WHEN** an inserter supplies an upgraded station with a single item followed by incompatible cargo and the route is available
 - **THEN** the first item travels without waiting for a full stack, the incompatible cargo travels separately and an ordinary inserter can retrieve both at the destination
 
 #### Scenario: Partial unload
@@ -66,14 +76,24 @@ Each machine SHALL have one intrinsic bucket. A peer handoff SHALL exchange a lo
 - **AND** articulated arms approach smoothly, visibly exchange distinguishable loaded and empty suspended buckets with a localized latch sound, and retract in a traveling wave without wrapping to the opposite pose at contact or return
 
 #### Scenario: Compare sustained plate delivery
-- **WHEN** the powered 48-tile reference line is continuously supplied with stackable iron plates and drained after warm-up
+- **WHEN** the powered 48-tile five-arm line with direct chest endpoints is continuously supplied with stackable iron plates and drained after warm-up
 - **THEN** it sustains 15 plates/s before the speed upgrade and 30 plates/s (one unstacked red belt) after it over complete cycles without counting empty returns or initial stock as extra deliveries
 
+#### Scenario: Measure full and partial buckets
+- **WHEN** a tank supplies 150 units to an unobstructed direct arm followed by a smaller remainder
+- **THEN** two full 75-unit loads deliver the first 150 and the remaining amount travels without padding; visible fill reflects actual volume
+- **AND** with continuous full supply and drainage over complete steady cycles, the direct arm delivers 37.5 units/s initially and 75 units/s researched
+
+#### Scenario: Distance does not change the clock
+- **WHEN** powered arms alternate short, diagonal and maximum spans and make direct contacts
+- **THEN** each stroke lasts 40 ticks initially or 20 after research, including at the shortest reach; neither a diagonal nor a longer span changes the cost or reset
+- **AND** each pivot participates in at most one stroke at once and the visible buckets meet at the selected contact
+
 ### Requirement: Local distribution and branch gates
-A junction SHALL operate as a T splitter from rear to left/right or a T merger from left/right to front. It SHALL alternate successful handoffs among continuously eligible sides, excluding unavailable and filter-ineligible outputs. A positive combined red and green virtual L or R signal SHALL close that relative splitter output for new handoffs only.
+A retained legacy junction SHALL operate as a T splitter from rear to left/right or a T merger from left/right to front. It SHALL alternate successful handoffs among continuously eligible sides, excluding unavailable and filter-ineligible outputs. A positive combined red and green virtual L or R signal SHALL close that relative splitter output for new handoffs only.
 
 #### Scenario: Split and merge fairly
-- **WHEN** both sides remain eligible across successive decisions at a splitter or merger
+- **WHEN** an old layout is restored and both sides remain eligible across successive decisions at its splitter or merger
 - **THEN** each side wins in turn, no machine participates in two simultaneous exchanges and a losing offer retains its cargo
 
 #### Scenario: Close and reopen an output
@@ -94,7 +114,7 @@ A junction SHALL operate as a T splitter from rear to left/right or a T merger f
 - **THEN** the committed stroke keeps its original rule and destination, subsequent offers use the edit, and a batch that spoils into an ineligible item before contact stays with its sender
 
 ### Requirement: Powered strokes
-For a peer exchange both neighbors SHALL have sufficient stored electricity before either pays for a stroke. Once funded, a stroke SHALL complete despite grid failure if the pair remains valid. Waiting for power SHALL NOT require manual resynchronization.
+Each participating arm SHALL pay 10 kJ per stroke, with no charge to an external building. Both peers SHALL have sufficient electricity before either pays. Waiting or losing contention SHALL cost no motion energy. Once funded, a stroke SHALL complete despite grid failure if the pair remains valid. Waiting for power SHALL NOT require manual resynchronization.
 
 #### Scenario: One empty buffer
 - **WHEN** one partner lacks the required energy
@@ -123,26 +143,31 @@ Removing or invalidating a participant SHALL release its partner and prevent sta
 - **THEN** the load is returned through mining only if the removed participant owns it, otherwise the survivor keeps it; station buffer contents are returned once as well
 
 #### Scenario: Interrupt and rebuild
-- **WHEN** a machine is rotated out of alignment, marked for deconstruction or removed during motion
-- **THEN** no stale handoff completes and transfers resume from current ownership only after a valid reconnection (including a newly exposed twelve-tile link) or cancellation of deconstruction
+- **WHEN** a machine is rotated away from its booked target, marked for deconstruction or removed during motion
+- **THEN** no stale handoff completes and transfers resume from current ownership only after a valid reconnection (including a newly cleared twelve-tile link) or cancellation of deconstruction
 
 #### Scenario: No safe salvage position
 - **WHEN** destruction leaves no safe place for the remaining items
 - **THEN** the force is notified of the location, cargo survives reload and becomes recoverable once space clears even if the brigade is disabled
 
 ### Requirement: Blueprint and robot construction
-Blueprints SHALL preserve directions, modes, relative pickup and delivery points, per-output item and fluid filters and included circuit wiring without copying cargo, charge, active handoffs or routing history. Construction robots SHALL build working machines regardless of placement order.
+Blueprints SHALL preserve explicit relative contacts, directions, manual filters and mode, both circuit controls, included wires and legacy modes and branch rules. They SHALL NOT copy cargo, energy, live signals, active handoffs or routing history. Construction robots SHALL build working machines in any placement order.
 
 #### Scenario: Rebuild a working fork
-- **WHEN** robots complete a blueprint of an active wired fork with a corner and both station modes
+- **WHEN** robots with retained equipment complete a legacy blueprint of an active wired fork with a corner and both station modes
 - **THEN** the new machines start empty, respect transformed ports, filters, points and wiring after rotation or mirroring, and operate independently once powered and supplied
+
+#### Scenario: Build a fresh configured route
+- **WHEN** robots build a rotated or mirrored plan of connected arms, multiple building targets, a missing peer and a wired arm in either order
+- **THEN** points and reciprocal links transform once, settings and included wiring survive, and empty copies operate with their own power, inputs and signals without changing the original
+- **AND** a deliberately disconnected arm stays disconnected; settings paste, cloning and ghost repair preserve relative configuration without duplicating live cargo or leaving stale peer links
 
 ### Requirement: Reload and independent suspension
 A save SHALL retain actual cargo ownership, paid progress, reset timing and routing turns. Disabling only the brigade SHALL halt exchanges and keep cargo accessible without requiring re-enablement. Re-enabling SHALL resume from remaining contents without replaying canceled work.
 
 #### Scenario: Cold reload around coupling
 - **WHEN** a save is reopened before contact, after contact, during reset or while blocked
-- **THEN** the next owner, debit count, next junction turn and eventual delivered quantities match an uninterrupted run with the same inputs
+- **THEN** the next owner, debit count, next pickup and delivery turns, legacy junction turn and eventual delivered quantities match an uninterrupted run with the same inputs
 
 #### Scenario: Disable a populated factory
 - **WHEN** a copied save with buffered cargo and active exchanges is loaded with the brigade disabled
@@ -164,15 +189,20 @@ The brigade SHALL have negligible update-time impact when absent, idle or perman
 - **WHEN** a small active line runs alongside unrelated sleeping lines
 - **THEN** it maintains its delivery cadence without waking sleeping relays, and the installation returns to idle behavior after draining
 
+#### Scenario: Wired, obstructed and idle arms
+- **WHEN** connected idle arms are added alongside a wired waiting endpoint, an obstructed span and running traffic
+- **THEN** clearance, signal sampling, alerts and placement guides do not repeatedly scan all buildings or sleeping relays; only relevant work persists and obstruction renewal ends after clearance
+
 ### Requirement: Price the installed line for researched throughput
-The standard line SHALL cost 75% of the iron in an equal-length red belt before productivity, independent of research. The price covers both stations and every relay, not shared power or external handling. Non-iron inputs SHALL be reported separately.
+The 48-tile reference line SHALL use five ordinary arms at unchanged cost before productivity at either tier. Compare against 48 red belts at researched throughput. Report shared endpoint storage, external handling and power separately.
 
 #### Scenario: Buy one reference line
-- **WHEN** a player crafts stations for positions 0 and 48 and arms for 12, 24 and 36, expanding gears, circuits and other intermediates to plates
-- **THEN** the bill contains 414 iron plates versus 552 for 48 red belts and the upgrade needs no additional machines
+- **WHEN** a player crafts arms at 0, 12, 24, 36 and 48, expanding gears, circuits and other intermediates to plates
+- **THEN** the arms cost 410 iron plates and no copper versus 552 iron for the belts, excluding the same two endpoint chests, and the upgrade needs no additional machines
+- **AND** each full delivered load in steady state costs 100 kJ including direct pickup, four peer exchanges and direct delivery
 
 ### Requirement: Research a faster shared beat
-A second technology after the initial unlock SHALL cost the same 50 automation and 50 logistic science packs at 20 seconds per unit. It SHALL double the existing force’s handoff cadence without changing the 30-item bucket limit, energy per stroke, link geometry or distribution rules.
+A second technology after the initial unlock SHALL cost the same 50 automation and 50 logistic science packs at 20 seconds per unit. It SHALL double the existing force’s handoff cadence without changing the 30-item or 75-fluid-unit limits, energy per stroke, link geometry or distribution rules.
 
 #### Scenario: Research during a stroke
 - **WHEN** research completes during an exchange and the game is saved and reloaded before the next handoff
@@ -180,32 +210,32 @@ A second technology after the initial unlock SHALL cost the same 50 automation a
 - **AND** unresearched forces retain the slower rhythm even when building a researched force’s blueprint by robot
 
 #### Scenario: Upgraded line stalls safely
-- **WHEN** a branch is circuit-closed and the remaining output fills or is deconstructed at the higher rate
+- **WHEN** one receiving arm is circuit-disabled and the remaining output fills or is deconstructed at the higher rate
 - **THEN** the original gate, recovery and backpressure rules still apply; disabling the method suspends new work and re-enabling does not replay a stroke
 
 ### Requirement: Distinct brigade equipment icons
-The arm, station and junction SHALL each have a complete, distinct silhouette in inventory, crafting and entity tooltips. Each icon SHALL depict its own equipment without detached fragments, clipping, distortion or dependence on color or text.
+The craftable arm SHALL show a complete diagonal boom and hanging bucket in inventory, crafting and entity tooltips. Legacy station and junction icons SHALL remain recognizable on retained equipment without suggesting either recipe is available. Silhouettes SHALL be legible without relying on color or text.
 
 #### Scenario: Choose equipment before placement
-- **WHEN** a player compares the three icons at ordinary inventory size and follows them to their recipes and entity tooltips
+- **WHEN** a player compares old stock and a new arm at ordinary inventory size and inspects crafting, research and entity tooltips
 - **THEN** the arm shows a diagonal boom and hanging bucket, the station an open hopper and folded arm, and the junction a branching head
 - **AND** the same role is recognizable across views without confusing the inventory icon with either research composition
 
 #### Scenario: Place the selected equipment
-- **WHEN** the player or construction robots place the three roles in a working line
-- **THEN** their placed appearance, reach, routing, circuit connections and loaded and empty exchange animations remain unchanged
+- **WHEN** the player or construction robots restore an old plan with all three roles from retained stock
+- **THEN** legacy roles, connections and loaded and empty exchanges remain recognizable and functional; only the arm is offered by the new unlock
 
 ### Requirement: Independent direct crane contacts
-An ordinary arm SHALL support a player-selected pickup tile and drop tile independently within a six-tile radius of its pivot, including diagonals. Each configured end SHALL replace only that peer connection. No endpoint station SHALL be needed. Selection and transfer MUST identify compatible external storage, product outputs and ingredient inputs by capability, not entity type. Respect force, surface, authorization, live target, direction and capacity.
+An arm SHALL support multiple explicit pickups and deliveries at selected tile centers within 6 tiles of its pivot, including diagonals, alongside peer connections without a station. Selection and service SHALL use live port capability, not entity type, for storage, product outputs and ingredient inputs. Respect force, surface, authorization, clearance, direction and capacity.
 
 #### Scenario: Reach two machines
-- **WHEN** the player selects a diagonal machine output and a legal recipe input within reach, with other buildings under the swing
+- **WHEN** the player selects a diagonal machine output and a legal recipe input within reach, with nonblocking buildings under the swing
 - **THEN** the powered arm visibly reaches those tiles, takes at most 30 compatible items within native limits and supplies only the chosen input, repeating without a relay
 - **AND** out-of-range points, its own footprint, ambiguous or stale contacts, ghosts, marked or foreign buildings and incompatible inventories cause no transfer
 
 #### Scenario: Connect a direct end to a relay
 - **WHEN** a selected source feeds a peer line ending at a selected building, or either direct setting is cleared
-- **THEN** each active end has just one role, clearing restores normal peer discovery, nearby buildings never intercept default links and existing station-fed routes retain their timing
+- **THEN** clearing removes only that selection, unrelated links remain, no building or peer joins implicitly and existing station-fed routes retain their timing
 - **AND** a direct stroke needs the arm's normal energy and time, no debit from the building, and no new stroke while blocked without useful work
 
 #### Scenario: Destination changes during a swing
@@ -224,7 +254,7 @@ An ordinary arm SHALL support a player-selected pickup tile and drop tile indepe
 - **AND** restoring a legal port allows a new booking without replaying the refused swing
 
 ### Requirement: Universal item and liquid buckets
-Each bucket SHALL carry at most one compatible stack or one finite batch of one fluid. The same arm, relay, splitter and merger SHALL handle successive loads of either kind without barrels or specialization. Direct ends SHALL use port capabilities, not entity types: draw only from storage or outputs and pour only into compatible storage or inputs. Manual recovery SHALL require compatible storage. Buffered item stations SHALL NOT accept liquid.
+Each bucket SHALL carry at most 30 compatible items within the native stack limit or up to 75 units of one fluid. The same arm, relay, splitter and merger SHALL handle successive loads of either kind without barrels or specialization. Direct ends SHALL use port capabilities, not entity types: draw only from storage or outputs and pour only into compatible storage or inputs. Manual recovery SHALL require compatible storage. Buffered item stations SHALL NOT accept liquid.
 
 #### Scenario: Alternate kinds across a shared line
 - **WHEN** a source continuously offers both products and a filtered line has suitable receiving buildings
@@ -262,3 +292,80 @@ Direct contact selection SHALL preserve relative blueprint positions and existin
 #### Scenario: Compare idle and active contacts
 - **WHEN** a matched factory is measured with the brigade disabled, unbuilt, built idle and operating against storage and machines
 - **THEN** unbuilt and idle cost stays within baseline variation and active contacts maintain the normal stroke cadence without polling unrelated entities
+
+### Requirement: World selection and placement reach
+A player SHALL configure new arms through an inserter-style window and world targeting, not a tile grid. The view SHALL show selected connections and distinguish pickup from delivery without relying on color. Only authorized edits SHALL alter the route.
+
+#### Scenario: Choose several targets in one session
+- **WHEN** a player opens an arm with an empty cursor and picks Add pickup or Add delivery
+- **THEN** the panel hides, the world distinguishes eligible building tiles within 6 and peer pivots within 12, and the player can toggle multiple targets, including ghosts, with a preview of blocked paths and their blockers
+- **AND** Escape restores the same window and draft; Cancel discards it and Apply updates the intended connections once, without weighting duplicate selections
+
+#### Scenario: Lose access while selecting
+- **WHEN** the arm disappears, permission or reach is lost, the player leaves or changes surface or force, or another player edits a participant
+- **THEN** stale edits cannot overwrite either endpoint; targeting and guides clear without losing the player's cursor contents, trapping focus or changing unrelated controls
+
+#### Scenario: Place a building beside working arms
+- **WHEN** a player holds another building or its ghost for placement near installed arms with Alt off
+- **THEN** the player sees nearby six-tile working radii and distinct configured pickup and delivery cues, with a separate twelve-tile peer reach when placing arms
+- **AND** cues update as the player moves, do not leak to other players and disappear on clearing the cursor; ordinary play has no permanent route arrows or floating text
+
+### Requirement: Destination-aware round-robin
+An arm SHALL rotate independently among eligible pickup sources and delivery targets, mixing buildings and peers. It SHALL check for an immediate compatible destination before taking external cargo, never plan a downstream route. A turn advances only after actual transfer. A partial delivery SHALL retain the balance before any new pickup.
+
+#### Scenario: Supply two recipes without branch settings
+- **WHEN** a mixed chest holds iron before copper, the gear assembler is full and the cable assembler has room
+- **THEN** the arm skips iron, delivers copper and resumes supplying iron when capacity returns, without requiring a second filter or an intermediate junction
+- **AND** no useful destination means no new external pickup or motion charge; an empty eligible peer suffices even when its own final consumer is blocked
+
+#### Scenario: Share both ends fairly
+- **WHEN** several continuously eligible sources and receivers compete, including peer offers, machine contacts and two unrestricted chests
+- **THEN** both ends take turns independently without starvation; empty, full, blocked, gated or incompatible candidates are skipped and rejoin when eligible
+- **AND** losing an offer or a failed contact spends no turn, no participant double-books and no load moves two spans in a beat
+
+#### Scenario: Lose capacity during motion
+- **WHEN** a sink fills after pickup or takes only part of a load
+- **THEN** the arm holds the unaccepted cargo, tries other eligible destinations on later strokes, and waits safely if none qualify; a full loop does not create an empty bucket
+
+### Requirement: Arm-wide filters and circuit control
+A new arm SHALL offer global manual item and fluid filters with allowlist or denylist, independent circuit Set filters and whole-arm Enable/disable controls through red and green wires. Filters govern pickup and peer receipt. New connections SHALL NOT have individual filters, gates or priorities. No signal controls bucket size or publishes held contents.
+
+#### Scenario: Use manual filters without wires
+- **WHEN** a player turns Use filters off, then tests an allowlist and a denylist with items and fluids
+- **THEN** off accepts all otherwise compatible cargo, allow accepts matches only and deny excludes matches only, including empty lists; no restriction permits an illegal port
+- **AND** changing a filter cannot strand cargo already in the bucket or override a receiving arm's restrictions
+
+#### Scenario: Substitute live filters
+- **WHEN** Set filters is enabled with or without a gate and red and green signals add, cancel or disappear
+- **THEN** only item and fluid identities with positive combined values are allowed; virtual signals and nonpositive totals add nothing and an empty result permits no pickup
+- **AND** turning it off restores the unchanged manual settings without affecting the gate; L and R have no special branch meaning on new arms
+
+#### Scenario: Gate an entire arm
+- **WHEN** a player enables comparison of a combined signal against a signal or signed constant, with missing values zero, and it becomes false
+- **THEN** no new direct or peer stroke involving that arm starts or spends energy; cargo stays recoverable and unrelated arms continue
+- **AND** a gate or filter change alone cannot revoke a paid stroke, and restoring permission or disabling the gate resumes eligible work without manual intervention or replay
+
+### Requirement: Overhead clearance and obstruction alerts
+A connection SHALL be obstructed when the straight line between its endpoints crosses the footprint interior of a big electric pole, substation or intervening brigade arm. Exclude both endpoints. Construction SHALL remain possible. Suspend only affected connections, retaining their settings and automatically resuming when clear.
+
+#### Scenario: Cross a diagonal or a direct reach
+- **WHEN** each blocker is placed in turn on a peer span or between a pivot and a selected building tile, then moved just clear
+- **THEN** only an actual crossing blocks service; near misses, ghosts, small and medium poles, cables, crossing swings and ordinary low equipment do not obstruct it
+- **AND** available alternatives continue in rotation without paying for the blocked route
+
+#### Scenario: Find and clear a blockage
+- **WHEN** one or more configured paths on an arm are obstructed
+- **THEN** a native map-locatable alert and Alt warning triangle identify the affected arm, inspection identifies the connection and blocker, and the fault survives reload without duplicate alerts
+- **AND** removing the final obstruction or unlinking the last affected connection clears the warning; empty sources, missing targets and full sinks alone do not raise it
+
+#### Scenario: Obstruct a paid stroke
+- **WHEN** construction blocks a paid path before or after contact
+- **THEN** before contact the original owner retains the load and no payment is refunded; after contact completed transfers and applicable reset timing stand, with no replay on clearance
+
+### Requirement: Preserve established factories
+An upgrade SHALL retain placed legacy equipment, stock, old plans, station contents, wired junction behavior, valid direct points, old peer topology and recovery. No old automatic routing or specialized control SHALL become the default for fresh arms. A settings migration SHALL NOT mint cargo, energy or machines.
+
+#### Scenario: Upgrade twice while occupied
+- **WHEN** an old factory containing a paid swing, partially full bucket, buffered station, filtered wired fork and suspended recovery is upgraded, reconfigured and cold loaded
+- **THEN** old routes keep working, the paid load retains its actual amount, timing and one owner, and stored contents, turn order, charge and recovery are neither lost nor replayed
+- **AND** old stock and blueprints remain usable with retained equipment, including after repair, while fresh arms require explicit connections and the old recipes stay unavailable
