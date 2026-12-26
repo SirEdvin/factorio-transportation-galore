@@ -1,16 +1,18 @@
 local check=require('profile')
 local scene={ammo='firearm-magazine',iron='iron-plate',feed='tg-biter-feed'}
-function scene.prepare()
+function scene.prepare(right,half)
+  right,half=right or 44,half or 40
   script.on_init(function()
     check()
     remote.call('freeplay','set_skip_intro',true)
     remote.call('freeplay','set_disable_crashsite',true)
     local s=game.surfaces[1];s.always_day=true
-    s.request_to_generate_chunks({0,0},3);s.force_generate_chunk_requests()
+    for x=0,right,96 do s.request_to_generate_chunks({x,0},3) end
+    s.force_generate_chunk_requests()
     local tiles={}
-    for x=-44,44 do for y=-40,40 do tiles[#tiles+1]={name='stone-path',position={x,y}} end end
+    for x=-44,right do for y=-half,half do tiles[#tiles+1]={name='stone-path',position={x,y}} end end
     s.set_tiles(tiles,true,true,true)
-    for _,e in pairs(s.find_entities_filtered{area={{-44,-40},{45,41}},type={'tree','resource','simple-entity','cliff'}}) do e.destroy() end
+    for _,e in pairs(s.find_entities_filtered{area={{-44,-half},{right+1,half+1}},type={'tree','resource','simple-entity','cliff','unit','turret','unit-spawner'}}) do e.destroy() end
     log('TG_SCENE_READY '..serpent.line(script.active_mods))
   end)
 end

@@ -64,7 +64,7 @@ end
 local function upgrade(n)
   local force=n.entity.force
   if n.role=='loader' then n.capacity=12*cfg.factor(force,'basket'); return end
-  n.spring=320000*cfg.factor(force,'range')
+  n.spring=cfg.spring(force)
   n.ticks=120/cfg.factor(force,'winding')
   if n.role~='electric' then return end
   -- The grid keeps the prototype rate even after writing input_flow_limit.

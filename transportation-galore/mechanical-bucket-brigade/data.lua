@@ -59,31 +59,13 @@ for _, sound in ipairs{'lift', 'latch'} do
   data:extend{{type = 'sound', name = prefix .. sound, category = 'game-effect',
     filename = art .. sound .. '.ogg', volume = sound == 'lift' and 0.32 or 0.57}}
 end
-local function clips(dir, x, y, long)
-  local radius = long and 3 or 1.5
-  local length = long and 640 or 448
-  for _, fill in ipairs{'full', 'empty'} do
-    local id = (long and 'long-' or '') .. dir .. '-' .. fill
-    local frame = {filename = art .. id .. '.png', width = x == 0 and 384 or length,
-      height = y == 0 and 384 or length, scale = 0.5,
-      shift = {x*radius + (x < 0 and 0.5 or 0), y*radius - 1.25}}
-    for _, phase in ipairs(long and {'extend', 'return'} or {'extend', 'return', 'reset', 'idle'}) do
-      local clip = table.deepcopy(frame)
-      clip.type, clip.name = 'animation', prefix .. phase .. '-' .. id
-      clip.frame_count, clip.line_length, clip.allow_reducing_frames = 25, 5, false
-      -- Native playback advances before display. Keep frame 20 in this stroke, not the next loop.
-      if phase == 'extend' then
-        clip.frame_sequence = {1,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20}
-      elseif phase == 'return' then
-        clip.frame_sequence = {21,21,22,23,24,25,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1}
-      end
-      if phase == 'idle' then clip.frame_count = 1 end
-      if phase == 'reset' then clip.frame_count, clip.run_mode = 6, 'forward-then-backward' end
-      data:extend{clip}
-    end
-  end
-end
-for dir, offset in pairs{e = {1, 0}, w = {-1, 0}, n = {0, -1}, s = {0, 1}} do
-  clips(dir, offset[1], offset[2], false)
-  clips(dir, offset[1], offset[2], true)
+data:extend{
+  {type='custom-input',name='tg-open-brigade',key_sequence='',linked_game_control='open-gui',consuming='none'},
+  {type='custom-input',name='tg-brigade-reclaim',key_sequence='CONTROL + SHIFT + U'},
+}
+
+for _,k in ipairs{'heel','jib','knuckle','bail','ladle0','ladle1','ladle2','ladle3','glint','liquid','jet',
+    'bundle','shade-heel','shade-jib','shade-ladle0'} do
+  data:extend{{type='sprite',name=prefix..'reach-'..k,filename=art..'reach-'..k..'.png',
+    size=(k:find('heel') or k:find('jib')) and 256 or 128,scale=.5}}
 end

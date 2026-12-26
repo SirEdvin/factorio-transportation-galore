@@ -18,6 +18,18 @@ script.on_init(function()
 end)
 script.on_load(function() cold=storage.saved end)
 
+local function role(e,mode,state)
+  local count=0
+  for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
+    if o.type=='text' then assert(not serpent.line(o.text):find('tg%-postal%.'),'obsolete postal caption') end
+    if o.type=='sprite' and (o.sprite=='tg-postal-send' or o.sprite=='tg-postal-receive') and o.target.entity==e then
+      assert(o.sprite=='tg-postal-'..mode and o.visible and not o.only_in_alt_mode)
+      count=count+1
+    end
+  end
+  assert(count==1 and e.custom_status.label[1]=='tg-postal.'..state,serpent.line{count,e.custom_status,state})
+end
+
 local function setup(s,y,host)
   check_profile()
   assert(settings.startup['tg-enable-railway-postal-service'].value)
@@ -155,6 +167,7 @@ local function fast_pass(line,t)
       end
     end
     assert(line.pouch,'missing pouch at receipt')
+    role(line.receiver,'receive','returning')
     line.caught=t
   end
   if line.caught then
@@ -191,6 +204,13 @@ script.on_event(defines.events.on_tick,function(event)
     assert(not force.recipes['tg-postal-wagon'] and not prototypes.entity['tg-postal-drive'])
     storage.fast=setup(s,-10,'cargo-wagon')
     storage.lines={setup(s,0,'cargo-wagon'),setup(s,-20,'locomotive'),setup(s,20,'fluid-wagon')}
+  end
+  if t==261 then
+    role(storage.fast.sender,'send','returning')
+    role(storage.fast.receiver,'receive','receive')
+  elseif t==520 then
+    role(storage.lines[1].sender,'send','send')
+    role(storage.lines[1].receiver,'receive','receive')
   end
   fast_pass(storage.fast,t)
   for _,line in ipairs(storage.lines) do drive(line,t) end

@@ -1,5 +1,6 @@
 local cargo=require('hydraulic-flumes.cargo')
 local view=require('hydraulic-flumes.display')
+local circuit=require('hydraulic-flumes.circuit')
 local traffic={}
 local wires=defines.wire_connector_id
 local signal={type='virtual',name='signal-S'}
@@ -24,6 +25,7 @@ function traffic.move()
 end
 local function depart(n,target)
   local b=n.boat
+  b.serviced=nil
   b.x,b.y,b.start=n.x,n.y,game.tick
   b.period=n.group.period
   -- Depart from the seat actually reached, even after a rebuild or a legacy straight hop.
@@ -57,24 +59,13 @@ local function service(n)
     storage.flumes.moving[b.id]=b
     return 'resuming'
   end
-  local slot=b.slot
-  if n.role=='collector' and slot.valid_for_read then
-    if n.inv.transfer_from_stack(slot)>0 then view.lift(n) end
-    if slot.valid_for_read then return 'full' end
-  elseif n.role=='loader' and not slot.valid_for_read then
-    if cargo.load(n) then view.lift(n) end
+  if not b.serviced and n.cfg and n.cfg.service then
+    b.serviced=true
+    if circuit.permits(n) and cargo.service(n) then
+      circuit.changed(n.group,b)
+      view.lift(n)
+    end
   end
-end
-local function launch(n,g)
-  if n.boat or g.free<=1 then return end
-  local back,front=n.inputs[1],n.outputs[1]
-  if back.boat or front.boat then return end
-  if cargo.load(n) then
-    view.lift(n)
-    g.ready[n.id]=n
-    view.boat(n)
-  end
-  view.status(n)
 end
 
 -- Each output grants one request in local port order. Prune chains ending
@@ -109,8 +100,13 @@ function traffic.step(g)
     n.machine.animation_frame=n.selected==1 and 7 or 0
     g.lifts[id]=nil
   end
-  for _,n in pairs(g.loaders) do launch(n,g) end
-  if not next(g.ready) then return end
+  local pump=g.pump
+  g.pulse=g.pulse+1
+  pump.pulse=g.pulse
+  g.target=math.min(circuit.request(pump),math.max(0,g.capacity-1))
+  g.draining=g.afloat>g.target
+  if g.draining then cargo.retire(pump) else cargo.launch(pump) end
+  if not next(g.ready) then return circuit.flush(g) end
   local requests,moves,taken={},{},{}
   for _,n in pairs(g.ready) do
     local old,choice=n.wait,n.choice
@@ -121,7 +117,7 @@ function traffic.step(g)
       if n.want then requests[n.want]=true end
       -- A cut can leave a completely occupied cycle. Retry the train once
       -- when its head clears, not on every beat of a stationary queue.
-      n.release=old=='full' or old=='resuming' or old=='gate' and choice~=n.choice
+      n.release=old=='resuming' or old=='gate' and choice~=n.choice
     end
   end
   grant(requests,moves,taken)
@@ -165,5 +161,6 @@ function traffic.step(g)
     for _,a in pairs(src.inputs) do if a.boat and not a.fault then ready[a.id]=a end end
   end
   g.ready=ready
+  circuit.flush(g)
 end
 return traffic

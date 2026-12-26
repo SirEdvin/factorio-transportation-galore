@@ -10,10 +10,10 @@ local function loop(f,y,level)
   local dst=put('unloader',24,y,8,f)
   put('arrow',24,y+2,12,f);put('arrow',0,y+2,0,f)
   assert(w.insert{name='coal',count=25}==25)
-  return {w=w,src=src,dst=dst,y=y,batch=12*2^level,tiles=64*2^level,lap=level==0 and 1280 or 1190,count=0}
+  return {w=w,src=src,dst=dst,y=y,batch=12*2^level,tiles=320*2^level,lap=level==0 and 1280 or 1190,count=0}
 end
 local function visit(t,l)
-  if t==540 then
+  if t==2500 then
     l.b=put('beetle',12,l.y+2,12,l.w.force)
     l.box=assert(l.w.surface.find_entity('tg-beetle-basket',l.w.position))
     assert(l.src.insert{name=iron,count=l.batch}==l.batch)
@@ -32,13 +32,15 @@ local function visit(t,l)
     -- Arrived empty from the east; no part of this wind has been spent yet.
     assert(l.b.position.x==12.5 and l.b.position.y==l.y+2.5 and l.box.get_item_count()==0)
     assert(tonumber(l.b.custom_status.label[3])==l.tiles-52)
+    -- Refilling the first full spring takes 1,200 ticks, longer than the fastest lap.
+    if l.count==l.batch then return end
     assert(tonumber(l.w.custom_status.label[2])==10*l.tiles)
     local coal=l.w.get_item_count('coal')
-    if not l.start then l.start,l.fuel=t,coal end
+    if not l.start then l.start,l.fuel,l.initial=t,coal,l.count end
     if t-l.start==200*l.lap then
-      local items=l.count-l.batch
+      local items=l.count-l.initial
       local fuel=l.fuel-coal
-      assert(items==l.batch*200 and fuel==13 and coal>0)
+      assert(items==l.batch*200 and fuel==13 and coal>0,serpent.line{items,fuel,coal})
       log('TG_WINDOW batch='..l.batch..' ticks='..l.start..':'..t..' items='..items..' rate='..(60*items/(t-l.start))..' coal='..fuel..' kJ/lap='..(fuel*4000/200)..' kJ/item='..fuel*4000/items)
       l.done=true
     end

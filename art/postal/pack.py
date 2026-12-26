@@ -36,6 +36,10 @@ def shadow(name):
     return image
 
 
+for name in ['send','receive']:
+    frame(name).save(out / (name+'.png'))
+if 'roles' in sys.argv[2:]: sys.exit(0)
+
 for name in ['base', 'bag', 'tower']:
     frame(name).save(out / (name+'.png'))
 for name in ['base', 'tower']:

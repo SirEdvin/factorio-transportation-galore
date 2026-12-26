@@ -1,4 +1,5 @@
 local profile=require('profile')
+local place=require('flume-scene')
 local ore,crate='iron-ore','tg-flume-crate'
 script.on_init(function()
   profile()
@@ -31,15 +32,14 @@ local function setup(s,y,advanced,fluid,period)
   grid.power_production=0;grid.power_usage=0;grid.electric_buffer_size=250000000;grid.energy=250000000
   a.grid=grid;at('substation',-2,5)
   for x=0,102 do
-    local role=x==1 and 'loader' or x==101 and 'collector' or 'channel'
-    local e=at('tg-flume-'..role,x+.5,.5,x==102 and 8 or 4)
-    if x==1 then a.src=e elseif x==101 then a.dst=e end
+    local service=x==1 and 'pickup' or x==101 and 'delivery' or nil
+    place(s,f,x,y,x==102 and 8 or 4,'channel',service and {service=service,side=3})
+    if service then a[x==1 and 'src' or 'dst']=at('steel-chest',x+.5,-.5) end
     at('tg-flume-channel',x+.5,2.5,x==0 and 0 or 12)
   end
   at('tg-flume-channel',102.5,1.5,8)
-  local ghost=assert(s.create_entity{name='entity-ghost',inner_name=advanced and 'tg-flume-advanced-pump' or 'tg-flume-pump',
-    force=f,position={.5,y+1.5},tags={tg_flume=fluid}})
-  local _,pump=ghost.revive{raise_revive=true};a.pump=assert(pump)
+  a.pump,a.reserve=place(s,f,0,y+1,0,advanced and 'advanced-pump' or 'pump',{mode=fluid,target=52})
+  local pump=a.pump
   a.motor=assert(s.find_entity('tg-flume-motor',pump.position))
   for i=1,5 do a.pipes[i]=at('pipe',.5-i,1.5) end
   assert(pump.add_fluid_segment_fluid(1,{name=fluid,amount=416})==416)
@@ -48,7 +48,7 @@ end
 local function reconcile(a)
   local boats=a.src.surface.find_entities_filtered{name='tg-flume-float',force=a.src.force}
   local total=a.received+a.src.get_item_count(ore)
-  assert(#boats==52 and a.src.get_item_count(crate)==0)
+  assert(#boats==52 and a.reserve.get_item_count(crate)==0)
   for _,e in pairs(boats) do
     assert(e.get_item_count(crate)==1)
     total=total+e.get_item_count(ore)
@@ -66,17 +66,18 @@ local function measure(a,t)
   if t==800 then
     assert(not a.pump.get_fluid_segment_fluid(1))
     for _,pipe in pairs(a.pipes) do assert(pipe.destroy()) end
-    assert(a.src.insert{name=crate,count=52}==52)
+    assert(a.reserve.insert{name=crate,count=52}==52)
   end
   if a.src.get_item_count(ore)<100 then
     assert(a.src.insert{name=ore,count=50}==50);a.fed=a.fed+50
   end
-  if not a.launch and a.src.get_item_count(crate)<52 then a.launch=t end
+  if not a.launch and a.reserve.get_item_count(crate)<52 then a.launch=t end
+  if not a.pickup and a.src.get_item_count(ore)<a.fed then a.pickup=t end
   local count=a.dst.get_item_count(ore)
   if count==0 then return end
   assert(count==48 and a.dst.remove_item{name=ore,count=48}==48,a.id..' batch='..count)
   if not a.last then
-    assert(t-a.launch==100*a.period)
+    assert(t-a.pickup==100*a.period and a.pickup-a.launch==2*a.period,serpent.line{a.id,t,a.pickup,a.launch})
     log('TG_FIRST '..a.id..' feed=800 launch='..a.launch..' arrival='..t..' tiles/s='..60/a.period)
   else assert(t-a.last==4*a.period,a.id..' gap='..(t-a.last)) end
   a.last=t;a.received=a.received+count

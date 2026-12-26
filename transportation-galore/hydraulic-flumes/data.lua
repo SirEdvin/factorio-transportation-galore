@@ -7,14 +7,17 @@ local function icon(role) return art..role..'-icon.png' end
 local function part(role,input,count)
   local name=prefix..role
   local place=role~='crate'
+  local legacy=role=='loader' or role=='collector'
   local ingredients={}
   for _,v in ipairs(input) do ingredients[#ingredients+1]={type='item',name=v[1],amount=v[2]} end
   data:extend{{type='item',name=name,icon=icon(role),icon_size=64,stack_size=100,subgroup='transport',
-    hidden=not enabled,order='z[flume]-'..role,localised_name=place and {'entity-name.'..name} or nil,
-    place_result=place and enabled and name or nil},
-    {type='recipe',name=name,hidden=not enabled,enabled=false,ingredients=ingredients,
-    results={{type='item',name=name,amount=count or 1}},allow_productivity=false}}
-  if role~='advanced-pump' then unlocks[#unlocks+1]={type='unlock-recipe',recipe=name} end
+    hidden=legacy or not enabled,order='z[flume]-'..role,localised_name=place and {'entity-name.'..name} or nil,
+    place_result=place and enabled and (legacy and prefix..'channel' or name) or nil}}
+  if not legacy then
+    data:extend{{type='recipe',name=name,hidden=not enabled,enabled=false,ingredients=ingredients,
+      results={{type='item',name=name,amount=count or 1}},allow_productivity=false}}
+    if role~='advanced-pump' then unlocks[#unlocks+1]={type='unlock-recipe',recipe=name} end
+  end
   if not place then return end
   local picture={sheet={filename=art..role..'-base.png',size=128,scale=.5,frames=4}}
   local body={name=name,icon=icon(role),icon_size=64,max_health=160,
@@ -31,30 +34,35 @@ local function part(role,input,count)
     body.pictures={picture=picture}
   else
     body.type,body.picture,body.direction_count='container',picture,4
-    body.inventory_size=(role=='loader' or role=='collector') and 8 or 0
+    -- Retain old slot capacity until the configuration migration can stage every stack.
+    body.inventory_size=legacy and 8 or 0
+    if legacy then
+      body.hidden=true
+      body.minable.result=prefix..'channel'
+      table.insert(body.flags,'no-automated-item-removal')
+    end
     body.inventory_type,body.quality_affects_inventory_size='with_bar',false
-    if not enabled then table.insert(body.flags,'no-automated-item-insertion') end
-    if role=='sluice' then
-      body.circuit_wire_max_distance,body.circuit_connector=9,{}
-      for i=0,3 do
-        local function post(y,shadow)
-          local x=-.36
-          for _=1,i do x,y=-y,x end
-          return shadow and {x+.325,y+.23} or {x,y-.325}
-        end
-        body.circuit_connector[i+1]={points={wire={red=post(-.23),green=post(.23)},
-          shadow={red=post(-.23,true),green=post(.23,true)}}}
+    if legacy or not enabled then table.insert(body.flags,'no-automated-item-insertion') end
+  end
+  if role=='sluice' or role=='channel' or body.type=='storage-tank' then
+    body.circuit_wire_max_distance,body.circuit_connector=9,{}
+    for i=0,3 do
+      local function post(y,shadow)
+        local x=-.36
+        for _=1,i do x,y=-y,x end
+        return shadow and {x+.325,y+.23} or {x,y-.325}
       end
+      body.circuit_connector[i+1]={points={wire={red=post(-.23),green=post(.23)},
+        shadow={red=post(-.23,true),green=post(.23,true)}}}
     end
   end
   data:extend{body}
 end
 part('channel',{{'iron-plate',1}},2)
-part('pump',{{'pipe',4},{'iron-plate',20},{'iron-gear-wheel',38},{'electronic-circuit',4}})
+part('pump',{{'pipe',4},{'iron-plate',55},{'iron-gear-wheel',66},{'electronic-circuit',12}})
 part('advanced-pump',{{'tg-flume-pump',1},{'electric-engine-unit',2},{'advanced-circuit',4}})
-for _,role in ipairs{'loader','collector'} do
-  part(role,{{'iron-plate',18},{'iron-gear-wheel',14},{'electronic-circuit',4}})
-end
+part('loader',{})
+part('collector',{})
 part('sluice',{{'iron-gear-wheel',2},{'electronic-circuit',2}})
 for _,role in ipairs{'entrance','exit'} do part(role,{{'tg-flume-channel',1},{'iron-plate',2}}) end
 part('crate',{{'wood',1},{'iron-plate',1}},2)
@@ -86,7 +94,19 @@ local wreck={type='container',name=prefix..'salvage',icon=icon('crate'),icon_siz
   selection_priority=70,minable={mining_time=.2,results={}},
   flags={'placeable-player','player-creation','not-blueprintable','no-automated-item-insertion'},
   picture={filename=art..'crate.png',size=128,scale=.5}}
-data:extend{motor,float,wreck,{type='custom-input',name='tg-open-flume-pump',key_sequence='',
+local reserve=private('container',prefix..'reserve')
+reserve.inventory_size,reserve.quality_affects_inventory_size=2,false
+reserve.inventory_type='with_filters_and_bar'
+if enabled then
+  reserve.flags={'not-on-map','not-selectable-in-game','not-blueprintable','not-deconstructable',
+    'hide-alt-info','no-logistic-connection','not-flammable','placeable-off-grid'}
+end
+local port=private('constant-combinator',prefix..'port')
+local points={wire={red={0,0},green={0,0}},shadow={red={0,0},green={0,0}}}
+port.picture,port.draw_circuit_wires,port.circuit_wire_max_distance=nil,false,9
+port.circuit_wire_connection_points={points,points,points,points}
+port.activity_led_light_offsets={{0,0},{0,0},{0,0},{0,0}}
+data:extend{motor,float,reserve,port,wreck,{type='custom-input',name='tg-open-flume-pump',key_sequence='',
   linked_game_control='open-gui',consuming='none'}}
 for _,role in ipairs{'bed','rim','elbow-bed','elbow','channel-mark','sluice-mark','sluice-vertical','crate'} do
   data:extend{{type='sprite',name=prefix..role,filename=art..role..'.png',size=128,scale=.5}}
@@ -95,7 +115,7 @@ for _,role in ipairs{'water','bend'} do
   data:extend{{type='animation',name=prefix..role,filename=art..role..'.png',size=128,scale=.5,
     frame_count=24,line_length=24,allow_reducing_frames=false}}
 end
-for _,role in ipairs{'entrance','exit','pump','advanced-pump','loader','collector','sluice'} do
+for _,role in ipairs{'entrance','exit','pump','advanced-pump','sluice','scoop','rollers'} do
   for i=0,3 do
     local name=i==0 and role or role..'-'..i
     local part={type='sprite',name=prefix..name,filename=art..name..'.png',size=128,scale=.5}

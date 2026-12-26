@@ -50,9 +50,9 @@ function drive.reserve(n)
   end
 end
 
-function drive.collect(n,b)
+function drive.collect(inv,b)
   local e=b.entity
-  return n.inv.insert{name='tg-beetle',count=1,quality=e.quality.name,health=e.health/e.max_health}==1
+  return inv.insert{name='tg-beetle',count=1,quality=e.quality.name,health=e.health/e.max_health}==1
 end
 
 return drive

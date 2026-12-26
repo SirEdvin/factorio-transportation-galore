@@ -8,6 +8,8 @@ local methods = {
   require('quantum-exchange.control'),
 }
 
+for _,method in ipairs(methods) do if method.register then method.register() end end
+
 local function configure()
   for _, method in ipairs(methods) do method.configure() end
 end

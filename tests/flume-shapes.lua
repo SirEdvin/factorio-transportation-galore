@@ -1,5 +1,6 @@
 -- Check the actual render targets, including a blueprint built downstream first.
 local check=require('profile')
+local place=require('flume-scene')
 local ore,crate='iron-ore','tg-flume-crate'
 script.on_init(function()
   check()
@@ -47,39 +48,65 @@ local function setup(s)
     shape(out,i==4 and .5 or nil,i==4 and 0 or 2)
   end
   shape(tile(6,7,4,'entrance'),nil,2);shape(tile(9,7,4,'exit'),nil,2)
-  local loader=tile(4,0,4,'loader')
-  assert(loader.insert{name=ore,count=48}==48 and loader.insert{name=crate,count=1}==1)
-  shape(loader,nil,2);shape(tile(5,0,8),.5,0)
+  storage.settings={service='pickup',side=3,filter={name=ore}}
+  local channel=place(s,f,4,0,4,'channel',storage.settings)
+  storage.original=at('steel-chest',4,-1)
+  assert(storage.original.insert{name=ore,count=48}==48 and storage.original.insert{name=crate,count=1}==1)
+  shape(channel,nil,2);shape(tile(5,0,8),.5,0)
   at('electric-energy-interface',-4,9);at('substation',0,9)
   local port=at('roboport',3,10)
   assert(port.get_inventory(defines.inventory.roboport_robot).insert{name='construction-robot',count=1}==1)
   storage.stock=at('passive-provider-chest',7,10)
   assert(storage.stock.insert{name='tg-flume-channel',count=1}==1)
-  storage.original=loader
+  f.chart(s,{{0,0},{32,32}})
 end
 local function stamp(s)
   local f=game.forces.player
-  local inv=game.create_inventory(1)
-  local bp=inv[1];bp.set_stack{name='blueprint',count=1}
-  bp.create_blueprint{surface=s,force=f,area={{4,0},{6,1}},include_entities=true}
-  local ghosts=bp.build_blueprint{surface=s,force=f,position={5,15},skip_fog_of_war=true,raise_built=true}
-  assert(#ghosts==2,'got '..#ghosts);inv.destroy()
+  local p=game.get_player(1)
+  p.set_controller{type=defines.controllers.god,surface=s,position={5,12}}
+  assert(p.clear_cursor())
+  local bp=p.cursor_stack
+  assert(bp.set_stack{name='blueprint',count=1})
+  local mapping=bp.create_blueprint{surface=s,force=f,area={{4.1,.1},{5.9,.9}},include_entities=true}
+  for i,e in pairs(mapping) do
+    if e.direction==4 then bp.set_blueprint_entity_tag(i,'tg_flume',storage.settings) end
+  end
+  local ghosts=bp.build_blueprint{surface=s,force=f,position={5,15},raise_built=true}
+  assert(#ghosts==2,'got '..#ghosts)
+  -- Withhold the inlet until the robot has built the outlet.
+  for _,g in pairs(ghosts) do
+    if g.direction==4 then storage.inlet=g.position;assert(g.destroy()) end
+  end
+  assert(storage.inlet)
+  bp.create_blueprint{surface=s,force=f,area={{4.1,.1},{4.9,.9}},include_entities=true}
+  bp.set_blueprint_entity_tag(1,'tg_flume',storage.settings)
 end
 script.on_event(defines.events.on_robot_built_entity,function(event)
   local e=event.entity
-  if e.name=='tg-flume-channel' then
-    assert(not storage.copy);storage.out=e
-  elseif e.name=='tg-flume-loader' then
-    assert(storage.out);storage.copy=e
-  end
+  if e.name~='tg-flume-channel' then return end
+  if e.position.x>12 then storage.mirror=e
+  elseif e.position.x>8 then storage.rotated=e
+  elseif e.direction==8 then assert(not storage.copy);storage.out=e
+  else assert(storage.out);storage.copy=e end
 end)
 script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
   if t==2 then setup(s) elseif t==160 then stamp(s) end
   if storage.out and not storage.supplied then
     shape(storage.out,nil,2)
-    assert(storage.stock.insert{name='tg-flume-loader',count=1}==1);storage.supplied=true
-  elseif storage.copy then
+    local p=game.get_player(1)
+    p.build_from_cursor{position=storage.inlet}
+    p.build_from_cursor{position={10.5,15.5},direction=4}
+    p.build_from_cursor{position={14.5,15.5},flip_horizontal=true}
+    assert(p.clear_cursor())
+    assert(#s.find_entities_filtered{ghost_name='tg-flume-channel'}==3)
+    assert(storage.stock.insert{name='tg-flume-channel',count=3}==3);storage.supplied=true
+  elseif storage.copy and storage.mirror and storage.rotated then
+    local function expect(e,d,side)
+      local label=e.custom_status.label
+      assert(e.direction==d and label[4][1]=='tg-flume.pickup' and label[6][1]=='tg-flume.'..side,serpent.line(label))
+    end
+    expect(storage.copy,4,'north');expect(storage.rotated,8,'east');expect(storage.mirror,12,'north')
     shape(storage.copy,nil,2);shape(storage.out,.5,0)
     assert(storage.copy.get_item_count()==0 and storage.original.get_item_count(ore)==48 and storage.original.get_item_count(crate)==1)
     assert(#s.find_entities_filtered{name='tg-flume-float'}==0)

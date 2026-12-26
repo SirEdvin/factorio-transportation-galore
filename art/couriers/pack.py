@@ -17,12 +17,17 @@ def sprite(role, i=0):
     x,y,r,b = image.getbbox()
     width = 288 if role=='unloader' else 192
     assert image.size==(width,width) and min(x,y,width-r,width-b)>0, (role,i,image.getbbox())
-    if role.startswith(('walk','fold')):
+    if role.startswith(('walk','fold','jump')):
         canvas = Image.new('RGBA',(216,216))
         canvas.alpha_composite(image,(12,12))
         image = canvas
     image = image.resize((image.width*2//3,)*2,Image.Resampling.LANCZOS)
     image = Image.merge('RGBA',(*image.convert('RGB').filter(ImageFilter.UnsharpMask(1.3,112,3)).split(),image.getchannel('A')))
+    if role.startswith('jump'):
+        shadow = Image.new('RGBA',image.size)
+        shadow.putalpha(image.getchannel('A').filter(ImageFilter.GaussianBlur(2.1)).point(lambda a:a*.66))
+        shadow.save(art/f'shade-{role}.png')
+        return image
     shadow = Image.new('RGBA',image.size)
     shadow.putalpha(image.getchannel('A').filter(ImageFilter.GaussianBlur(1.3)).point(lambda a:a*.59))
     frame = Image.new('RGBA',image.size)
@@ -40,15 +45,26 @@ def strip(name, frames):
     sheet.save(art/f'{name}.png')
 
 
+# The native four-way sheet turns the shoe with the entity, including ghosts.
+if sys.argv[-1]!='jump':
+    rollers = [sprite('roller',d) for d in range(4)]
+    strip('roller',rollers)
+    for role in ('dock','burner','electric'):
+        body = sprite(role)
+        strip(role,[Image.alpha_composite(body,roller) for roller in rollers])
+    if sys.argv[-1]=='exits': sys.exit(0)
+
+for d in range(4):
+    strip(f'jump{d}',[sprite(f'jump{d}')])
+if sys.argv[-1]=='jump':
+    sys.exit(0)
+
 for d in range(4):
     for pose in ('walk','fold'):
         name = f'{pose}{d}'
         strip(name, [sprite(name,i) for i in range(16 if pose=='walk' else 8)])
 for role in ('wheel','chuck','loader','unloader'):
     strip(role,[sprite(role,i) for i in range(48 if role=='chuck' else 24)])
-# The exit roller follows native placement/ghost rotation. Machinery stays fixed.
-for role in ('dock','burner','electric'):
-    strip(role,[Image.alpha_composite(sprite('roller',d),sprite(role)) for d in range(4)])
 for role in ('beetle','loader','unloader','burner','electric','arrow','junction'):
     image = sprite('walk1' if role=='beetle' else role)
     if role in ('burner','electric'):
@@ -65,7 +81,7 @@ for role in ('beetle','loader','unloader','burner','electric','arrow','junction'
         rails.alpha_composite(image)
         image = rails
     image.crop(image.getbbox()).resize((64,64),Image.Resampling.LANCZOS).save(art/f'{role}-icon.png')
-for mode in ('stop','pass','turn','sort'):
+for mode in ('turn','sort'):
     im = Image.new('RGBA',(64,64))
     pen = ImageDraw.Draw(im)
     if mode=='sort':
@@ -74,12 +90,7 @@ for mode in ('stop','pass','turn','sort'):
         pen.line((32,32,32,14),fill='#fff4c2',width=5)
         strip(mode,[im.rotate(-45*i,resample=Image.Resampling.BICUBIC) for i in range(8)])
         continue
-    elif mode=='turn':
-        pen.polygon([(10,30),(32,5),(54,30),(40,30),(40,56),(24,56),(24,30)],fill='#ffdc70',outline='black',width=4)
-    else:
-        pen.polygon([(15,16),(32,1),(49,16),(38,16),(38,22),(26,22),(26,16)],fill='#ffdc70',outline='black',width=2)
-        for x in ([7] if mode=='stop' else [7,26,45]):
-            pen.rectangle((x,54,x+(50 if mode=='stop' else 12),61),fill='#fff4c2',outline='black',width=2)
+    pen.polygon([(10,30),(32,5),(54,30),(40,30),(40,56),(24,56),(24,30)],fill='#ffdc70',outline='black',width=4)
     im.save(art/f'{mode}.png')
 rng = random.Random(12)
 wave = bytearray()

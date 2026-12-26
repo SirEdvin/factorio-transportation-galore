@@ -68,7 +68,10 @@ script.on_event(defines.events.on_tick,function(event)
     storage.drive.energy=10000
     local active=0
     for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
-      if o.type=='animation' and o.animation:find('tg-brigade-extend-long-',1,true) then active=active+1 end
+      if o.type=='sprite' and o.sprite=='tg-brigade-reach-ladle0' then
+        local p=o.target.position
+        if p.x>6 and p.x<14 and p.y<4 then active=active+1 end
+      end
     end
     assert(active==2,'expected a paid long stroke')
     storage.mid=make('tg-brigade-arm',10,4,12)

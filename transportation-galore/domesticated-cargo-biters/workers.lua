@@ -115,7 +115,9 @@ local function valid_leg(w)
 end
 function workers.arrived(event)
   local w=storage.colony.moving[event.unit_number]
-  if not w or event.was_distracted or not w.entity.valid or event.tick<=w.leg.tick then return end
+  if not w or event.was_distracted or not w.entity.valid then return end
+  -- A sealed path can fail on the issue tick, before the unit starts wandering.
+  if event.tick<w.leg.tick or event.tick==w.leg.tick and event.result~=defines.behavior_result.fail then return end
   local u=w.entity
   if u.commandable.has_command then return end
   local result='interrupted'
@@ -174,7 +176,7 @@ local function complete(w)
   n.present=nil -- Notice consumption even if an inserter restores the last observed count.
   if action=='eat' then
     local needed=(w.eat or market.hungry(w)) and market.portions(n,w.energy) or 0
-    if needed>0 then w.energy=w.energy+3200*n.inv.remove{name=feed,count=needed} end
+    if needed>0 then w.energy=w.energy+market.pellet*n.inv.remove{name=feed,count=needed} end
     if not w.eat then w.round.cursor=w.round.cursor+1 end
     w.eat=nil
   else
@@ -205,7 +207,7 @@ local function advance(w)
   if s and not w.bag and w.energy<=0 and not w.eat and s.action~='eat' then
     market.release(w); park(w,'hungry'); return
   end
-  if a.role=='trough' and market.food(a) and w.energy<12800 and a~=target and market.hungry(w) then w.eat=a end
+  if a.role=='trough' and market.food(a) and w.energy<market.full and a~=target and market.hungry(w) then w.eat=a end
   if w.eat then target=w.eat end
   if a==target then
     if w.eat then begin(w,'eat')
@@ -284,7 +286,7 @@ function workers.observe(n)
   if s then
     local tags=s.tags or {}
     local hp=type(tags.hp)=='number' and math.min(180,math.max(1,tags.hp)) or 180
-    local energy=type(tags.energy)=='number' and math.min(16000,math.max(0,tags.energy)) or 0
+    local energy=type(tags.energy)=='number' and math.min(market.full+market.pellet,math.max(0,tags.energy)) or 0
     s.clear()
     rest(n,hp,energy)
     n.population=n.population+1; net.wake(n); return

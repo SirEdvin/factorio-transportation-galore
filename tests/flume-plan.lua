@@ -1,0 +1,108 @@
+-- Stamp a working circuit twice. Supply the pumps last.
+local check=require('profile')
+local place=require('flume-scene')
+local ore,crate='iron-ore','tg-flume-crate'
+script.on_init(function()
+  check()
+  local s=game.surfaces[1]
+  s.request_to_generate_chunks({12,20},2);s.force_generate_chunk_requests()
+  local tiles={}
+  for x=-16,34 do for y=-8,50 do tiles[#tiles+1]={name='stone-path',position={x,y}} end end
+  s.set_tiles(tiles,true,true,true)
+  for _,e in pairs(s.find_entities_filtered{area={{-16,-8},{35,51}},type={'tree','resource','simple-entity'}}) do e.destroy() end
+  log('TG_SCENE_READY')
+end)
+local red=defines.wire_connector_id.circuit_red
+local count={type='virtual',name='signal-C',quality='normal'}
+local pump,channel='tg-flume-pump','tg-flume-channel'
+local settings={target=1,mode='water'}
+local pickup={service='pickup',side=3,filter={name=ore},condition={signal=count,op='=',limit=1}}
+local delivery={service='delivery',side=3}
+local function at(s,name,x,y)
+  return assert(s.create_entity{name=name,force='player',position={x,y}})
+end
+local function setup(s)
+  local f=game.forces.player
+  f.technologies['tg-hydraulic-flumes'].researched=true
+  f.chart(s,{{-16,-8},{32,32}})
+  at(s,'electric-energy-interface',-6,7);at(s,'substation',-2,7);at(s,'substation',12,7);at(s,'substation',15,20)
+  local port=at(s,'roboport',6,7)
+  assert(port.get_inventory(defines.inventory.roboport_robot).insert{name='construction-robot',count=10}==10)
+  storage.stock=at(s,'passive-provider-chest',9.5,7.5)
+  local p,reserve=place(s,f,-7,1,0,'pump',settings)
+  storage.p=p
+  for x=0,6 do
+    local cfg=x==1 and pickup or x==5 and delivery or nil
+    local e=place(s,f,x-7,0,x==6 and 8 or 4,x==3 and 'sluice' or 'channel',cfg)
+    if x==1 then assert(e.get_wire_connector(red,true).connect_to(p.get_wire_connector(red,true))) end
+    place(s,f,x-7,2,x==0 and 0 or 12)
+  end
+  place(s,f,-1,1,8)
+  storage.src=at(s,'steel-chest',-5.5,-.5)
+  storage.dst=at(s,'steel-chest',-1.5,-.5)
+  assert(storage.src.insert{name=ore,count=48}==48 and reserve.insert{name=crate,count=2}==2)
+  assert(p.add_fluid_segment_fluid(1,{name='water',amount=64})==64)
+  storage.built=0
+end
+local function stamp(s)
+  local p=game.get_player(1)
+  p.set_controller{type=defines.controllers.god,surface=s,position={12,12}}
+  assert(p.clear_cursor());local bp=p.cursor_stack;assert(bp.set_stack{name='blueprint'})
+  local mapping=bp.create_blueprint{surface=s,force='player',area={{-6.99,.01},{-.01,2.99}},include_entities=true}
+  -- Script capture skips the player setup event; supply only configuration tags.
+  for i,e in pairs(mapping) do
+    local tag=e==storage.p and settings or e.position.y==.5 and (e.position.x==-5.5 and pickup or e.position.x==-1.5 and delivery)
+    if tag then bp.set_blueprint_entity_tag(i,'tg_flume',tag) end
+  end
+  assert(#bp.get_blueprint_entities()==16)
+  p.build_from_cursor{position={8.5,15.5},direction=4}
+  p.build_from_cursor{position={18.5,15.5},flip_horizontal=true}
+  assert(p.clear_cursor())
+  assert(#s.find_entities_filtered{ghost_name=channel}==28 and #s.find_entities_filtered{ghost_name=pump}==2)
+  assert(storage.stock.insert{name='tg-flume-sluice',count=2}==2)
+  assert(storage.stock.insert{name=channel,count=28}==28)
+end
+script.on_event(defines.events.on_robot_built_entity,function(event)
+  local e=event.entity
+  if e.name==channel or e.name==pump or e.name=='tg-flume-sluice' then storage.built=storage.built+1 end
+end)
+local function supply(s,x,y,d,sx,sy,tx,ty,dx,dy)
+  local p=assert(s.find_entity(pump,{x,y}))
+  local r=assert(s.find_entity('tg-flume-reserve',{x,y}))
+  local pick=assert(s.find_entity(channel,{sx-dx,sy-dy}))
+  assert(p.direction==d and r.get_item_count()==0 and not p.get_fluid_segment_fluid(1),serpent.line{p.position,p.direction,d})
+  assert(p.get_wire_connector(red,true).is_connected_to(pick.get_wire_connector(red,true)))
+  local src,dst=at(s,'steel-chest',sx,sy),at(s,'steel-chest',tx,ty)
+  assert(src.insert{name='copper-plate',count=5}==5 and src.insert{name=ore,count=48}==48)
+  local pipe=at(s,'pipe',x+(d==8 and 1 or 0),y-(d==4 and 1 or 0))
+  assert(pipe.get_fluid_segment_id(1)==p.get_fluid_segment_id(1))
+  assert(pipe.add_fluid_segment_fluid(1,{name='water',amount=64})==64 and r.insert{name=crate,count=2}==2)
+  return {src=src,dst=dst,p=p,r=r}
+end
+script.on_event(defines.events.on_tick,function(event)
+  local t,s=event.tick,game.surfaces[1]
+  if t<2 then return end
+  if t==2 then setup(s) elseif t==130 then
+    local floats=s.find_entities_filtered{name='tg-flume-float'}
+    assert(#floats==1 and floats[1].get_item_count(ore)==48,serpent.line{#floats,storage.p.custom_status,storage.src.get_item_count(),storage.dst.get_item_count()})
+    stamp(s)
+  elseif storage.built==30 and not storage.supplied then
+    assert(#s.find_entities_filtered{name='tg-flume-reserve'}==1)
+    assert(storage.stock.insert{name=pump,count=2}==2);storage.supplied=t
+  elseif storage.built==32 and not storage.ready then storage.ready=t
+  elseif storage.ready and t==storage.ready+120 then
+    assert(#s.find_entities_filtered{name='tg-flume-float'}==1 and storage.dst.get_item_count(ore)==48)
+    local gate=assert(s.find_entity('tg-flume-sluice',{18.5,14.5}))
+    assert(gate.custom_status.label[4][1]=='tg-flume.south',serpent.line(gate.custom_status))
+    storage.loops={supply(s,8.5,12.5,4,10.5,13.5,10.5,17.5,1,0),
+      supply(s,21.5,15.5,8,20.5,13.5,16.5,13.5,0,-1)}
+  elseif storage.ready and t==storage.ready+550 then
+    for _,a in ipairs(storage.loops) do
+      assert(a.dst.get_item_count(ore)==48 and a.src.get_item_count()==5,
+        serpent.line{a.p.position,a.p.custom_status,a.src.get_item_count(),a.dst.get_item_count(),a.r.get_item_count()})
+      assert(a.p.get_signal(count,red)==1 and a.r.get_item_count(crate)==1)
+    end
+    assert(#s.find_entities_filtered{name='tg-flume-float'}==3)
+    log('TG_DELIVERED rotated and reflected paid circuits');script.finish_test(true)
+  end
+end)

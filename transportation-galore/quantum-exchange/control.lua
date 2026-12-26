@@ -146,6 +146,12 @@ local function configure()
   for _,n in pairs(g.nodes) do
     if not n.entity.valid then remove(n)
     else
+      -- Retire old Alt labels without resetting an in-flight animation.
+      for _,key in ipairs{'digits','symbol'} do
+        local label=n.art[key]
+        if label and label.valid then label.destroy() end
+        n.art[key]=nil
+      end
       n.inv=n.entity.get_inventory(defines.inventory.chest)
       io.quiet(n)
       local cfg=ui.settings(n.cfg)

@@ -180,13 +180,18 @@ for name, ends in {'rail':[S,N], 'diagonal':[SW,NE], 'left':[S,W], 'right':[S,E]
     start(name)
     # The ground stays visible between runners. Only the anchor bridges the gap.
     box((0,0,.027),(.719,.107,.068),iron,m.atan2(-ends[0][0],ends[0][1]))
-    for x,y in ends:
+    for port,(x,y) in enumerate(ends):
         a = m.atan2(-x,y)
         length = m.hypot(x,y)*.5
         for k in (-1,1):
             for side,z,w,h,mat in ((.211,.057,.204,.085,black),(.209,.112,.166,.081,stator),
                                     (.267,.157,.056,.046,steel),(.173,.156,.064,.029,glass)):
                 box((x*.25+k*side*m.cos(a),y*.25+k*side*m.sin(a),z),(w,length+.021,h),mat,a)
+            # Stepped ferrules neck down towards each outgoing socket.
+            if port==1 or (name=='branch' and port==2) or (name=='crossing' and port==3):
+                for t,w,h,mat in ((.315,.224,.132,iron),(.38,.194,.093,bronze),(.454,.134,.076,ceramic)):
+                    side = .201 if name!='coil' else .16
+                    box((x*t+k*side*m.cos(a),y*t+k*side*m.sin(a),.21),(w,h,.09),mat,a)
     if name=='coil':
         for k in (-1,1):
             box((k*.341,0,.119),(.295,.974,.201),stator)

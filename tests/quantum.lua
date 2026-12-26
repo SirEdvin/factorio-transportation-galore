@@ -51,6 +51,20 @@ local function signal(n,k)
   return n.pole.get_signal({type='virtual',name='signal-'..k},wire.circuit_red)
 end
 local function status(n) return n.e.custom_status.label[1] end
+local function readout()
+  local old=script.active_mods['transportation-galore']=='0.1.1'
+  local digits,symbols,lines=0,0,0
+  for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
+    if o.type=='text' then
+      assert(old and o.only_in_alt_mode,'obsolete chamber text: '..serpent.line(o.text))
+      if o.text=='0427' then digits=digits+1 elseif o.text=='↻' then symbols=symbols+1 end
+    elseif o.type=='line' then
+      assert(o.only_in_alt_mode and o.visible);lines=lines+1
+    end
+  end
+  assert(lines==4 and digits==(old and 2 or 0) and symbols==digits)
+  log('TG_READOUT digits='..digits..' symbols='..symbols..' bars='..lines/2)
+end
 local function check_pulse(n)
   local value=signal(n,'S')
   assert(value==0 or value==1 and storage.traded)
@@ -72,6 +86,7 @@ script.on_event(defines.events.on_tick,function(event)
   if cold and not storage.resumed then
     check(); assert(t==storage.saved+1 and status(a)=='tg-q.sync' and left==40 and right==40,
       status(a)..'/'..status(b)..' '..left..'/'..right..' saved='..storage.saved..' J='..a.bank.energy)
+    readout()
     storage.resumed=true; log('TG_COLD '..t..' '..serpent.line(script.active_mods))
   end
   if t==290 then
@@ -88,6 +103,7 @@ script.on_event(defines.events.on_tick,function(event)
     storage.sync=t; log('TG_SYNC '..t)
   elseif t==520 and game.is_multiplayer() then
     assert(storage.sync and left==40 and right==40)
+    readout()
     storage.saved=t; game.server_save('tg'); log('TG_SAVED '..t)
   end
   if not storage.traded and left==0 then
@@ -115,6 +131,7 @@ script.on_event(defines.events.on_tick,function(event)
     elseif age==306 then
       assert(signal(a,'A')==1 and signal(b,'A')==1 and status(a)=='tg-q.sync' and status(b)=='tg-q.sync')
       assert(ca==40 and ib==40 and held==0 and (not storage.saved or storage.resumed))
+      readout()
       storage.unload.destroy(); storage.done=true
       log('TG_DELIVERED '..t..' copper=40 iron=40 pulses=1/1 rearmed=1/1')
       if cold then script.finish_test(true) else game.print('Rearmed. Close Factorio.') end

@@ -64,13 +64,20 @@ def elbow(r,a,z):
 
 
 start('elbow-bed')
-box((0,0,-.055),(1.04,1.04,.095),black)
-for i in range(9):
-    a=(i+.5)*m.pi/18
-    box(elbow(.5,a,.005),(.80,.094,.021),iron,a)
+# Form the bend from one casting: rectangular slats fan apart at the outer rail.
+box((0,0,-.044),(1.06,1.06,.12),iron)
+for i in range(1,4):
+    a=i*m.pi/8
+    box(elbow(.5,a,.016),(.76,.013,.008),rail,a)
 render('elbow-bed')
 
 start('elbow')
+# Corner gusset, with a raised outside lip and a recessed fastener.
+box((-.32,-.32,.042),(.36,.36,.086),rail)
+for x,y in ((-.465,-.24),(-.24,-.465)):
+    box((x,y,.084),(.07 if x<y else .52,.52 if x<y else .07,.062),iron)
+drum(-.345,-.345,.083,.045,.099,blue)
+drum(-.345,-.345,.128,.043,.058,steel,sides=6)
 for r,sgn in ((.067,1),(.933,-1)):
     for radius,z,width,mat in [(r,.065,.09,black),(r,.104,.065,rail),(r+.09*sgn,.105,.018,iron)]:
         for i in range(18):
@@ -119,6 +126,41 @@ for y in (.31,.375):
 box((-.411,.344,.171), (.17,.112,.066), rail)
 drum(-.415,.344,.197,.025,.039,steel,sides=6)
 render('rim')
+
+# Bank mechanism faces the chosen neighbor, independently of downstream.
+for role in ('scoop','rollers'):
+    for frame in range(8):
+        start(role)
+        t = frame*m.tau/8
+        stroke = (1-m.cos(t))/2
+        box((0,.43,.09),(.84,.24,.18),black)
+        for sign in (-1,1):
+            x=.356*sign
+            box((x,.45,.17),(.112,.48,.22),rail)
+            for y in (.29,.60):
+                drum(x,y,.28,.05,.05,bright,sides=6)
+        if role=='scoop':
+            pipe((-.29,.54,.24),(.29,.54,.24),.135,copper)
+            for sign in (-1,1):
+                x=.235*sign
+                drum(x,.49,.28,.113,.111,blue)
+                drum(x,.49,.39,.04,.063,bright,sides=6)
+                pipe((x,.49,.32),(x*.8,.32-.23*stroke,.29+.16*stroke),.063,steel)
+            y=.33-.23*stroke
+            z=.23+.16*stroke
+            box((0,y,z),(.53,.19,.16),brass)
+            for x in (-.185,0,.185):
+                box((x,y-.095,z-.046),(.091,.123,.16),yellow)
+        else:
+            for y in (.25,.44,.63):
+                pipe((-.3,y,.224),(.3,y,.224),.101,iron)
+                for i in range(4):
+                    a=i*m.pi/2+t/4
+                    v,w=y+.093*m.sin(a),.224+.093*m.cos(a)
+                    pipe((-.29,v,w),(.29,v,w),.031,bright)
+            for sign in (-1,1):
+                box((sign*.36,.44,.33),(.088,.222,.081),brass)
+        render(role,frame)
 
 for role in ('pump','advanced-pump','loader','collector','sluice','entrance','exit'):
     for frame in range(1 if role in ('entrance','exit') else 8):

@@ -242,8 +242,4 @@ if __name__ == '__main__':
     for d in ''.join(args[1:]):
         for name in ('arm', 'station', 'junction'):
             pedestal(name, d)
-        for span in (6, 12):
-            for f in range(19):
-                wrist(d, f, False, span)
-                if f > 14:
-                    wrist(d, f, True, span)
+    wrist('e', 4, False, 6)  # Inventory icons use the folded pose.
