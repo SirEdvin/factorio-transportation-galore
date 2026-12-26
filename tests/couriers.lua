@@ -43,18 +43,30 @@ local function setup()
   assert(storage.src.insert{name=iron,count=12}==12)
   storage.block=storage.dst.insert{name=copper,count=1000}
   assert(storage.block==800)
+  -- A single wall is jumpable. Six leave no landing in range.
+  local test=put('tg-beetle-electric',-5,-5,4)
+  test.surface.find_entity('tg-beetle-drive',test.position).energy=1600000
+  storage.stuck=put('tg-beetle',-5,-5,4)
+  for x=-4,1 do put('stone-wall',x,-5,4) end
   log('TG_ENABLED '..serpent.line(script.active_mods))
 end
 script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
   if t<2 or storage.done then return end
-  if not storage.winder then setup() end
+  if not storage.winder then
+    if game.is_multiplayer() then game.speed=3 end
+    setup()
+  end
+  -- Precharge at the original 80 kW before timing the same trip.
+  t=t-1050
   if t==265 then
+    assert(storage.stuck.custom_status.label[2][1]=='tg-beetle.blocked' and storage.stuck.position.x==-4.5)
+    storage.stuck.destroy{raise_destroy=true}
     assert(storage.winder.get_item_count('coal')==0)
     local b=put('tg-beetle',-5,2,0)
     assert(b.valid and not b.operable and not b.prototype.allow_passengers)
     storage.b=b
-    storage.box=assert(s.find_entities_filtered{name='tg-beetle-basket'}[1])
+    storage.box=assert(s.find_entity('tg-beetle-basket',b.position))
   end
   if not storage.b then return end
   local b,src,dst=storage.b,storage.src,storage.dst
@@ -72,8 +84,11 @@ script.on_event(defines.events.on_tick,function(event)
       if obj.type=='sprite' and obj.sprite=='item/iron-plate' then
         assert(not plate,'duplicate cargo icon')
         plate=obj
-      elseif obj.type=='text' or (obj.type=='sprite' and obj.sprite:match('^tg%-beetle%-')) then
-        assert(obj.only_in_alt_mode,'visible route or status overlay')
+      elseif obj.type=='text' then
+        assert(not serpent.line(obj.text):find('tg%-beetle%.'),'obsolete courier caption')
+        assert(obj.only_in_alt_mode,'visible overlay')
+      elseif obj.type=='sprite' and obj.sprite:match('^tg%-beetle%-') then
+        assert(obj.only_in_alt_mode and obj.sprite=='tg-beetle-turn','unexpected route overlay')
       end
     end
     assert(plate and plate.target.entity==(t==525 and src or b),'missing or misplaced plate')
@@ -95,7 +110,7 @@ script.on_event(defines.events.on_tick,function(event)
     local function signal(letter)
       return dst.get_signal({type='virtual',name='signal-'..letter},defines.wire_connector_id.circuit_red)
     end
-    assert(signal('O')==1 and signal('S')==49 and signal('Q')==1 and signal('T')==1,'full dock readout')
+    assert(signal('O')==1 and signal('S')==305 and signal('Q')==1 and signal('T')==1,'full dock readout')
     log('TG_WAIT '..t..' spring='..signal('S')..' waiting='..signal('Q'))
     if not cold and not game.is_multiplayer() then game.connected_players[1].opened=dst end
   end

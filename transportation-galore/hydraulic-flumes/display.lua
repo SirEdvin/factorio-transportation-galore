@@ -1,3 +1,4 @@
+local cfg=require('hydraulic-flumes.settings')
 local view={}
 local prefix='tg-flume-'
 local diode=defines.entity_status_diode
@@ -7,18 +8,20 @@ function view.status(n)
   local reason=n.fault or n.wait or (n.refused and 'refused') or 'flow'
   if reason==n.reason then return end
   n.reason=reason
+  local function direction(d) return text(cfg.directions[d%4+1]) end
   local label=text(reason)
+  if n.role=='channel' or n.role=='sluice' then
+    label={'',label,'   •   ',direction(n.dir)}
+    if n.cfg.service then label={'',label,'   •   ',text(n.cfg.service),': ',direction(cfg.side(n))} end
+    if n.role=='sluice' then label={'',label,' (+) / ',direction(cfg.branch(n)),' (−)'} end
+  end
   if n.span or n.role=='exit' then label=text('reach',label,n.length or 0) end
   n.entity.custom_status={label=label,diode=reason=='flow' and diode.green or n.fault and diode.red or diode.yellow}
   if n.note then n.note.destroy(); n.note=nil end
   if n.warning then n.warning.destroy(); n.warning=nil end
-  if reason=='refused' or n.role=='pump' and n.fault and reason~='off' then
+  if reason=='gate' or reason=='refused' or n.role=='pump' and n.fault and reason~='off' then
     n.warning=rendering.draw_sprite{sprite='utility/warning_icon',surface=n.surface,
-      target={entity=n.entity,offset={0,-.55}},x_scale=.29,y_scale=.29,render_layer='entity-info-icon'}
-  end
-  if reason=='full' or reason=='gate' or reason=='refused' or n.role=='pump' and n.fault then
-    n.note=rendering.draw_text{text=label,surface=n.surface,only_in_alt_mode=true,target={entity=n.entity,offset={0,-1}},
-      color={1,.84,.42},alignment='center',scale=.82,scale_with_zoom=true}
+      target={entity=n.entity,offset={0,-.82}},x_scale=.26,y_scale=.26,render_layer='entity-info-icon'}
   end
 end
 function view.clear(n)
@@ -52,6 +55,7 @@ function view.gate(n,port,still)
 end
 function view.section(n)
   if not n.entity or not n.entity.valid then return end
+  n.group.lifts[n.id]=nil
   view.clear(n)
   local angle=n.corner and n.corner/4
   draw(n,angle and 'elbow-bed' or 'bed','cargo-hatch',nil,angle or 0)
@@ -69,8 +73,11 @@ function view.section(n)
     draw(n,'elbow','higher-object-above',nil,angle)
   else
     local open={[n.dir]=true}
-    if n.role=='sluice' then open[(n.dir+1)%4]=true end
-    for _,a in pairs(n.inputs) do open[(a.dir+(a.outputs[2]==n and 3 or 2))%4]=true end
+    if n.role=='sluice' then open[cfg.branch(n)]=true end
+    for _,a in pairs(n.inputs) do
+      local from=a.outputs[2]==n and cfg.branch(a) or a.dir
+      open[(from+2)%4]=true
+    end
     if not next(n.inputs) then open[(n.dir+2)%4]=true end
     for side=0,3 do
       if not open[side] then draw(n,'rim','higher-object-above',nil,((side+1)%4)/4) end
@@ -78,15 +85,20 @@ function view.section(n)
   end
   local role=n.advanced and 'advanced-pump' or n.role
   local part=n.dir==0 and role or role..'-'..n.dir
-  if n.role=='entrance' or n.role=='exit' then
+  if n.cfg.service then
+    local fitting=n.cfg.service=='pickup' and 'scoop' or 'rollers'
+    local side=cfg.side(n)
+    n.machine=draw(n,side==0 and fitting or fitting..'-'..side,'train-stop-top',0,0)
+  elseif n.role=='entrance' or n.role=='exit' then
     local hood=draw(n,part,'higher-object-above',nil,0)
     if not n.length then hood.color={1,.4,.32,1} end
   elseif n.role~='channel' then
     n.machine=draw(n,part,'train-stop-top',n.role=='pump' and not n.fault and .35 or 0,0)
+    if n.reflected then
+      if n.dir%2==0 then n.machine.x_scale=-1 else n.machine.y_scale=-1 end
+    end
     if n.role=='sluice' then view.gate(n,n.selected or 1,true) end
   end
-  local mark=n.dir%2==1 and 'sluice-vertical' or 'sluice-mark'
-  draw(n,n.role=='sluice' and mark or 'channel-mark','air-entity-info-icon').only_in_alt_mode=true
   view.status(n)
 end
 function view.lift(n)
@@ -134,7 +146,7 @@ function view.boat(n,recheck)
     b.item=item
     if item then
       b.goods=rendering.draw_sprite{sprite='item/'..item,surface=n.surface,target={entity=b.box,offset={0,-.15}},
-        x_scale=.37,y_scale=.37,render_layer='air-object'}
+        x_scale=.46,y_scale=.46,render_layer='air-object'}
     end
   end
   if b.goods then b.goods.visible=b.hull.visible end

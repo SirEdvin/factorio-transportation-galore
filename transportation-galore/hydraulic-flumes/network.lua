@@ -1,5 +1,7 @@
+local cfg=require('hydraulic-flumes.settings')
 local cargo=require('hydraulic-flumes.cargo')
 local view=require('hydraulic-flumes.display')
+local circuit=require('hydraulic-flumes.circuit')
 local net={}
 local dx,dy={[0]=0,1,0,-1},{[0]=-1,0,1,0}
 local volume=4
@@ -72,7 +74,7 @@ local function paths(g,wet)
   end
 end
 local function refresh(g)
-  g.free,g.ready,g.loaders,g.lifts=0,{},{},{}
+  g.free,g.ready,g.lifts,g.afloat,g.capacity=0,{},{},0,0
   for _,n in ipairs(g.nodes) do
     local reason
     if not storage.flumes.enabled then reason='off'
@@ -84,13 +86,14 @@ local function refresh(g)
     elseif not g.power then reason='power'
     elseif not n.wet then reason=g.wrong and 'wrong' or g.pump.mode=='lubricant' and 'dry-lubricant' or 'dry' end
     n.fault,n.wait=reason,nil
+    if n.boat then g.afloat=g.afloat+1 end
+    if n.route then g.capacity=g.capacity+1 end
     if reason and n.boat and storage.flumes.moving[n.boat.id] then
       -- Keep the exact partial edge while the return path or method is disabled.
       storage.flumes.moving[n.boat.id]=nil
       n.boat.paused=game.tick-n.boat.start
     end
     if not reason then
-      if n.role=='loader' then g.loaders[n.id]=n end
       if n.boat then g.ready[n.id]=n else g.free=g.free+1 end
     end
     -- Input slots are relative to the actual sending port, including sluice branches.
@@ -128,6 +131,7 @@ local function component(first)
   end
   if g.pump and not g.conflict then
     local pump=g.pump
+    g.pulse=pump.pulse or 0
     local upgrades=(pump.advanced and 1 or 0)+(pump.mode=='lubricant' and 1 or 0)
     g.period=48/(2+upgrades)
     -- Check on the first even tick at or after a legacy 15-tick payment ends.
@@ -146,6 +150,7 @@ local function component(first)
     end
   end
   refresh(g)
+  circuit.rebuild(g)
 end
 
 -- Collect the old halves of a cut plus possible new neighbours. No world searches.
@@ -192,7 +197,7 @@ function net.rebuild(seed)
     if n.span and not n.length and n.peer then net.discard(n) end
     if n.live and not n.span then
       surface_link(n,n.dir,1)
-      if n.role=='sluice' then surface_link(n,(n.dir+1)%4,2) end
+      if n.role=='sluice' then surface_link(n,cfg.branch(n),2) end
     end
   end
   for _,n in ipairs(queue) do if state.nodes[n.id] and not n.group then component(n) end end

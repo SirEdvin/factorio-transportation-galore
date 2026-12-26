@@ -4,7 +4,7 @@ display.directions = directions
 
 function display.clear(n)
   for _, obj in pairs(n.art) do if obj.valid then obj.destroy() end end
-  n.art = {}
+  n.art, n.status = {}, nil
 end
 
 local function sprite(n, name, offset, mount, flip)
@@ -44,6 +44,8 @@ function display.pose(a, approaching)
     (progress==0 and a.mode=='send' and a.slot.valid_for_read))
   local height = a.high and 3 or 0
   local layer = step>=8 and 'wires-above' or a.high and 'elevated-higher-object' or 'above-inserters'
+  if not art.role then art.role = sprite(a, a.mode, {0,0})
+  elseif art.role.sprite ~= 'tg-postal-'..a.mode then art.role.sprite = 'tg-postal-'..a.mode end
   if not art.hook then
     if a.high then
       art.tower = sprite(a, 'tower', {0,-2})
@@ -82,13 +84,10 @@ function display.pose(a, approaching)
     else art.bag.target = {entity=e, offset=offset} end
   elseif art.bag then art.bag.destroy(); art.bag = nil end
   local status = not storage.postal.enabled and 'off' or not ready and 'track' or progress>0 and 'returning' or a.mode
-  if status ~= a.status or not art.label then
+  if status ~= a.status then
     a.status = status
     local label = {'tg-postal.'..status}
     e.custom_status = {label=label, diode=ready and defines.entity_status_diode.green or defines.entity_status_diode.yellow}
-    if art.label then art.label.destroy() end
-    art.label = rendering.draw_text{surface=e.surface, target={entity=e,offset={0,.42}},
-      text=label, alignment='center', color={1,.9,.65}, scale=.85, only_in_alt_mode=true}
   end
 end
 

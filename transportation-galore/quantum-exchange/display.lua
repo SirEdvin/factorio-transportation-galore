@@ -1,7 +1,6 @@
 local X=require('quantum-exchange.exchange')
 local display={}
 local diode=defines.entity_status_diode
-local symbols={interference='!',fault='×',capacity='×',sync='↻',success='✓',reset='↓',balance='≠',funding='+'}
 local function target(n,x,y) return {entity=n.entity,offset={x,y}} end
 function display.clear(n)
   for _,v in pairs(n.art) do if v.valid then v.destroy() end end
@@ -24,15 +23,9 @@ function display.update(n,status,due)
       render_layer='higher-object-under',animation_speed=0}
     r.shutters=rendering.draw_animation{animation='tg-quantum-shutters',target=target(n,0,-.5625),surface=e.surface,
       render_layer='higher-object-above',animation_speed=0,animation_frame=18}
-    r.digits=rendering.draw_text{text=string.format('%04d',n.cfg.frequency),color={1,.66,.16},surface=e.surface,
-      target=target(n,0,.88),alignment='center',vertical_alignment='middle',scale=1.18,scale_with_zoom=true,forces={e.force},only_in_alt_mode=true}
-    r.symbol=rendering.draw_text{text='',target=target(n,0,-1.99),alignment='center',vertical_alignment='middle',only_in_alt_mode=true,
-      color={1,.94,.65},surface=e.surface,scale=.88,scale_with_zoom=true,forces={e.force}}
     r.bar=rendering.draw_line{from=target(n,-.59,1.18),to=target(n,.59,1.18),width=4,color={.08,.1,.1},surface=e.surface,only_in_alt_mode=true}
     r.fill=rendering.draw_line{from=target(n,-.59,1.18),to=target(n,.59,1.18),width=3,color={.25,.95,1},surface=e.surface,only_in_alt_mode=true}
   end
-  local glyph=symbols[status] or '…'
-  if r.symbol.text~=glyph then r.symbol.text=glyph end
   local charge=math.floor(100*n.bank.energy/X.capacity)
   if charge~=n.charge then
     r.fill.visible=charge>0

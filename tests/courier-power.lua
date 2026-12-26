@@ -47,12 +47,13 @@ script.on_event(defines.events.on_tick,function(event)
     storage.grid.power_production=0;storage.grid.power_usage=0;storage.grid.energy=10000000
     build('substation',-2,3)
     storage.winder=build('tg-beetle-electric',3.5,2.5)
-    storage.rate,storage.size=80000/60,640000
+    storage.rate,storage.size=80000/60,3200000
   end
   if t<15 then return end
   local d=inspect()
   if storage.last then near(d.energy,math.min(storage.size,storage.last+storage.rate)) end
-  near(d.energy+storage.grid.energy,10000000)
+  near(d.energy+storage.grid.energy,t<=1200 and 10000000 or 15000000)
+  if t==1200 then storage.grid.energy=storage.grid.energy+5000000 end
   if cold and not storage.resumed then
     check();assert(t==storage.saved+1 and storage.upgraded)
     log('TG_COLD '..t..' joules='..d.energy..' rate='..d.input_flow_limit)
@@ -68,8 +69,8 @@ script.on_event(defines.events.on_tick,function(event)
     storage.saved=t;game.server_save('tg');log('TG_SAVED '..t..' joules='..d.energy)
   end
   storage.last=d.energy
-  if t==590 then
-    assert(storage.resumed and d.energy==2560000)
+  if t==2550 then
+    assert(storage.resumed and d.energy==12800000)
     log('TG_DELIVERED flywheel '..d.unit_number..' full='..d.energy)
     script.finish_test(true)
   end

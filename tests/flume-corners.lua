@@ -1,4 +1,5 @@
--- Equal 26-step laps. The collector is nine steps away on both routes.
+-- Equal 26-step laps, nine steps from pickup to delivery. A separate gate holds the queue.
+local place=require('flume-scene')
 local check=require('profile')
 local ore,crate='iron-ore','tg-flume-crate'
 local cold
@@ -13,7 +14,7 @@ script.on_init(function()
   log('TG_SCENE_READY')
 end)
 script.on_load(function() cold=storage.saved end)
-local function loop(s,x,y,bent,advanced,fluid,period)
+local function loop(s,x,y,bent,advanced,fluid,period,queued)
   local a={path={},period=period}
   local function at(name,i,j,d)
     return assert(s.create_entity{name=name,position={x+i+.5,y+j+.5},direction=d or 0,force='player',raise_built=true})
@@ -25,15 +26,21 @@ local function loop(s,x,y,bent,advanced,fluid,period)
     while i~=u or j~=v do
       local d=u>i and 4 or u<i and 12 or v>j and 8 or 0
       local step=#a.path
-      local role=step==0 and 'loader' or step==9 and 'collector' or 'channel'
       if i==0 and j==1 then
-        local ghost=assert(s.create_entity{name='entity-ghost',inner_name=advanced and 'tg-flume-advanced-pump' or 'tg-flume-pump',
-          position={x+.5,y+1.5},force='player',tags={tg_flume=fluid}})
-        local _,pump=ghost.revive{raise_revive=true};a.pump=assert(pump)
-      else
-        local e=at('tg-flume-'..role,i,j,d)
-        if role~='channel' then a[role]=e end
-      end
+        a.pump,a.reserve=place(s,'player',x+i,y+j,d,advanced and 'advanced-pump' or 'pump',
+          {mode=fluid,target=queued and 6 or 1})
+      elseif queued and step==9 then
+        local gate=at('tg-flume-sluice',i,j,d)
+        local ctrl=at('constant-combinator',i+2,j)
+        local red=defines.wire_connector_id.circuit_red
+        assert(ctrl.get_wire_connector(red,true).connect_to(gate.get_wire_connector(red,true)))
+        a.signal=ctrl.get_or_create_control_behavior().get_section(1)
+        a.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=-1})
+      elseif step==0 or step==(queued and 10 or 9) then
+        local service=step==0 and 'pickup' or 'delivery'
+        place(s,'player',x+i,y+j,d,'channel',{service=service,side=3})
+        a[service]=at('wooden-chest',i+(d==8 and 1 or 0),j-(d==4 and 1 or 0))
+      else at('tg-flume-channel',i,j,d) end
       a.path[step+1]={x+i+.5,y+j+.5}
       i=i+(u>i and 1 or u<i and -1 or 0);j=j+(v>j and 1 or v<j and -1 or 0)
     end
@@ -60,21 +67,22 @@ local function track(s,a,t,row)
   if not a.box then
     a.box=s.find_entities_filtered{name='tg-flume-float',area=a.area}[1]
     if not a.box then assert(t<190);return end
-    a.launch=t
+    a.launch=t+2*a.period
   end
   local b=a.box
   local elapsed=t-a.launch
+  if elapsed<0 then assert(b.get_item_count(ore)==0);return end
   if elapsed>26*a.period then return end
   local count=elapsed<9*a.period and 48 or 0
-  assert(b.get_item_count(crate)==1 and b.get_item_count(ore)==count and a.collector.get_item_count(ore)==48-count)
+  assert(b.get_item_count(crate)==1 and b.get_item_count(ore)==count and a.delivery.get_item_count(ore)==48-count)
   witness(a,b,2*math.floor(elapsed/2)/a.period)
   if elapsed==9*a.period then a.arrived=t end
   row[#row+1]=string.format('%d:%g:%g:%d',b.unit_number,b.position.x,b.position.y,count)
 end
 local function queue(s,a,t,row)
   local boats=s.find_entities_filtered{name='tg-flume-float',area=a.area}
-  local total=a.loader.get_item_count(ore)+a.collector.get_item_count(ore)
-  assert(#boats+a.loader.get_item_count(crate)==6)
+  local total=a.pickup.get_item_count(ore)+a.delivery.get_item_count(ore)
+  assert(#boats+a.reserve.get_item_count(crate)==6)
   for _,b in pairs(boats) do
     if not a.ids[b.unit_number] then
       a.order[#a.order+1]=b
@@ -86,13 +94,18 @@ local function queue(s,a,t,row)
     assert(b.valid and a.ids[b.unit_number]==i)
     local n=b.get_item_count(ore)
     total=total+n
-    assert(n==(i<=a.collector.get_item_count(ore)/48 and 0 or 48))
+    local loaded=(288-a.pickup.get_item_count(ore))/48
+    local delivered=a.delivery.get_item_count(ore)/48
+    assert(n==(i>delivered and i<=loaded and 48 or 0))
     if t>=810 and t<=900 then witness(a,b,10-i);assert(n==48) end
     -- Crates not yet launched at save time can receive different unit numbers on a new server.
     row[#row+1]=string.format('%d:%g:%g:%d',i,b.position.x,b.position.y,n)
   end
   assert(total==288)
-  if t==900 then assert(#boats==6 and a.collector.remove_item{name='copper-plate',count=800}==800) end
+  if t==900 then
+    assert(#boats==6 and a.delivery.remove_item{name='copper-plate',count=1600}==1600)
+    a.signal.clear_slot(1)
+  end
 end
 script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
@@ -106,17 +119,17 @@ script.on_event(defines.events.on_tick,function(event)
         table.insert(storage.loops,loop(s,bent and 20 or 0,(i-1)*10,bent,i%2==0,i>2 and 'lubricant' or 'water',period))
       end
     end
-    local a=loop(s,0,40,true,false,'water',24)
+    local a=loop(s,0,40,true,false,'water',24,true)
     storage.queue=a;a.order={};a.ids={}
-    assert(a.collector.insert{name='copper-plate',count=800}==800)
+    assert(a.delivery.insert{name='copper-plate',count=1600}==1600)
   end
   if t<150 then return end
   if t==150 then
     for _,a in ipairs(storage.loops) do
-      assert(a.loader.insert{name=crate,count=1}==1 and a.loader.insert{name=ore,count=48}==48)
+      assert(a.reserve.insert{name=crate,count=1}==1 and a.pickup.insert{name=ore,count=48}==48)
     end
     local a=storage.queue
-    assert(a.loader.insert{name=crate,count=6}==6 and a.loader.insert{name=ore,count=288}==288)
+    assert(a.reserve.insert{name=crate,count=6}==6 and a.pickup.insert{name=ore,count=288}==288)
   end
   local row={t}
   for _,a in ipairs(storage.loops) do track(s,a,t,row) end
@@ -134,7 +147,7 @@ script.on_event(defines.events.on_tick,function(event)
       assert(a.launch==b.launch and a.arrived==b.arrived and a.arrived==a.launch+9*a.period)
       log('TG_PAIR '..a.period..' '..a.launch..' '..a.arrived)
     end
-    assert(storage.queue.collector.get_item_count(ore)==288)
+    assert(storage.queue.delivery.get_item_count(ore)==288)
     storage.done=true;log('TG_DELIVERED paired laps and FIFO queue '..tostring(cold))
     if script.test_arg then script.finish_test(true) else game.server_save('tg');log('TG_SAVED') end
   end

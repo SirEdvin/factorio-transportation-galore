@@ -1,7 +1,8 @@
 local net=require('domesticated-cargo-biters.network')
 local cargo=require('domesticated-cargo-biters.custody')
 local plans=require('domesticated-cargo-biters.plans')
-local market={}
+local market={pellet=32000}
+market.full=4*market.pellet
 local feed='tg-biter-feed'
 local function positive(n,letter)
   local wire=defines.wire_connector_id
@@ -30,7 +31,7 @@ function market.nearest(a)
   return best,d
 end
 function market.portions(n,energy)
-  return math.min(math.max(0,math.ceil((12800-energy)/3200)),n.inv.get_item_count(feed))
+  return math.min(math.max(0,math.ceil((market.full-energy)/market.pellet)),n.inv.get_item_count(feed))
 end
 -- Project service along the cached route. An empty delivery target is never a fuel source.
 local function budget(a,b,energy,rate,meals)
@@ -41,7 +42,7 @@ local function budget(a,b,energy,rate,meals)
       local used=meals[a] or 0
       local count=math.min(market.portions(a,energy),a.inv.get_item_count(feed)-used)
       meals[a]=used+count
-      energy=energy+3200*count
+      energy=energy+market.pellet*count
     end
     energy=energy-rate*net.distance(a.point,path.next.point)
     if energy<0 then return end
@@ -192,7 +193,7 @@ local function funded(w,r,first,dry)
   return budget(a,w.home,energy,40,meals)~=nil
 end
 function market.hungry(w)
-  return w.energy<3200 or w.round and not funded(w,w.round,nil,true)
+  return w.energy<market.pellet or w.round and not funded(w,w.round,nil,true)
 end
 function market.service(w)
   local r,n=w.round,w.at
@@ -255,7 +256,7 @@ local function accept(w,r)
   local eat
   if w.energy<=0 or not funded(w,r) then
     eat=market.nearest(w.at)
-    if not eat or w.energy>=12800 or not funded(w,r,eat) then
+    if not eat or w.energy>=market.full or not funded(w,r,eat) then
       for _,j in ipairs(r.jobs) do settle(j,0,true) end
       return false
     end

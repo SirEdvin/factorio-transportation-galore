@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'brigade'))
-part = sys.argv.pop() if sys.argv[-1] in ('beetle','station','crane') else 'all'
+part = sys.argv.pop() if sys.argv[-1] in ('beetle','station','crane','jump','exits') else 'all'
 from model import b, box, drum, pipe, start, render, worn, m, iron, black, steel, copper, yellow, finish, out
 
 # Warm castings, pale rubbed contact edges, small areas of surviving paint.
@@ -39,11 +39,11 @@ def frame(name):
     assert not (out/(name+'.png')).exists(), 'Render to a fresh directory'
     size = 3 if name.startswith('unloader-') else 2
     shift = -.25 if size==3 else 0
-    if name.endswith('-0'):
+    if name.endswith('-0') or name.startswith('roller-'):
         scene.camera.data.ortho_scale = size
         scene.camera.location = (0,-50-shift/m.sqrt(2),50-shift/m.sqrt(2))
         scene.render.resolution_x = scene.render.resolution_y = 64*size
-        b.ops.wm.save_as_mainfile(filepath=str(out / (name[:-2]+'.blend')), compress=True)
+        b.ops.wm.save_as_mainfile(filepath=str(out / ((name if name.startswith('roller-') else name[:-2])+'.blend')), compress=True)
     render(name, size, (0,shift))
 
 
@@ -59,7 +59,7 @@ def pin(x,y,z,r):
     drum(x,y,z+.085,.012,r*.41,iron,sides=6)
 
 
-def scarab(direction, walk=0, fold=0):
+def scarab(direction, walk=0, fold=0, flight=0):
     start('Scarab')
     a = m.pi / 2 * direction
     c, s = m.cos(a), m.sin(a)
@@ -78,6 +78,10 @@ def scarab(direction, walk=0, fold=0):
             hip = p(.18*side, i*.19, z+.04)
             knee = p((.412-.20*stretch+.053*lift)*side, i*.31+.41*stride, z+.145+.065*lift-.11*tuck)
             foot = p((.655-.39*stretch-.158*abs(i))*side, i*(.425-.19*stretch)+stride, .036+.152*lift)
+            if flight:
+                # Pull the feet back under the rim; the basket stays level.
+                knee = p((.49-.08*abs(i))*side,i*.31-.08,z+.23)
+                foot = p((.47-.06*abs(i))*side,i*.32-.21,z+.085)
             pipe(hip,knee,.089,slate,8,top=.061)
             pipe(knee,foot,.067,steel,8,top=.031)
             pipe(knee,tuple(.5*(f+k) for f,k in zip(foot,knee)),.076,iron,8)
@@ -162,11 +166,17 @@ def crane(j):
     frame(f'unloader-{j}')
 
 
-if part!='beetle':
+if part in ('all','jump'):
+    for d in range(4):
+        scarab(d, flight=1)
+        frame(f'jump{d}-0')
+    if part=='jump': sys.exit(0)
+
+if part not in ('beetle','exits'):
     for j in range(24): crane(j)
 if part=='crane': sys.exit(0)
 
-for d in range(0 if part=='station' else 4):
+for d in range(0 if part in ('station','exits') else 4):
     for j in range(16):
         scarab(d,walk=j*m.tau/16)
         frame(f'walk{d}-{j}')
@@ -175,7 +185,7 @@ for d in range(0 if part=='station' else 4):
         frame(f'fold{d}-{j}')
 
 # Flush rotary cam with a slotted tongue pointing out of the detent.
-for d in range(0 if part=='station' else 4):
+for d in range(0 if part in ('station','exits') else 4):
     start('Turn stop')
     a = d*m.pi/2
     def turn(x,y):
@@ -188,11 +198,6 @@ for d in range(0 if part=='station' else 4):
     for sign in (-1,1):
         drum(*turn(.225*sign,-.084),.043,.044,.042,slate,sides=6)
     frame(f'arrow-{d}')
-    start('Departure roller')
-    for side in (-1,1):
-        box((*turn(.147*side,.486),.068),(.08,.16,.115),iron,-a)
-    pipe((*turn(-.132,.525),.09),(*turn(.132,.525),.09),.052,brass)
-    frame(f'roller-{d}')
 
 if part=='beetle': sys.exit(0)
 
@@ -215,6 +220,22 @@ def ram(fixed, rod, r):
     pipe(fixed,mid,r,iron,sides=10)
     drum(*fixed,.06,r,brass,sides=8)
 
+
+# The two cheeks narrow around the last roller on the outgoing edge.
+for d in range(4):
+    start('Tapered departure rollers')
+    a = d*m.pi/2
+    def at(x,y,z):
+        return x*m.cos(a)+y*m.sin(a),y*m.cos(a)-x*m.sin(a),z
+    for y,half,r,metal in ((.365,.244,.056,black),(.447,.176,.041,steel),(.524,.107,.041,cream)):
+        pipe(at(-half,y,.06),at(half,y,.06),r,metal)
+    for hand in (-1,1):
+        box(at(hand*.279,.336,.073),(.141,.157,.126),iron,-a)
+        box(at(hand*.171,.44,.093),(.154,.36,.13),black,hand*.79-a)
+        box(at(hand*.171,.44,.167),(.106,.35,.059),yellow,hand*.79-a)
+        drum(*at(hand*.278,.332,.194),.033,.05,iron,sides=8)
+        drum(*at(hand*.278,.332,.222),.018,.032,cream,sides=6)
+    frame(f'roller-{d}')
 
 for role in ('dock','burner','electric'):
     start(role)
@@ -260,6 +281,8 @@ for role in ('dock','burner','electric'):
                 drum(-.295,.29*i,.11,.33,.079,cream)
                 drum(-.295,.29*i,.44,.066,.059,iron)
     frame(role+'-0')
+
+if part=='exits': sys.exit(0)
 
 for j in range(24):
     a = j*m.tau/24

@@ -8,14 +8,14 @@ function ports.live(n)
 end
 
 local function sends(n, d)
-  if n.mode == 'unload' then return false end
+  if n.cfg.drop or n.mode == 'unload' then return false end
   if n.mode == 'split' then return (d - n.entity.direction) % 8 == 4 end
   return d == n.entity.direction
 end
 
 local function accepts(n, d)
   local relative = (d - n.entity.direction) % 16
-  if n.mode == 'arm' then return relative ~= 0 end
+  if n.mode == 'arm' then return not n.cfg.pick and relative ~= 0 end
   if n.mode == 'merge' then return relative == 4 or relative == 12 end
   return n.mode ~= 'load' and relative == 8
 end

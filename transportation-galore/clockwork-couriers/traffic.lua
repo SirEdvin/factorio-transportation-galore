@@ -96,7 +96,7 @@ local function service(b,elapsed)
   if n.winder and cfg.mode(n)=='collect' and not b.slot.valid_for_read then
     b.timer,b.action=nil,nil
     display.tool(n)
-    if drive.collect(n,b) then
+    if drive.collect(n.inv,b) then
       traffic.remove(b)
       b.entity.destroy()
     else stop(b,'reserve-full') end
@@ -175,9 +175,9 @@ end
 
 -- Check the swept footprint, including new obstacles during a leg. Native
 -- car collision layers include ground trains and players but not belts.
-local function clear(b,x,y)
+local function clear(b,x,y,landing)
   local e=b.entity
-  local s,p=e.surface,e.position
+  local s,p=e.surface,landing and {x=x,y=y} or e.position
   local l,r=math.min(x,p.x)-.29,math.max(x,p.x)+.29
   local t,u=math.min(y,p.y)-.29,math.max(y,p.y)+.29
   for tx=math.floor(l),math.floor(r) do for ty=math.floor(t),math.floor(u) do
@@ -189,13 +189,19 @@ local function clear(b,x,y)
   return true
 end
 local function open(e,x,y)
-  return e.surface.can_place_entity{name='tg-beetle',position={x+.5,y+.5},force=e.force,
+  return not e.surface.get_tile(x,y).collides_with('player') and
+    e.surface.can_place_entity{name='tg-beetle',position={x+.5,y+.5},force=e.force,
     build_check_type=defines.build_check_type.manual}
 end
 
 local function admit(b,x,y,ticket)
   undock(b)
   b.ready,b.to,b.progress=nil,key(x,y),0
+  local span=math.abs(x-b.x)+math.abs(y-b.y)
+  if span>1 then
+    b.joules=b.joules-span*10000
+    b.flight={x=x,y=y,ticks=span*10,plate=instruction(b,b.to)}
+  end
   b.interrupted=b.dir
   b.grid.owners[b.to]=b
   b.leaving,b.ticket=b.ticket,ticket
@@ -203,59 +209,82 @@ local function admit(b,x,y,ticket)
   if b.after then b.grid.owners[b.after]=b end
   b.entity.orientation=b.dir/4
   wake(b)
+  if b.flight and b.state=='moving' then display.beetle(b) end
   state(b,'moving')
 end
 
--- Inspect four adjacent approach tiles, not a global fleet or route graph.
-local function crossing(n)
+-- Only jump over a continuous row of buildings, never a queue or a route instruction.
+local function building(b,x,y)
+  local s=b.entity.surface
+  if b.grid.plates[key(x,y)] or s.get_tile(x,y).collides_with('player') then return false end
+  local found=false
+  for _,v in pairs(s.find_entities_filtered{area={{x+.21,y+.21},{x+.79,y+.79}},collision_mask={'player','train','car'}}) do
+    if v.type~='entity-ghost' then
+      if not v.has_flag('player-creation') or v.type=='car' or v.type=='gate' or v.train then return false end
+      found=true
+    end
+  end
+  return found
+end
+
+-- Collect both walking and flying approaches before awarding the landing and exit.
+local function crossing(n,offers)
   local grid=n.grid
+  local winner=grid.owners[n.key]
   for turn=1,4 do
     local d=(n.last+turn)%4
-    local x,y=ahead(n.x,n.y,(d+2)%4)
-    local b=grid.owners[key(x,y)]
-    if b and (not grid.owners[n.key] or grid.owners[n.key]==b) and b.x==x and b.y==y
-        and b.ready and live(b) and b.dir==d and b.entity.force==n.entity.force then
-      local out,group=cfg.select(n,b)
-      if not out then
-        if group=='unmatched' then collapse(b,group) else stop(b,'gate') end
+    local b=offers[d]
+    if b and b.ready then
+      if winner and winner~=b then stop(b,'traffic',winner)
       else
-        local ex,ey=ahead(n.x,n.y,out)
-        local exit=key(ex,ey)
-        local owner=grid.owners[exit]
-        if owner==b or (not owner and open(n.entity,ex,ey)) then
-          admit(b,n.x,n.y,{plate=n,dir=out,incoming=d,group=group,exit=exit})
-          return
+        local out,group=cfg.select(n,b)
+        if not out then
+          if group=='unmatched' then collapse(b,group) else stop(b,'gate') end
+        else
+          local ex,ey=ahead(n.x,n.y,out)
+          local exit=key(ex,ey)
+          local owner=grid.owners[exit]
+          if owner==b or (not owner and open(n.entity,ex,ey)) then
+            admit(b,n.x,n.y,{plate=n,dir=out,incoming=d,group=group,exit=exit})
+            winner=b
+          else stop(b,'exit') end
         end
-        stop(b,'exit')
       end
     end
   end
 end
 
-local function depart(b)
-  local x,y=ahead(b.x,b.y,b.dir)
-  local k=key(x,y)
-  local owner=b.grid.owners[k]
-  if owner and owner~=b then
-    if owner.ready and owner.key==k and owner.dir==(b.dir+2)%4 and live(owner) then
-      collapse(owner,'head-on'); collapse(b,'head-on')
-    else stop(b,'traffic',owner) end
-    return
+local function depart(b,requests)
+  local x,y=b.x,b.y
+  for span=1,6 do
+    x,y=ahead(x,y,b.dir)
+    local k=key(x,y)
+    local owner=b.grid.owners[k]
+    if owner and owner~=b then
+      if span==1 and owner.ready and owner.key==k and owner.dir==(b.dir+2)%4 and live(owner) then
+        collapse(owner,'head-on'); collapse(b,'head-on')
+      else stop(b,'traffic',owner) end
+      return
+    end
+    if open(b.entity,x,y) then
+      if span>1 and b.joules<span*10000 then collapse(b,'exhausted'); return end
+      local n=instruction(b,k)
+      if n and n.role=='junction' then
+        requests[n]=requests[n] or {}
+        requests[n][b.dir]=b
+      else admit(b,x,y) end
+      return
+    end
+    if b.ticket or not building(b,x,y) then break end
   end
-  local n=instruction(b,k)
-  if n and n.role=='junction' then
-    crossing(n)
-    local winner=b.grid.owners[k]
-    if b.ready and winner and winner~=b then stop(b,'traffic',winner) end
-  elseif not open(b.entity,x,y) then collapse(b,'blocked')
-  else admit(b,x,y) end
+  collapse(b,'blocked')
 end
 
 local function arrive(b,x,y)
   local previous=b.key
   b.x,b.y,b.key,b.progress,b.to=x,y,b.to,nil,nil
   if previous~=b.after then release(b,previous) end
-  b.joules=b.joules-5000
+  if b.flight then b.flight=nil else b.joules=b.joules-5000 end
   local ticket=b.leaving
   if ticket and ticket.plate.entity.valid then
     local n=ticket.plate
@@ -270,6 +299,46 @@ local function arrive(b,x,y)
   if b.joules<5000 then collapse(b,'exhausted'); return end
   b.ready=true
   display.beetle(b)
+end
+
+local function cancel_flight(b)
+  local e=b.entity
+  display.flight(b,nil)
+  b.flight,b.progress=nil,0
+  if open(e,b.x,b.y) and e.teleport({b.x+.5,b.y+.5},nil,false,false) then
+    assert(b.box.teleport(e.position,nil,false,false))
+    collapse(b,'blocked')
+    return
+  end
+  -- A building can occupy the launch site too. Use the existing retryable spill.
+  local box=cargo.helper(e,'salvage')
+  assert(drive.collect(box.get_inventory(defines.inventory.chest),b))
+  traffic.remove(b)
+  cargo.remove(b)
+  e.destroy()
+  cargo.drop(box)
+end
+
+local function fly(b)
+  local f=b.flight
+  local t=b.progress+1
+  local u=t/f.ticks
+  if t==f.ticks then
+    local n=instruction(b,b.to)
+    if not clear(b,f.x+.5,f.y+.5,true) or n~=f.plate then cancel_flight(b); return end
+    if b.ticket then
+      local x,y=ahead(f.x,f.y,b.ticket.dir)
+      if b.grid.owners[b.after]~=b or not open(b.entity,x,y) then cancel_flight(b); return end
+    end
+  end
+  local p={b.x+.5+u*(f.x-b.x),b.y+.5+u*(f.y-b.y)}
+  if not b.entity.teleport(p,nil,false,false) then cancel_flight(b); return end
+  assert(b.box.teleport(b.entity.position,nil,false,false))
+  b.progress=t
+  if t==f.ticks then
+    display.flight(b,nil)
+    arrive(b,f.x,f.y)
+  else display.flight(b,u) end
 end
 
 local function step(b)
@@ -299,7 +368,7 @@ function traffic.wind(b)
   end
   if b.state=='moving' or b.action or b.service then return end
   display.alert(b,true)
-  b.target=320000*cfg.factor(b.entity.force,'range')
+  b.target=cfg.spring(b.entity.force)
   b.rising,b.cause,b.ready,b.action,b.timer=b.cause~=nil,nil,nil,'hand',0
   wake(b)
   state(b,'working')
@@ -332,10 +401,11 @@ end
 
 function traffic.tick()
   local c=storage.couriers
-  -- Two phases: select against the same set of waiting approaches, then move.
+  local requests={}
   for _,b in pairs(c.active) do
-    if live(b) and b.ready then depart(b) end
+    if live(b) and b.ready then depart(b,requests) end
   end
+  for n,offers in pairs(requests) do crossing(n,offers) end
   for _,b in pairs(c.active) do
     if not live(b) then c.active[b.id]=nil
     elseif b.cause then
@@ -343,6 +413,7 @@ function traffic.tick()
       b.art.body.animation_frame=b.pose
       if b.pose==7 then c.active[b.id]=nil end
     elseif b.action=='hand' then crank(b)
+    elseif b.flight then fly(b)
     elseif b.to then step(b)
     elseif b.service then service(b,true) end
   end
@@ -365,7 +436,7 @@ function traffic.relocate(b,locate,event)
   local grid=storage.couriers.grids[e.surface.index]
   local x,y=math.floor(e.position.x),math.floor(e.position.y)
   local other=grid and grid.owners[key(x,y)]
-  if b.box.surface~=e.surface or other and other~=b then
+  if b.flight or b.box.surface~=e.surface or other and other~=b then
     assert(e.teleport(event.old_position,event.old_surface_index,false,false))
     return
   end

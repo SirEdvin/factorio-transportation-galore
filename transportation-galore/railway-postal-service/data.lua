@@ -44,7 +44,7 @@ end
 data:extend{tech, {type='shortcut',name='tg-postal-manager',action='lua',icon=art..'wagon.png',icon_size=64,
   small_icon=art..'wagon.png',small_icon_size=64}}
 data:extend{{type='sprite',name='tg-postal-tower-shadow',filename=art..'tower-shadow.png',size=192}}
-for name, size in pairs{rack=320,bag=128,stowed=128,tower=384} do
+for name, size in pairs{rack=320,send=128,receive=128,bag=128,stowed=128,tower=384} do
   data:extend{{type='sprite',name='tg-postal-'..name,filename=art..name..'.png',size=size,scale=.5}}
 end
 for d in ('nesw'):gmatch('.') do

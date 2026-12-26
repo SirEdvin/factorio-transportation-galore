@@ -58,24 +58,13 @@ for i in range(4):
     reach = reach.rotate(90)
 save(reach, 'reach')
 
-for direction in [prefix+d for prefix in ('', 'long-') for d in sys.argv[2]]:
-    for full in (False, True):
-        frames = []
-        for f in [*range(19), 18, 18, 18, 17, 16, 15]:
-            key = direction[:-1]+('back-' if len(frames) >= 20 else '')+direction[-1]+str(f)
-            image = read(key)
-            if full:
-                image.alpha_composite(read('load-'+key))
-            frame = shadow(image, 44, 18)
-            pad = (frame.width-384)//2
-            if direction[-1] in 'ew':
-                frame = frame.crop((0, pad, frame.width, pad+384))
-            else:
-                frame = frame.crop((pad, 0, pad+384, frame.height))
-            x, y, right, bottom = frame.getbbox()
-            assert x and y and right < frame.width and bottom < frame.height, (key, frame.getbbox())
-            frames.append(frame)
-        save(sheet(frames, 5), direction+('-full' if full else '-empty'))
+for name in ('heel', 'jib', 'knuckle', 'bail', 'bundle', 'ladle0', 'ladle1', 'ladle2', 'ladle3', 'liquid', 'glint', 'jet'):
+    im = read(name)
+    im.save(assets / ('reach-'+name+'.png'))
+    if name in ('heel', 'jib', 'ladle0'):
+        shade = Image.new('RGBA', im.size)
+        shade.putalpha(im.getchannel('A').filter(ImageFilter.GaussianBlur(2)).point(lambda a: a*.37))
+        shade.save(assets / ('reach-shade-'+name+'.png'))
 
 if '--audio' not in sys.argv:
     sys.exit(0)

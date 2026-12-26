@@ -74,7 +74,7 @@ local function station(v,c,wired)
   if n.winder then
     v.mode=list(frame,wired and cfg.modes or {'wind','deploy','collect'},c.mode)
     if wired then label(frame,'commands') end
-    frame.add{type='label',caption=text('energy',n.kj,2*n.spring/1000)}
+    v.energy=frame.add{type='label',caption=text('energy',n.kj,2*n.spring/1000)}
   else
     line=row(frame)
     label(line,'filter')

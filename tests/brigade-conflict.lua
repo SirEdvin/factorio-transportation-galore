@@ -22,12 +22,16 @@ local function inspect(phase, expected)
   for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
     if o.type=='text' then
       assert(o.only_in_alt_mode, phase..' floating text')
-      if o.text[1]=='tg-brigade.conflict' then labels=labels+1 end
+      assert(not string.find(serpent.line(o.text),'tg%-brigade%.'),phase..' obsolete caption')
+    elseif o.type=='sprite' and o.sprite=='utility/warning_icon' then
+      assert(o.only_in_alt_mode and o.target.entity==storage.arm,phase..' misplaced warning')
+      labels=labels+1
     end
   end
   assert(labels==expected, phase..' labels='..labels)
   if storage.arm.valid then
-    assert(storage.arm.custom_status.label[1]==(expected==1 and 'tg-brigade.conflict' or 'tg-brigade.arm'))
+    local state=expected==1 and 'conflict' or phase=='resumed' and 'blocked' or 'arm'
+    assert(storage.arm.custom_status.label[1]=='tg-brigade.'..state,serpent.line(storage.arm.custom_status))
   end
   if #game.players==1 then
     local player=game.players[1]
@@ -64,6 +68,13 @@ script.on_event(defines.events.on_tick,function(event)
   elseif t==190 then
     assert(storage.bucket.get_item_count()==0)
     for _,pos in ipairs{{4,4},{10,10}} do assert(game.surfaces[1].find_entity('tg-brigade-bucket',pos).get_item_count()==30) end
+    if script.active_mods['transportation-galore']=='0.1.1' then
+      local old=0
+      for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
+        if o.type=='text' and o.text[1]=='tg-brigade.conflict' then old=old+1 end
+      end
+      assert(old==1);log('TG_LEGACY_CAPTION '..old)
+    end
     storage.saved=true
     game.server_save('tg')
     log('TG_SAVED conflict both=30')

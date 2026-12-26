@@ -10,9 +10,10 @@ local function price(f)
     local crafts=math.ceil(count/recipe.products[1].amount)
     for _,v in pairs(recipe.ingredients) do buy(v.name,crafts*v.amount) end
   end
-  buy(pump,1);buy('tg-flume-loader',1);buy('tg-flume-collector',1)
+  assert(not f.recipes['tg-flume-loader'] and not f.recipes['tg-flume-collector'])
+  buy(pump,1)
   local machines=bill['iron-plate']
-  buy('tg-flume-channel',205);buy('tg-flume-crate',52);buy('pipe',5);buy('offshore-pump',1)
+  buy('tg-flume-channel',207);buy('tg-flume-crate',52);buy('pipe',5);buy('offshore-pump',1)
   assert(bill['iron-plate']==345 and machines>345/2 and bill['copper-plate']==18 and bill.wood==26,serpent.line(bill))
   local parts={}
   for _,v in pairs(f.recipes[advanced].ingredients) do parts[v.name]=v.amount end

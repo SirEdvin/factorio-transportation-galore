@@ -19,13 +19,16 @@ script.on_load(function() cold=storage.saved end)
 local function make(name,x,y,d)
   return assert(game.surfaces[1].create_entity{name=name,position={x+.5,y+.5},direction=d or 0,force='player',raise_built=true})
 end
-local function tile(x,y,d,role) return make('tg-flume-'..(role or 'channel'),x,y,d) end
+local place=require('flume-scene')
+local function tile(x,y,d,role,settings) return place(game.surfaces[1],'player',x,y,d,role,settings) end
 local function loop(x)
   local line={}
   for i=0,8 do
-    local n=tile(x+i,-2,i==8 and 8 or 4,i==2 and 'loader' or i==7 and 'collector' or i==4 and 'sluice' or nil)
+    local service=i==2 and 'pickup' or i==7 and 'delivery' or nil
+    local n=tile(x+i,-2,i==8 and 8 or 4,i==4 and 'sluice' or nil,service and {service=service,side=3})
     if i==4 then line.gate=n end
-    if i==2 then line.src=n elseif i==7 then line.dst=n elseif i==6 then line.cut=n end
+    if service then line[i==2 and 'src' or 'dst']=make('steel-chest',x+i,-3) end
+    if i==6 then line.cut=n end
     if i~=4 and i~=5 then tile(x+i,2,i==0 and 0 or 12,i==6 and 'entrance' or i==3 and 'exit' or nil) end
   end
   for y=-1,1 do
@@ -65,6 +68,14 @@ local function setup(s)
   storage.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=-1})
 end
 local function status(e,name) assert(e.custom_status.label[1]=='tg-flume.'..name,serpent.line(e.custom_status)) end
+local function warning(e,expected)
+  local count=0
+  for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
+    if o.type=='text' then assert(not serpent.line(o.text):find('tg%-flume%.'),'obsolete flume caption') end
+    if o.type=='sprite' and o.sprite=='utility/warning_icon' and o.target.entity==e then count=count+1 end
+  end
+  assert(count==expected,serpent.line{e.name,e.custom_status,count})
+end
 script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
   if t<2 or storage.done then return end
@@ -72,20 +83,22 @@ script.on_event(defines.events.on_tick,function(event)
   local a,other=storage.a,storage.other
   if t==150 then
     status(a.pump,'flow');status(other.pump,'flow');status(storage.b,'dry-lubricant')
+    local reach=s.find_entity('tg-flume-entrance',{6.5,2.5}).custom_status.label
+    assert(reach[1]=='tg-flume.reach' and tonumber(reach[3])==3,serpent.line(reach))
     assert(a.pipe.get_fluid_segment_fluid(1).amount==20)
     assert(a.cut.destroy{raise_destroy=true});status(a.pump,'open')
     tile(6,-2,4)
     assert(a.pump.destroy{raise_destroy=true})
-    a.pump=tile(0,0,0,'advanced-pump')
+    a.pump,a.reserve=tile(0,0,0,'advanced-pump',{target=1})
   elseif t==270 then
     status(a.pump,'flow')
     assert(a.pipe.get_fluid_segment_fluid(1).amount==12)
-    assert(a.src.insert{name=ore,count=30}==30 and a.src.insert{name=crate,count=1}==1)
+    assert(a.src.insert{name=ore,count=30}==30 and a.reserve.insert{name=crate,count=1}==1)
   end
   if t<=270 then return end
   local b=s.find_entities_filtered{name='tg-flume-float'}[1]
   if not b then assert(t<340);return end
-  assert(b.get_item_count(crate)==1 and b.get_item_count(ore)+a.dst.get_item_count(ore)==30)
+  assert(b.get_item_count(crate)==1 and a.src.get_item_count(ore)+b.get_item_count(ore)+a.dst.get_item_count(ore)==30)
   status(other.pump,'flow');assert(other.pipe.get_fluid_segment_fluid(1).amount==20)
   if not storage.boat and b.position.x>2.65 and b.position.x<3.4 then
     storage.boat,storage.x=b,b.position.x
@@ -107,6 +120,7 @@ script.on_event(defines.events.on_tick,function(event)
         log('TG_SAVED '..t)
       elseif cold then
         check();assert(t==storage.saved+1);status(a.pump,'wrong')
+        warning(a.pump,1)
         assert(a.pipe.remove_fluid_segment_fluid(1,12).amount==12)
         assert(a.pipe.add_fluid_segment_fluid(1,{name='lubricant',amount=110})==110)
         storage.refilled=t;log('TG_COLD '..t..' x='..storage.x)
@@ -114,12 +128,14 @@ script.on_event(defines.events.on_tick,function(event)
         -- Client autosaves are queued. Record the last simulated tick, not the request.
         storage.saved=t
       end
-    elseif not storage.release and a.gate.custom_status.label[1]=='tg-flume.gate' then
+    elseif not storage.release and a.gate.custom_status.label[2][2][1]=='tg-flume.gate' then
       assert(b.position.x==4.5 and b.get_item_count(ore)==30)
+      warning(a.gate,1);warning(a.pump,0)
       storage.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=1})
       storage.release=t;log('TG_GATE '..t)
     elseif a.dst.get_item_count(ore)==30 then
       assert(storage.release and t>storage.release)
+      warning(a.gate,0)
       assert(a.pipe.get_fluid_segment_fluid(1).amount==14);status(a.pump,'flow')
       assert(other.src.get_item_count(crate)==0 and other.src.get_item_count(ore)==0)
       storage.done=true;log('TG_DELIVERED loaded changeover');script.finish_test(true)

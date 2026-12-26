@@ -1,4 +1,6 @@
+local contact = require('mechanical-bucket-brigade.contact')
 local cargo = {}
+function cargo.loaded(n) return n.fluid ~= nil or n.slot.valid_for_read end
 local chest = defines.inventory.chest
 
 function cargo.helper(owner, kind)
@@ -6,21 +8,6 @@ function cargo.helper(owner, kind)
     position = owner.position, force = owner.force, create_build_effect_smoke = false})
   e.operable, e.destructible, e.minable_flag = false, false, false
   return e
-end
-
-function cargo.load(n)
-  local slot = n.slot
-  for i = 1, #n.buffer do
-    local stack = n.buffer[i]
-    if stack.valid_for_read and (not slot.valid_for_read or
-        (slot.name == stack.name and slot.quality == stack.quality)) then
-      local limit = math.min(30, stack.prototype.stack_size)
-      local amount = limit - (slot.valid_for_read and slot.count or 0)
-      -- Native transfer also checks metadata and computes merged freshness.
-      slot.transfer_stack(stack, math.min(stack.count, amount))
-      if not slot.valid_for_read or slot.count >= limit then break end
-    end
-  end
 end
 
 -- One whole real stack per drop. A refusal leaves the native slot and spoil clock intact.
@@ -54,6 +41,7 @@ local function recover(bucket, buffer)
 end
 
 function cargo.remove(n, buffer)
+  if n.fluid then contact.strand(n) end
   if n.drive.valid then n.drive.destroy() end
   if n.bucket.valid then recover(n.bucket, buffer) end
   -- Mining already collects the public chest. Rescue its contents before death/script removal.

@@ -1,5 +1,6 @@
 """Run a fixture in isolation and cold-load against the unchanged player package."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -14,7 +15,7 @@ VERSION = '2.1.25'
 EXPANSIONS = ('quality', 'elevated-rails', 'recycler', 'space-age')
 
 
-def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
+def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=None):
     case = root / mode
     mods = case / 'mods'
     probe = mods / 'tg-smoke_0.0.1'
@@ -24,7 +25,18 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
     changeover = fixture.resolve() == ROOT / 'tests/flume-changeover.lua'
     if demo and changeover:
         warm_setup = None
-    if warm_setup:
+    benchmark = fixture.name == 'transport-benchmark.lua'
+    if benchmark and (not legacy or demo or direct_ticks):
+        raise ValueError('Benchmark requires --legacy DIR and headless mode without --direct-ticks')
+    if legacy:
+        # Keep the original ZIP and saves immutable; load only the built candidate.
+        assert (benchmark or fixture.name in ('flume-migration.lua', 'courier-upgrade.lua', 'biter-upgrade.lua', 'brigade-conflict.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua')) and INFO['version'] != '0.1.1'
+        old = legacy / mode
+        source = old / 'mods' / 'transportation-galore_0.1.1.zip'
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == (
+            '6761e9fdb6cfb4c1036c01b990401c407c9a2ffb9886802567ff1cab9e7c41e6')
+        shutil.copyfile(archive, mods / archive.name)
+    elif warm_setup:
         # A playerless server cannot click. Instrument only the disposable warm copy.
         with ZipFile(archive) as package:
             package.extractall(mods)
@@ -36,12 +48,20 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
     else:
         shutil.copyfile(archive, mods / archive.name)
     shutil.copyfile(fixture, probe / 'control.lua')
+    if fixture.name.startswith('flume'):
+        shutil.copyfile(ROOT / 'tests/flume-scene.lua', probe / 'flume-scene.lua')
     if fixture.name.startswith('biter-'):
         shutil.copyfile(ROOT / 'tests/biter-scene.lua', probe / 'biter-scene.lua')
-    if fixture.name.startswith('courier-'):
+    if benchmark or fixture.name.startswith('courier-'):
         shutil.copyfile(ROOT / 'tests/courier-scene.lua', probe / 'courier-scene.lua')
     if fixture.name == 'courier-service.lua':
         shutil.copyfile(ROOT / 'tests/courier-fuel.lua', probe / 'data.lua')
+    if fixture.name.startswith('brigade-'):
+        shutil.copyfile(ROOT / 'tests/brigade-scene.lua', probe / 'brigade-scene.lua')
+    if fixture.name in ('brigade-direct.lua', 'brigade-sort.lua'):
+        shutil.copyfile(ROOT / 'tests/brigade-fluid-data.lua', probe / 'data.lua')
+    if fixture.name in ('flume-pump.lua', 'brigade-fluid.lua'):
+        shutil.copyfile(fixture.with_name(fixture.stem + '-data.lua'), probe / 'data.lua')
     (probe / 'info.json').write_text(json.dumps(dict(name='tg-smoke', title='TG smoke',
         author='TG', version='0.0.1', factorio_version=INFO['factorio_version'],
         dependencies=[INFO['name']])))
@@ -71,12 +91,12 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
     cold = case / 'saves/tg.zip'
     cold.parent.mkdir()
 
-    def phase(name, args, marker):
+    def phase(name, args, marker, expected=1):
         log = case / f'{name}.log'
         with log.open('wb') as out, subprocess.Popen(cmd + args, cwd=case, stdin=subprocess.PIPE,
                 stdout=out, stderr=subprocess.STDOUT) as proc:
             try:
-                if name == 'warm':
+                if '--start-server' in args:
                     # --test-save does not write autosaves. Capture a real server snapshot.
                     deadline = time.monotonic() + 35
                     while proc.poll() is None and not is_zipfile(cold) and time.monotonic() < deadline:
@@ -91,7 +111,7 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
                 if proc.poll() is None:
                     proc.kill()
         text = log.read_text(errors='replace')
-        if (proc.returncode or text.count(marker) != 1 or 'Goodbye' not in text or ' Error ' in text
+        if (proc.returncode or text.count(marker) != expected or 'Goodbye' not in text or ' Error ' in text
                 or ('--test-save' in args and 'Test passed at tick' not in text)
                 or f'Write data path: {case}' not in text):
             raise RuntimeError(f'{log} exit={proc.returncode} expected {marker}\n{text[-1800:]}')
@@ -99,6 +119,92 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
         return text
 
     scene = case / 'scene.zip'
+
+    def snapshot(label='warm'):
+        server = case / 'server.json'
+        settings = json.loads((engine / 'data/server-settings.example.json').read_text())
+        settings.update(name='TG smoke', auto_pause=False, visibility=dict(public=False, lan=False),
+                        require_user_verification=False)
+        server.write_text(json.dumps(settings))
+        return phase(label, ['--start-server', scene, '--bind', '127.0.0.1:0',
+                              '--server-settings', server], 'TG_SAVED')
+    def startup(method, value):
+        (probe / 'settings-final-fixes.lua').write_text(
+            f"local s=data.raw['bool-setting']['tg-enable-{method}'];s.hidden=true;s.forced_value={str(value).lower()}")
+
+    if benchmark:
+        profile = probe / 'profile.lua'
+        current = profile.read_text()
+        methods = ('mechanical-bucket-brigade', 'railway-postal-service', 'clockwork-couriers',
+                   'cargo-biters', 'hydraulic-flumes', 'magnetic-freight-rails', 'quantum-exchange-chambers')
+        for state in ['disabled', 'empty', 'idle', 'active', *('off-' + m for m in methods)]:
+            (probe / 'case.lua').write_text(f"return '{state}'")
+            (probe / 'settings-final-fixes.lua').write_text('\n'.join(
+                f"do local s=data.raw['bool-setting']['tg-enable-{m}'];s.hidden=true;"
+                f"s.forced_value={str(state not in ('disabled', 'off-' + m)).lower()} end" for m in methods))
+            for package in (source, archive):
+                version = package.stem.split('_')[-1]
+                label = f'{version}-{state}'
+                profile.write_text(current.replace(INFO['version'], version))
+                (mods / (archive if package == source else source).name).unlink()
+                shutil.copyfile(package, mods / package.name)
+                scene = case / f'{label}.zip'
+                phase(label + '-map', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+                text = phase(label, ['--benchmark', scene, '--benchmark-ticks', '9001',
+                                    '--benchmark-runs', '3', '--benchmark-verbose', 'wholeUpdate'],
+                             'TG_BENCH_OK', expected=3)
+                samples = [line.split(',') for line in text.splitlines() if line.startswith('t') and line[1:2].isdigit()]
+                assert [row[0] for row in samples] == [f't{i}' for i in range(9001)] * 3
+                times = [sum(int(row[1]) for row in samples[i+3001:i+9001]) / 6000 / 1e6
+                         for i in range(0, len(samples), 9001)]
+                print(mode, label, 'ms/tick', *times, flush=True)
+        return
+
+    if legacy and fixture.name in ('courier-upgrade.lua', 'biter-upgrade.lua', 'brigade-conflict.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua'):
+        # Generate live work on the actual old player ZIP, not the candidate.
+        (mods / archive.name).unlink()
+        shutil.copyfile(source, mods / source.name)
+        profile = probe / 'profile.lua'
+        current = profile.read_text()
+        profile.write_text(current.replace(INFO['version'], '0.1.1'))
+        phase('create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+        snapshot()
+        (mods / source.name).unlink()
+        shutil.copyfile(archive, mods / archive.name)
+        profile.write_text(current)
+        if fixture.name != 'biter-upgrade.lua':
+            ticks = '500' if fixture.name == 'courier-upgrade.lua' else '800'
+            phase('upgrade', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
+            return
+        original = cold.rename(cold.with_name('legacy.zip'))
+        for enabled in (True, False):
+            scene = case / 'upgrade-input.zip'
+            shutil.copyfile(original, scene)
+            startup('cargo-biters', enabled)
+            snapshot('upgrade' if enabled else 'disable')
+            for name in (('active',) if enabled else ('disabled', 'resumed')):
+                startup('cargo-biters', name != 'disabled')
+                phase(name, ['--test-save', cold, '--test-arg', name, '--test-ticks', '5000'], 'TG_DELIVERED')
+            cold.rename(cold.with_name('active.zip' if enabled else 'disabled.zip'))
+        return
+    if legacy:
+        shutil.copyfile(old / 'saves/tg.zip', scene)
+        if demo:
+            print('Press Ctrl+Z after TG_UNDO_READY. Close after delivery.', flush=True)
+            phase('demo', ['--load-game', scene, '--disable-audio', '--window-size', '1280x720'], 'TG_DELIVERED')
+            assert (case / 'script-output/undo.png').is_file()
+            return
+        def verify(name, save):
+            phase(name, ['--test-save', save, '--test-arg', name, '--test-ticks', '180'], 'TG_DELIVERED')
+        verify('enabled', scene)
+        startup('hydraulic-flumes', False)
+        snapshot()
+        with ZipFile(cold) as save:
+            assert save.testzip() is None
+        verify('disabled', cold)
+        startup('hydraulic-flumes', True)
+        verify('resumed', cold)
+        return
     phase('create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
     if direct_ticks is not None:
         phase('cold', ['--test-save', scene, '--test-arg', mode, '--test-ticks', str(direct_ticks)], 'TG_DELIVERED')
@@ -123,14 +229,25 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
         if not list((case / 'script-output').glob('*.png')):
             raise RuntimeError('No graphical frames')
         return
-    server = case / 'server.json'
-    settings = json.loads((engine / 'data/server-settings.example.json').read_text())
-    settings.update(name='TG smoke', auto_pause=False, visibility=dict(public=False, lan=False),
-                    require_user_verification=False)
-    server.write_text(json.dumps(settings))
-    warm = phase('warm', ['--start-server', scene, '--bind', '127.0.0.1:0',
-                          '--server-settings', server], 'TG_SAVED')
-    checkpoints = {ROOT / 'tests/magnetic.lua': (('send', 'coast', 'catch'), '800'),
+    warm = snapshot()
+    if fixture.name in ('brigade-fluid.lua', 'brigade-recovery.lua', 'courier-recovery.lua'):
+        method = 'clockwork-couriers' if fixture.name == 'courier-recovery.lua' else 'mechanical-bucket-brigade'
+        with ZipFile(cold) as save:
+            assert save.testzip() is None
+        original = cold.rename(cold.with_name('active.zip'))
+        scene = case / 'disable-input.zip'
+        shutil.copyfile(original, scene)
+        startup(method, False)
+        snapshot('disable')
+        with ZipFile(cold) as save:
+            assert save.testzip() is None
+        for name in ('disabled', 'resumed'):
+            startup(method, name == 'resumed')
+            phase(name, ['--test-save', cold, '--test-arg', name, '--test-ticks', '120'], 'TG_DELIVERED')
+        return
+    checkpoints = {ROOT / 'tests/courier-jump.lua': (('flight',), '400'),
+                   ROOT / 'tests/brigade-direct.lua': (('before', 'after'), '720'),
+                   ROOT / 'tests/magnetic.lua': (('send', 'coast', 'catch'), '800'),
                    ROOT / 'tests/flume-corners.lua': (('enter', 'leave', 'queue'), '1150')}.get(fixture.resolve())
     if checkpoints:
         names, ticks = checkpoints
@@ -151,8 +268,14 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None):
         shutil.copyfile(archive, mods / archive.name)
     with ZipFile(cold) as save:
         assert save.testzip() is None
-    ticks = {'flumes.lua': '1100', 'biters.lua': '3500', 'biter-returns.lua': '4000'}.get(fixture.name, '800')
-    phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
+    ticks = {'courier-power.lua': '2600', 'flumes.lua': '2500', 'biters.lua': '3500', 'biter-returns.lua': '4000'}.get(fixture.name, '800')
+    replay = phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
+    if fixture.name == 'biter-legacy-automation.lua':
+        def ledger(text):
+            row, = [line.split('TG_REOPEN ')[1] for line in text.splitlines() if 'TG_REOPEN ' in line]
+            return row
+        assert ledger(warm) == ledger(replay), 'legacy state diverged on reload'
+        print(mode, ledger(replay))
 
 
 def main():
@@ -161,6 +284,7 @@ def main():
     parser.add_argument('--engines', type=Path,
                         default=Path.home() / '.local/share/factorio-engines' / VERSION)
     runs = parser.add_mutually_exclusive_group()
+    parser.add_argument('--legacy', type=Path, help='preserved 0.1.1 smoke directory for upgrades or benchmarks')
     runs.add_argument('--demo', action='store_true', help='use the graphical base client')
     runs.add_argument('--demo-space-age', action='store_true', help='use the graphical Space Age client')
     runs.add_argument('--direct-ticks', type=int, help='test a fresh scene without a mid-trip server save')
@@ -172,7 +296,7 @@ def main():
     profiles = ['space-age' if args.demo_space_age else 'base'] if demo else ['base', 'space-age']
     for mode in profiles:
         engine = args.engines.resolve() / (mode if demo else 'headless')
-        run(root, engine, args.fixture, archive, mode, demo, args.direct_ticks)
+        run(root, engine, args.fixture, archive, mode, demo, args.direct_ticks, args.legacy)
 
 
 if __name__ == '__main__':

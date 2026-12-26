@@ -10,6 +10,8 @@ function cfg.factor(force,kind)
   return tech[key..2].researched and 4 or tech[key..1].researched and 2 or 1
 end
 
+function cfg.spring(force) return 1600000*cfg.factor(force,'range') end
+
 local function choice(list,value)
   for i,name in ipairs(list) do if name==value then return i end end
   return 1
