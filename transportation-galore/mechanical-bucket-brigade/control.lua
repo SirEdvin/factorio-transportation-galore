@@ -44,6 +44,16 @@ local function configure()
 end
 script.on_event(events.on_force_created, function(event) recipes(event.force) end)
 
+script.on_event({events.on_pre_surface_deleted,events.on_pre_surface_cleared}, function(event)
+  local reclaim = storage.brigade.reclaim
+  for id,r in pairs(reclaim) do
+    if not r.surface.valid or r.surface.index == event.surface_index then
+      if r.marker.valid then r.marker.destroy() end
+      reclaim[id] = nil
+    end
+  end
+end)
+
 local function add(entity, mode, settings, flip)
   local b, id = storage.brigade, entity.unit_number
   if b.nodes[id] then return end

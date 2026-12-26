@@ -41,9 +41,11 @@ local function recover(bucket, buffer)
 end
 
 function cargo.remove(n, buffer)
-  if n.fluid then contact.strand(n) end
   if n.drive.valid then n.drive.destroy() end
-  if n.bucket.valid then recover(n.bucket, buffer) end
+  if n.bucket.valid then
+    if n.fluid then contact.strand(n) end
+    recover(n.bucket, buffer)
+  end
   -- Mining already collects the public chest. Rescue its contents before death/script removal.
   if not buffer and n.entity.valid and n.buffer and n.buffer.valid then
     for i = 1, #n.buffer do

@@ -23,6 +23,8 @@ local function input(recipe, f)
 end
 
 local function fluid_port(e, recipe, pick, batch)
+  -- Keep the batch intact until its provider is installed again.
+  if not pick and not prototypes.fluid[batch.name] then return end
   if e.type ~= 'storage-tank' and (not recipe or not pick and not input(recipe,batch)) then return end
   for i=1,e.fluids_count do
     if direction(e,i,pick and 'output' or 'input') then
@@ -119,7 +121,8 @@ end
 -- Keep custody at the old pivot even when there is no space to place a tank.
 function contact.strand(n)
   local box = n.bucket
-  local marker = rendering.draw_sprite{sprite='fluid/'..n.fluid.name,target=box.position,
+  local sprite = prototypes.fluid[n.fluid.name] and 'fluid/'..n.fluid.name or 'utility/warning_icon'
+  local marker = rendering.draw_sprite{sprite=sprite,target=box.position,
     surface=box.surface,forces={box.force},render_layer='above-inserters'}
   storage.brigade.reclaim[n.id] = {fluid=n.fluid, marker=marker, surface=box.surface,
     force=box.force, position=box.position}

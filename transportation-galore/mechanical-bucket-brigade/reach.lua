@@ -27,7 +27,8 @@ local function boom(n,k,x,y,u,v)
 end
 local function pose(n,dest,frame,peer,side,pouring)
   local color = pouring or (n.fluid and n.fluid.name)
-  local tint = color and color ~= 'water' and prototypes.fluid[color].base_color or water
+  local fluid = color and color ~= 'water' and prototypes.fluid[color]
+  local tint = fluid and fluid.base_color or water
   local p=n.entity.position
   local x,y=p.x,p.y
   local q=math.min(1,math.min(frame,40-frame)/(peer and 18 or 16))

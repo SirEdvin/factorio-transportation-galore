@@ -32,6 +32,7 @@ local function setup(s)
   storage.car=go(0,36,4);at('car',1,36)
   storage.gate=go(0,40,4);at('gate',1,40)
   storage.left=go(0,44,4);storage.right=go(1,44,12);storage.queue=go(-1,44,4)
+  at('steel-chest',11,44);storage.east=go(10,44,4);storage.west=go(12,44,12)
   at('steel-chest',1,48);storage.clear=go(0,48,4)
 end
 local function expect(b,x,state,tiles)
@@ -50,6 +51,7 @@ script.on_event(defines.events.on_tick,function(event)
     expect(storage.exit,0,'exit',320)
     for _,v in ipairs{'water','car','gate'} do expect(storage[v],0,'blocked',320) end
     expect(storage.left,0,'head-on',320);expect(storage.right,1,'head-on',320);expect(storage.queue,-1,'traffic',320)
+    expect(storage.east,10,'head-on',320);expect(storage.west,12,'head-on',320)
     scene.no_captions()
     local alert=defines.alert_type.custom
     local found=false

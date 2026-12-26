@@ -261,7 +261,7 @@ local function depart(b,requests)
     local k=key(x,y)
     local owner=b.grid.owners[k]
     if owner and owner~=b then
-      if span==1 and owner.ready and owner.key==k and owner.dir==(b.dir+2)%4 and live(owner) then
+      if (span==1 or owner.blocker==b) and owner.ready and owner.key==k and owner.dir==(b.dir+2)%4 and live(owner) then
         collapse(owner,'head-on'); collapse(b,'head-on')
       else stop(b,'traffic',owner) end
       return
