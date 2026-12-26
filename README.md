@@ -2,6 +2,17 @@
 
 A Factorio 2.1 mod exploring new ways to move items, fluids and players.
 
+Install **0.1.3** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
+or put [transportation-galore_0.1.3.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.1.3/transportation-galore_0.1.3.zip)
+in your `mods` folder without extracting it.
+
+**Before upgrading**, back up your save and matching mods. Open a copy first.
+Each circulating pump now needs one unit of fluid per second, even with no
+crates. Check [pump supplies and nearby storage](#upgrading-from-012) before
+restarting. [Legacy brigade layouts](#upgrading-an-automatic-line) keep their
+automatic links, but new arms need explicit targets. To roll back, restore
+the original save **and** its mods together.
+
 See [route costs and measured delivery rates](docs/transport-balance.md) for
 the complete builds, matched robot and belt comparisons, and save checks.
 
@@ -634,6 +645,9 @@ stay active, and circuit **Set filters** starts off.
 For rollback, restore both backups, not just the old mod.
 
 ### Upgrading from 0.1.1
+
+Also follow the [0.1.2 upgrade notes](#upgrading-from-012) above and check
+[legacy brigade layouts](#upgrading-an-automatic-line).
 
 Back up the save **and the old mod ZIP**. Load a copy first. Old loaders and
 collectors turn into ordinary channels facing the same way, even with flumes
