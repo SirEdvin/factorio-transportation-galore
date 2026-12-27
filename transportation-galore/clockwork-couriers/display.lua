@@ -66,7 +66,7 @@ function display.beetle(b)
   local name=(folded and 'fold' or 'walk')..b.dir
   if not art.body then art.body=animation(b,name,0,'above-inserters') end
   if art.body.animation~=prefix..name then art.body.animation=prefix..name end
-  art.body.animation_speed=enabled and b.state=='moving' and .8 or 0
+  art.body.animation_speed=enabled and b.state=='moving' and 16/b.leg or 0
   if folded then art.body.animation_frame=b.pose or 7
   elseif b.state~='moving' then art.body.animation_frame=0 end
   local item=s.valid_for_read and s.name or nil
@@ -78,7 +78,7 @@ function display.beetle(b)
     art.goods=sprite(b,'item/'..s.name,{-.218*d[1],-.218*d[2]-(folded and .23 or .34)},.62)
     b.shown,b.facing,b.folded=item,b.dir,folded
   end
-  if b.flight then display.flight(b,b.progress/b.flight.ticks) end
+  if b.flight then display.flight(b,b.progress/b.leg) end
 end
 
 function display.flight(b,u)

@@ -99,7 +99,8 @@ script.on_event(defines.events.on_gui_text_changed,function(event)
   log('TG_DRAFT '..event.text)
 end)
 script.on_event(defines.events.on_gui_confirmed,function(event)
-  if not game.is_multiplayer() or event.element~=storage.field then return end
+  if event.element~=storage.field then return end
+  if not game.is_multiplayer() then storage.confirmed=event.tick;return end
   assert(event.player_index==storage.reader.index and event.element.text=='0427' and storage.rewired)
   storage.committed=event.tick
 end)
@@ -131,13 +132,87 @@ local function multiplayer(p,other,t)
     end
   end
 end
+local function screenshot(p,key)
+  game.take_screenshot{player=p,show_gui=true,path=key..'.png',force_render=true}
+end
+local function inspect(p,key,expect,absent)
+  local info=serpent.line(field(p.opened,'report').caption)
+  assert(info:find(expect,1,true) and not (absent and info:find(absent,1,true)),info)
+  screenshot(p,key);log('TG_VIEW '..key..' '..info)
+end
+local function cooling(p,a,b,dt)
+  local w=red
+  local function wire_to_pole(connected)
+    local x,y=b.e.get_wire_connector(w,true),storage.bus.get_wire_connector(w,true)
+    if connected then assert(x.connect_to(y)) else assert(x.disconnect_from(y)) end
+  end
+  local function extra(surface,x)
+    local g=assert(surface.create_entity{name='entity-ghost',inner_name=name,position={x,8.5},force=p.force,
+      tags={tg_quantum={frequency=444,planetary=true,mass=40}}})
+    local _,e=g.revive{raise_revive=true};assert(e)
+    surface.find_entity('tg-quantum-bank',e.position).energy=10000000
+    assert(e.insert{name=copper,count=40}==40);return e
+  end
+  if dt==0 then
+    for _,o in pairs(rendering.get_all_objects('transportation-galore')) do assert(o.type~='text') end
+    if age then
+      inspect(p,'both','5:00')
+      storage.far=extra(a.e.surface,7.5);storage.near=extra(b.e.surface,7.5)
+    else inspect(p,'local','tg-q.success','wait') end
+  elseif dt==42 then
+    storage.bus=assert(b.e.surface.create_entity{name='medium-electric-pole',position={-.5,3.5},force=p.force})
+    wire_to_pole(true)
+    storage.field=field(p.opened,'frequency');storage.root=p.opened
+    storage.field.focus();storage.field.select_all();log('TG_TYPE 04')
+  elseif dt>42 and not storage.wired and storage.field.text=='04' then storage.wired=game.tick
+  elseif storage.wired and not storage.edited then
+    local elapsed=game.tick-storage.wired
+    assert(storage.field.valid and p.opened==storage.root)
+    if elapsed==30 then
+      assert(storage.bus.get_signal({type='virtual',name='signal-L'},w)==40000)
+      wire_to_pole(false)
+    elseif elapsed==60 then
+      assert(storage.bus.get_wire_connector(w,true).real_connection_count==0);wire_to_pole(true)
+    elseif elapsed==90 then
+      assert(storage.field.text=='04' and storage.bus.get_signal({type='virtual',name='signal-L'},w)==40000)
+      inspect(p,'draft','tg-q.reset');log('TG_TYPE 27')
+    elseif elapsed>90 and storage.field.text=='0427' and storage.confirmed then
+      storage.edited=dt;p.opened=nil
+    end
+  elseif storage.edited then
+    local d=dt-storage.edited
+    if d==20 then p.opened=b.e
+    elseif d==50 then
+      assert(field(p.opened,'frequency').text=='0427')
+      inspect(p,'reopen','tg-q.reset','5:00')
+      if not age then storage.done=true;log('TG_DELIVERED local, draft and wiring');return end
+      assert(storage.far.get_item_count(copper)==40 and storage.near.custom_status.label[1]=='tg-q.reset')
+      b.e.copy_settings(storage.near,p);assert(storage.near.destroy{raise_destroy=true})
+    elseif d==85 then
+      inspect(p,'partner','tg-q.peer-limit');assert(storage.far.destroy{raise_destroy=true})
+    elseif d==125 then
+      inspect(p,'lost','tg-q.own-limit','tg-q.sites');assert(b.e.custom_status.label[1]=='tg-q.alone')
+      game.speed=64
+    elseif dt==17970 then game.speed=1;inspect(p,'last','0:01')
+    elseif dt==18020 then
+      inspect(p,'expired','tg-q.alone','tg-q.own-limit')
+      assert(b.e.get_item_count(iron)==40 and b.bank.energy==6000000)
+      p.opened=nil;p.open_technology_gui('tg-quantum-planetary');screenshot(p,'planetary-research')
+      storage.done=true;log('TG_DELIVERED planetary countdown and live edits')
+    end
+  end
+end
 script.on_event(defines.events.on_tick,function(event)
   local t,p=event.tick,game.connected_players[1]
   if not p or t<3 or storage.done then return end
   if game.is_multiplayer() then return multiplayer(p,game.connected_players[2],t) end
   if not storage.a then
     p.force.technologies['tg-quantum-exchange'].researched=true
-    if age then p.force.technologies['tg-quantum-planetary'].researched=true end
+    if age then
+      local tech=p.force.technologies['tg-quantum-planetary']
+      assert(tech.prerequisites['tg-quantum-exchange'] and tech.prerequisites['electromagnetic-science-pack'])
+      tech.researched=true
+    end
     factory(p.surface)
     if age then factory(game.planets.vulcanus.surface) end
     storage.a=make(p.surface,-5,iron,40)
@@ -152,6 +227,9 @@ script.on_event(defines.events.on_tick,function(event)
     if freq~=storage.draft then storage.draft=freq;log('TG_FIELD '..freq..' '..t) end
   end
   if t==35 then capture('idle',false) end
+  if not storage.start and b.e.get_item_count(copper)==0 and p.cursor_stack.valid_for_read and p.cursor_stack.name==copper then
+    storage.picked=p.cursor_stack.count
+  end
   local status=a.e.custom_status.label[1]
   if not storage.second and status=='tg-q.alone' then
     assert(p.opened and field(p.opened,'frequency').text=='0427' and field(p.opened,'mass').text=='40')
@@ -164,6 +242,7 @@ script.on_event(defines.events.on_tick,function(event)
     assert(p.can_reach_entity(b.e));p.opened=b.e;log('TG_SECOND '..t)
   elseif status=='tg-q.sync' and not storage.start then
     assert(p.opened and field(p.opened,'frequency').text=='0427' and field(p.opened,'mass').text=='40')
+    assert(storage.picked==40 and b.e.get_item_count(copper)==40 and p.is_cursor_empty())
     storage.start=t;log('TG_SYNC '..t)
   elseif status=='tg-q.success' and not storage.receipt then
     assert(t==storage.start+180 and a.e.get_item_count(copper)==40 and b.e.get_item_count(iron)==40)
@@ -174,8 +253,6 @@ script.on_event(defines.events.on_tick,function(event)
     local dt=t-storage.start
     if dt==96 then capture('working',false);capture('alt',true) end
     if dt<=216 and dt%2==0 then capture(string.format('%03d',dt/2),false) end
-    if dt==218 then
-      assert(storage.receipt);storage.done=true;log('TG_DELIVERED '..t);game.print('Done. Close Factorio.')
-    end
+    if storage.receipt then cooling(p,a,b,t-storage.receipt) end
   end
 end)

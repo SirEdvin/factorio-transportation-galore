@@ -12,6 +12,10 @@ end
 
 function cfg.spring(force) return 1600000*cfg.factor(force,'range') end
 
+-- Quarter-ticks per tile at 4, 6 and 8 tiles/s. A jump takes half as long.
+local stride={[1]=60,[2]=40,[4]=30}
+function cfg.stride(force) return stride[cfg.factor(force,'range')] end
+
 local function choice(list,value)
   for i,name in ipairs(list) do if name==value then return i end end
   return 1

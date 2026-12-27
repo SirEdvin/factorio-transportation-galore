@@ -35,10 +35,10 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
     benchmark = fixture.name == 'transport-benchmark.lua'
     transfer = fixture.name == 'flume-transfer.lua'
     released = legacy and legacy.is_file()
-    if transfer and (not released or demo or direct_ticks):
-        raise ValueError('Transfer upgrade needs --legacy /path/to/transportation-galore_0.1.2.zip')
-    if benchmark and (not legacy or demo or direct_ticks):
-        raise ValueError('Benchmark requires --legacy DIR_OR_ZIP and headless mode without --direct-ticks')
+    if transfer and ((legacy and not released) or demo or direct_ticks):
+        raise ValueError('Use headless transfer with no legacy input or the released 0.1.2 ZIP')
+    if benchmark and (demo or direct_ticks):
+        raise ValueError('Benchmark requires headless mode without --direct-ticks')
     if released:
         source = legacy.resolve()
         if (not (transfer or benchmark) or source.name != 'transportation-galore_0.1.2.zip'
@@ -64,7 +64,7 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         source, end = controller.read_text().rsplit('\nreturn ', 1)
         setup = (ROOT / 'tests' / setup_file).read_text()
         controller.write_text(f'{source}\n{setup}\nreturn {end}')
-    elif fixture.name == 'transport-plans.lua':
+    elif fixture.name == 'transport-plans.lua' or (fixture.name == 'quantum-copy.lua' and direct_ticks and mode == 'space-age'):
         with ZipFile(archive) as package:
             package.extractall(mods)
         with (mods / archive.stem / 'control.lua').open('a') as controller:
@@ -123,9 +123,13 @@ end})
     config.write_text(f'[path]\nread-data={engine}/data\nwrite-data={case}\n'
                       '[other]\ncheck-updates=false\nautosave-interval=0\n'
                       '[graphics]\ncache-sprite-atlas=false\n')
-    if windows and demo:
+    interactive = windows or fixture.name == 'quantum-panel.lua'
+    if interactive and demo:
         with config.open('a') as out:
-            out.write('[interface]\nui-scale-mode=manual-pixels\ncustom-ui-scale=' +
+            out.write('[interface]\n')
+            if fixture.name == 'quantum-panel.lua':
+                out.write('hide-achievement-popups=true\nshow-tips-and-tricks-notifications=false\n')
+            out.write('ui-scale-mode=manual-pixels\ncustom-ui-scale=' +
                       ('0.75' if os.getenv('TG_COMPACT') == '1' else '1') + '\n')
     cmd = [engine / 'bin/x64/factorio', '--config', config, '--mod-directory', mods]
     if f'Version: {VERSION} ' not in subprocess.check_output([cmd[0], '--version'], text=True):
@@ -149,7 +153,7 @@ end})
                         proc.stdin.flush()
                     proc.wait(timeout=20)
                 else:
-                    proc.wait(timeout=300 if windows and demo else 180)
+                    proc.wait(timeout=300 if interactive and demo else 180)
             finally:
                 if proc.poll() is None:
                     proc.kill()
@@ -176,29 +180,34 @@ end})
             f"local s=data.raw['bool-setting']['tg-enable-{method}'];s.hidden=true;s.forced_value={str(value).lower()}")
 
     if transfer:
-        # A prototype change triggers configuration even for same-version test builds.
-        profile = probe / 'profile.lua'
-        current = profile.read_text()
-        profile.write_text(current.replace(INFO['version'], '0.1.2'))
-        (mods / archive.name).unlink()
-        shutil.copyfile(source, mods / source.name)
-        phase('create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
-        snapshot()
-        original = cold.rename(cold.with_name('rollback.zip'))
-        (mods / source.name).unlink()
-        shutil.copyfile(archive, mods / archive.name)
-        profile.write_text(current)
-        # Migrate real 0.1.2 channels both ways. Only the candidate has the supported crane.
-        for state in ('enabled', 'hydraulic-flumes'):
-            scene = case / f'{state}-upgrade.zip'
-            shutil.copyfile(original, scene)
-            startup('hydraulic-flumes', state == 'enabled')
-            snapshot(state + '-paid')
-            cold.rename(cold.with_name(state + '-paid.zip'))
+        if not released:
+            phase('create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+            snapshot('enabled-paid')
+            cold.rename(cold.with_name('enabled-paid.zip'))
+        else:
+            # A prototype change triggers configuration even for same-version test builds.
+            profile = probe / 'profile.lua'
+            current = profile.read_text()
+            profile.write_text(current.replace(INFO['version'], '0.1.2'))
+            (mods / archive.name).unlink()
+            shutil.copyfile(source, mods / source.name)
+            phase('create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+            snapshot()
+            original = cold.rename(cold.with_name('rollback.zip'))
+            (mods / source.name).unlink()
+            shutil.copyfile(archive, mods / archive.name)
+            profile.write_text(current)
+            # Migrate real 0.1.2 channels both ways. Only the candidate has the supported crane.
+            for state in ('enabled', 'hydraulic-flumes'):
+                scene = case / f'{state}-upgrade.zip'
+                shutil.copyfile(original, scene)
+                startup('hydraulic-flumes', state == 'enabled')
+                snapshot(state + '-paid')
+                cold.rename(cold.with_name(state + '-paid.zip'))
         startup('hydraulic-flumes', True)
         for state in ('enabled', 'hydraulic-flumes', 'mechanical-bucket-brigade'):
             scene = case / f'{state}-input.zip'
-            paid = 'hydraulic-flumes' if state == 'hydraulic-flumes' else 'enabled'
+            paid = 'hydraulic-flumes' if released and state == 'hydraulic-flumes' else 'enabled'
             shutil.copyfile(cold.with_name(paid + '-paid.zip'), scene)
             method = 'hydraulic-flumes' if state == 'enabled' else state
             startup(method, state == 'enabled')
@@ -311,24 +320,28 @@ end})
         methods = ('mechanical-bucket-brigade', 'railway-postal-service', 'clockwork-couriers',
                    'cargo-biters', 'hydraulic-flumes', 'magnetic-freight-rails', 'quantum-exchange-chambers')
         states = ['disabled', 'empty', 'idle', 'active', *('off-' + m for m in methods)]
-        if released:
+        if not legacy:
+            source = None
+            states = ['disabled', 'empty', 'idle', 'active']
+        elif released:
             states = ['disabled', 'empty', 'idle', 'circulating', 'active', 'off-hydraulic-flumes', 'off-mechanical-bucket-brigade']
         for state in states:
             (probe / 'settings-final-fixes.lua').write_text('\n'.join(
                 f"do local s=data.raw['bool-setting']['tg-enable-{m}'];s.hidden=true;"
                 f"s.forced_value={str(state not in ('disabled', 'off-' + m)).lower()} end" for m in methods))
-            for package in (source, archive):
+            for package in ((source, archive) if legacy else (archive,)):
                 (probe / 'case.lua').write_text(
-                    f"return {{name='{state}', direct={str(released).lower()}, legacy={str(package == source).lower()}}}")
+                    f"return {{name='{state}', direct={str(bool(released or not legacy)).lower()}, legacy={str(package == source).lower()}}}")
                 version = package.stem.split('_')[-1]
                 label = f'{version}-{state}' if not released else ('released-' if package == source else 'candidate-') + state
                 profile.write_text(current.replace(INFO['version'], version))
-                (mods / (archive if package == source else source).name).unlink()
-                shutil.copyfile(package, mods / package.name)
+                if legacy:
+                    (mods / (archive if package == source else source).name).unlink()
+                    shutil.copyfile(package, mods / package.name)
                 scene = case / f'{label}.zip'
                 phase(label + '-map', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
                 measure(label, scene)
-        if released:
+        if released or not legacy:
             # Inspect the real fast-listener flags in a disposable, untimed replay.
             (mods / archive.name).rename(case / archive.name)
             with ZipFile(archive) as package:
@@ -343,7 +356,8 @@ end})
                 controller.write('\n' + (ROOT / 'tests/transport-drain.lua').read_text())
             (probe / 'settings-final-fixes.lua').unlink()
             (probe / 'case.lua').write_text("return {name='active', direct=true, legacy=false, drain=true}")
-            phase('factory-drain', ['--test-save', case / 'candidate-active.zip',
+            active = 'candidate-active.zip' if released else f"{INFO['version']}-active.zip"
+            phase('factory-drain', ['--test-save', case / active,
                                     '--test-ticks', '10500'], 'TG_DRAINED')
         return
 
@@ -407,14 +421,15 @@ end})
         if fixture.name == 'biter-editor.lua':
             print('Keep the nest open. Enable the route, move plates up after pickup, disable after the next pickup. Each complete edit takes effect immediately.')
         if fixture.name == 'quantum-panel.lua':
-            print('On each end: Interplanetary first in Space Age only, then 40 kg, then 0427. Press Enter to finish.')
+            print('On the second end, pick up and replace the copper first. On both ends: Interplanetary in Space Age only, then 40 kg, then 0427 and Enter.')
+            print('After the swap, follow TG_TYPE in demo.log: 04, wait for 27, type 27 then Enter. Wait for TG_DELIVERED.')
         if fixture.name == 'quantum-copy.lua':
             print('Follow the prompts: Shift-right-click the source, then Shift-left-click the middle chamber.')
         if fixture.name == 'transport-shortcuts.lua':
             print('Follow TG_SHORTCUT in demo.log: Ctrl+Shift+G for loader, Ctrl+Shift+M for coil, switch and empty ground, then postal and link shortcuts. Escape after TG_CANCEL; Q clears the link tool.')
         elif windows:
             print('Click each building four tiles north of the player. Close each window on TG_CLOSE in demo.log.')
-        print('Close Factorio after the delivery.', flush=True)
+        print('Close Factorio after TG_DELIVERED.', flush=True)
         phase('demo', ['--load-game', scene, '--disable-audio', '--window-size', '1280x720'],
               'TG_DELIVERED')
         if not list((case / 'script-output').glob('*.png')):
@@ -464,9 +479,19 @@ end})
         shutil.copyfile(archive, mods / archive.name)
     with ZipFile(cold) as save:
         assert save.testzip() is None
-    ticks = {'courier-power.lua': '2600', 'flumes.lua': '2500', 'flume-fleet.lua': '3900',
+    if fixture.name == 'quantum-planets.lua' and mode == 'space-age':
+        phase('after', ['--test-save', cold.with_name('after.zip'), '--test-arg', mode,
+                        '--test-ticks', '19500'], 'TG_DELIVERED')
+    ticks = {'quantum-planets.lua': '19500', 'courier-power.lua': '2600', 'courier-queue.lua': '2800', 'flumes.lua': '2500', 'flume-fleet.lua': '3900',
              'flume-wires.lua': '2900', 'biters.lua': '3500', 'biter-returns.lua': '4000'}.get(fixture.name, '800')
     replay = phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
+    if fixture.name == 'quantum-planets.lua' and mode == 'space-age':
+        scene = case / 'cooling.zip'
+        shutil.copyfile(cold.rename(case / 'original.zip'), scene)
+        startup('quantum-exchange-chambers', False)
+        snapshot('suspended')
+        startup('quantum-exchange-chambers', True)
+        phase('resumed', ['--test-save', cold, '--test-arg', mode, '--test-ticks', '19500'], 'TG_DELIVERED')
     if automation:
         def ledger(text):
             row, = [line.split('TG_REOPEN ')[1] for line in text.splitlines() if 'TG_REOPEN ' in line]

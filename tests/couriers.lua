@@ -48,7 +48,8 @@ local function setup()
   put('tg-beetle-arrow',-5,-1,4)
   storage.src=put('tg-beetle-loader',-2,-1,4)
   put('tg-beetle-junction',0,-1,0)
-  for y=-4,4 do put('transport-belt',2,y,8) end
+  storage.belts={}
+  for y=-4,4 do storage.belts[y]=put('transport-belt',2,y,8) end
   put('tg-beetle-arrow',4,-1,8)
   -- The receiver's optional output is also our observer for spring and occupancy.
   local ghost=assert(game.surfaces[1].create_entity{name='entity-ghost',inner_name='tg-beetle-unloader',
@@ -96,9 +97,9 @@ script.on_event(defines.events.on_tick,function(event)
   local x,y=b.position.x,b.position.y
   assert(x==storage.box.position.x and y==storage.box.position.y and b.speed==0)
   if t==385 then assert(x==-4.5 and y==2.5,'winding'); log('TG_WOUND '..t) end
-  if t==445 then assert(x==-4.5 and y==-.5,'first arrow '..x..','..y) end
-  if t==505 then assert(x==-1.5 and y==-.5 and a==12) end
-  if t==525 or t==565 or t==780 then
+  if t==430 then assert(x==-4.5 and y==-.5,'first arrow '..x..','..y) end
+  if t==475 then assert(x==-1.5 and y==-.5 and a==12) end
+  if t==495 or t==535 or t==780 then
     local plate
     for _,obj in pairs(rendering.get_all_objects('transportation-galore')) do
       if obj.type=='sprite' and obj.sprite=='item/iron-plate' then
@@ -111,20 +112,31 @@ script.on_event(defines.events.on_tick,function(event)
         assert(obj.only_in_alt_mode and obj.sprite=='tg-beetle-turn','unexpected route overlay')
       end
     end
-    assert(plate and plate.target.entity==(t==525 and src or b),'missing or misplaced plate')
-    if t==525 then assert(a==12 and plate.render_layer=='air-entity-info-icon' and plate.target.offset[2]<-.54) end
+    assert(plate and plate.target.entity==(t==495 and src or b),'missing or misplaced plate')
+    if t==495 then assert(a==12 and plate.render_layer=='air-entity-info-icon' and plate.target.offset[2]<-.54) end
   end
-  if t==565 then assert(x==-1.5 and y==-.5 and m==12); log('TG_LOADED '..t) end
-  if t==605 then assert(x==.5 and y==-.5 and m==12); log('TG_CROSSING '..t) end
-  if t==615 and game.is_multiplayer() then
-    assert(x==1 and y==-.5 and m==12)
+  if t==535 then assert(x==-1.5 and y==-.5 and m==12); log('TG_LOADED '..t) end
+  if t==546 then
+    assert(storage.belts[-2].get_transport_line(1).insert_at_back{name='coal',count=1})
+  elseif t==572 or t==573 or t==595 or t==670 then
+    local count=0
+    for y,belt in pairs(storage.belts) do
+      count=count+belt.get_transport_line(1).get_item_count('coal')
+      assert(belt.get_transport_line(2).get_item_count()==0)
+    end
+    assert(count==1)
+    if t==670 then assert(storage.belts[1].get_transport_line(1).get_item_count('coal')==1) end
+  end
+  if t==565 then assert(x==.5 and y==-.5 and m==12); log('TG_CROSSING '..t) end
+  if t==572 and game.is_multiplayer() then
+    assert(math.abs(x-(.5+7/15))<.004 and y==-.5 and m==12)
     storage.saved=true; game.server_save('tg'); log('TG_SAVED '..t..' x='..x..' basket='..m)
   end
   if cold and not storage.resumed then
-    check(); assert(t==616 and x>1 and x<1.1 and y==-.5 and m==12 and block==800)
+    check(); assert(t==573 and math.abs(x-(.5+8/15))<.004 and y==-.5 and m==12 and block==800)
     storage.resumed=true; log('TG_COLD '..t..' x='..x..' basket='..m..' '..serpent.line(script.active_mods))
   end
-  if t==745 then assert(x==4.5 and y==2.5 and m==12 and block==800); log('TG_FULL '..t) end
+  if t==670 then assert(x==4.5 and y==2.5 and m==12 and block==800); log('TG_FULL '..t) end
   if t==750 then
     local f=game.forces.player
     assert(not s.find_entity('tg-beetle-output',dst.position))

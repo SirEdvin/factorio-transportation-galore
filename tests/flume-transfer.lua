@@ -22,9 +22,12 @@ local function setup(s)
   place(s,f,6,1,8)
   storage.p,storage.r=place(s,f,0,1,0,'pump',{target=1})
   storage.left=scene.make('pipe',-.5,1.5);storage.right=scene.make('pipe',1.5,1.5)
-  assert(not prototypes.entity['tg-flume-inlet'])
-  assert(storage.left.add_fluid_segment_fluid(1,{name='water',amount=64})==64)
-  assert(storage.right.add_fluid_segment_fluid(1,{name='lubricant',amount=41})==41)
+  assert((prototypes.entity['tg-flume-inlet']~=nil)==(prototypes.entity['tg-brigade-crane']~=nil))
+  local water=prototypes.entity['tg-flume-inlet'] and 100 or 64
+  assert(storage.left.add_fluid_segment_fluid(1,{name='water',amount=water})==water)
+  if not prototypes.entity['tg-flume-inlet'] then
+    assert(storage.right.add_fluid_segment_fluid(1,{name='lubricant',amount=41})==41)
+  end
   assert(storage.r.insert{name=crate,count=2}==2)
   local c=scene.make('constant-combinator',1.5,-2.5)
   storage.signals=c.get_or_create_control_behavior().get_section(1)
@@ -46,12 +49,27 @@ script.on_load(function() loaded=storage.stage end)
 script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
   if t==2 then setup(s) end
+  if t==40 and prototypes.entity['tg-brigade-crane'] then add_crane() end
   if storage.stage~=loaded then return end
-  if not loaded and t~=87 then return end
+  if not loaded then
+    if storage.a then
+      assert(t<180,'no paid drop stroke')
+      if storage.a.drive.energy>0 or storage.a.bucket.get_item_count(iron)~=30 then return end
+    elseif t~=87 then return end
+  end
   local a=storage.a
   local boats=s.find_entities_filtered{name='tg-flume-float'}
-  local b=assert(boats[1]);assert(#boats==1 and storage.r.get_item_count(crate)==1 and b.get_item_count(crate)==1)
+  local b=assert(boats[1])
+  assert(#boats==1 and storage.r.get_item_count(crate)==1 and b.get_item_count(crate)==1)
   assert(storage.src.get_item_count(ore)+b.get_item_count(ore)+storage.dst.get_item_count(ore)==78)
+  if not loaded and a then
+    -- Start directly on the current two-inlet pump, with both payloads in flight.
+    assert(b.get_item_count(ore)==48,serpent.line{b.position,b.get_item_count(ore),storage.p.custom_status})
+    assert(a.bucket.get_item_count(iron)==30 and a.drive.energy==0,serpent.line{a.bucket.get_item_count(iron),a.drive.energy})
+    assert(storage.left.remove_fluid_segment_fluid(1,100).name=='water')
+    assert(storage.right.add_fluid_segment_fluid(1,{name='lubricant',amount=41})==41)
+    storage.boat,storage.pos=b,b.position;save('paid');return
+  end
   assert(storage.src.get_item_count('coal')==1 and storage.right.get_fluid_segment_fluid(1).amount==41)
   if not loaded then
     assert(not prototypes.entity['tg-brigade-crane'] and b.get_item_count(ore)==48)

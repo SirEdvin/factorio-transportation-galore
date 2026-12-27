@@ -45,6 +45,11 @@ script.on_event(defines.events.on_string_translated,function(e)
   local s=e.result
   assert(e.translated and s~='' and not s:find('Unknown key') and not s:find('__%d+__'),q.key..' '..s)
   if q.benefit then assert(s:find(q.benefit,1,true),s) end
+  local spring=q.key:match('^effect:tg%-beetle%-range%-(%d)$')
+  if spring then
+    local speed=spring=='1' and 6 or 8
+    assert(s:find(' '..speed..' tiles/s',1,true) and s:find(' '..(2*speed)..' tiles/s',1,true),s)
+  end
   local level=q.key:match('^name:tg%-beetle%-%a+%-(%d+)$')
   if level then assert(s:match('^%D+ '..level..'$'),s) end
   log('TG_TEXT '..q.key..' '..s)
@@ -56,7 +61,13 @@ script.on_event(defines.events.on_tick,function(event)
   if not storage.pending then inspect(p);return end
   if next(storage.pending) then assert(event.tick<900);return end
   storage.done=true
-  p.open_technology_gui('tg-clockwork-couriers')
+  local f=p.force
+  f.technologies['tg-clockwork-couriers'].researched=true
+  f.technologies['automation-science-pack'].researched=true
+  f.technologies['logistic-science-pack'].researched=true
+  assert(f.add_research('tg-beetle-range-1') and f.add_research('tg-beetle-range-2'))
+  assert(#f.research_queue==2 and f.research_queue[2].name=='tg-beetle-range-2')
+  p.open_technology_gui('tg-beetle-range-2')
   game.take_screenshot{player=p,show_gui=true,path='research.png',force_render=true}
   log('TG_DELIVERED '..#storage.nodes..' technologies, '..storage.count..' strings')
 end)

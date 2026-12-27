@@ -3,6 +3,137 @@
 Back up the world and its matching ZIP together. Restore both to roll back;
 never downgrade a world saved with the new build in place.
 
+## Five processing units for Vulcanus
+
+`python3 -B tools/smoke.py tests/quantum-factory.lua --direct-ticks 46000`
+compares two powered speed module 2 assemblers on Space Age 2.1.25. Each had
+12 speed modules, 15 advanced circuits, no processing units, a filtered fast
+inserter and an output arm and chest. Both finished three modules. Times end
+when the assembler **starts consuming** each batch, not at orbital arrival or
+when the finished module leaves. The base profile has no planetary route.
+
+| Order on Nauvis | Request tick | Chamber: craft tick / elapsed | Platform: craft tick / elapsed |
+| --- | ---: | ---: | ---: |
+| Five chips, rocket ready | 892 | 1,198 / 5.10 s | 9,366 / 141.23 s |
+| Ten more just as the ship leaves: first five | 2,996 | 19,378 / 273.03 s | 23,065 / 334.48 s |
+| Same order: last five | 2,996 | 37,558 / 576.03 s | 25,465 / 374.48 s |
+
+**Chambers.** Two powered 3×3 chambers, 40 reusable weights and frequency
+0427. Together these cost 130 steel, 200 copper cable, ten electric engine
+units, six accumulators and eight processing units, excluding grid and shared
+factory equipment. Each end holds one 200 kg stack of weights. The sender
+adds one stack of five chips (16.67 kg); ten at once would miss the 90%
+threshold. The panels use two slots versus one of eight, 92.31% equilibrium.
+The fixture inserts each batch, lets the sender run out, and removes one
+weight at the receiving end five seconds after delivery for one second to
+reset the 200 kg minimum. It queues the final five until ten seconds after
+the second exchange. The threshold is inclusive; leaving all the weights
+in place at the receiver would stall the route indefinitely.
+
+Success ticks were 1,090, 19,270 and 37,450. Both repeat intervals were
+18,180 ticks: 300 simulation seconds of recharge plus 3 seconds of spin.
+That is **0.0165 useful chips/s** (3.30 kg/min) on this load. Normal tariff:
+8,307,693 J per end, 3,323 kJ per useful chip or 54.84 kW per pair at that
+cadence. Powered capacitors showed a smaller net decrease of 24,873,079 J
+per end across three receipts because refill had already begun. This is not
+a whole-factory electricity meter. Separate isolated `quantum-rate` debits
+in both editions still span 4–12 MJ per end (8–24 MJ per local pair).
+
+**Established platform.** One silo, a starter hub on a 10×17 foundation
+patch with one thruster, and a landing pad. The schedule waits 30 seconds
+at each planet. Two real launches used prebuilt rockets (50 parts each),
+carrying one stack each of five then ten chips. The fixture loads and launches
+the rockets, transfers the hub contents to outgoing pods in Vulcanus orbit
+and supplies electricity, fuel and oxidizer; the hub and thruster are protected.
+The ship actually flies both ways. It returned at ticks 14,792 and 28,464;
+thruster fuel supplied after initial fill reached 19,992 and 39,528 units
+respectively. Rocket production, defenses, fluid production and their power
+costs are not measured. This is scheduled service, not a fastest possible ship.
+
+The ready pair wins on urgency, even for the first half of the missed order.
+The ship batches the rest in one rocket and one drop; the second craft from
+that drop waits only for the assembler. For steady demand, fill spare capacity
+on an existing platform first. Parallel pairs scale independently but each
+needs another installation, frequency and two reset conditions.
+
+## Three-turret ammunition round
+
+`python3 -B tools/smoke.py tests/courier-defense.lua --direct-ticks 38500`
+produced the same results in base and Space Age 2.1.25. Both start at tick
+2,500 with 800 firearm magazines in a steel chest, one yellow inserter feeding
+the line and one at each gun (24, 48 and 80 tiles). The guns start empty.
+The fixture supplies identical electric grids at the four inserters. A burner
+precharged from ten hand-fed coal winds the one starter beetle. No robot,
+extra feed arm, paving, automatic fuel supply or circuit is in the line bill.
+
+| Line | First magazine in each gun, seconds from start | Intermittent damage | Five minutes sustained damage |
+| --- | --- | ---: | ---: |
+| 164-tile courier round | 22.10 / 29.10 / 38.10 | 360 / 360 / 360 | 1,990 / 1,790 / 1,790 |
+| Yellow belt | 13.65 / 38.12 / 66.85 | 360 / 360 / 360 | 13,270 / 1,990 / 8,440 |
+
+These are turret damage counters, not magazines moved. After warm-up each
+gun faced a stationary small biter with health restored every tick, first
+for four two-second bursts 50 seconds apart, then continuously over ticks
+20,000–38,000. The belt won sustained fire (23,700 vs 5,570 total), unevenly:
+the one feed arm and pickups matter. Both source chests still held 292;
+material in transit or buffered isn't damage. The courier stocked the far gun
+sooner and matched the bursts using seven fixed tiles and one moving beetle
+(48 iron equivalent), but needs two clear lanes. The belt spans 80 tiles
+between endpoints: **81** pieces including both pickup and drop tiles,
+123 iron for 41 crafts with one spare. It needs no line fuel or return path.
+
+At full demand, budget 41 s walking, 2 s winding and four 1 s services:
+12 magazines per 47 s (15.32/min). The 82-tile return costs 410 kJ of
+820 kJ per lap (17.45 kW fuel, 68.33 kJ per magazine when full). A separate
+control checks consecutive satisfied returns 43 s apart, both at 156 tiles
+remaining, then 4+4 delivered, four returned and eight loaded. The optional
+junction adds four iron plus the signal source and wiring. With a silent wire
+it held 12 magazines and 275 tiles of charge for ten seconds; A released it
+and removing the wire let the following round pass without a signal.
+
+## Courier and exchange update times (unreleased)
+
+Factorio 2.1.25 headless, seed 1. Compare `f86e780` with the rebalance
+on the same harness. Both ZIPs say 0.1.3; their SHA-256 prefixes are
+`b9aa91b1d1c5` (control) and `fb25a907e6d5` (candidate). Each cell lists
+three whole-game update means in **ms/tick**, ticks 3,001–9,000 of 9,001.
+These include vanilla and the companion, not just transport scripts.
+
+| Setup | Base control | Base candidate | Space Age control | Space Age candidate |
+| --- | --- | --- | --- | --- |
+| All seven off | .1093 / .1105 / .1195 | .1438 / .1089 / .1166 | .1125 / .1297 / .1260 | .1122 / .1141 / .1148 |
+| Enabled, unbuilt | .1021 / .1131 / .1054 | .1257 / .1156 / .1178 | .1265 / .1270 / .1408 | .1099 / .1175 / .1197 |
+| Mixed, dry idle | .1360 / .1416 / .1559 | .1550 / .1626 / .1524 | .1560 / .1741 / .1666 | .1707 / .1563 / .1573 |
+| Mixed, active | .3427 / .3262 / .3345 | .3137 / .3438 / .3429 | .3519 / .3739 / .3795 | .3812 / .3684 / .3602 |
+| Local pair, idle | .1161 / .1191 / .1331 | .1313 / .1275 / .1345 | .1313 / .1314 / .1236 | .1448 / .1640 / .1506 |
+| Local pair, active | .1333 / .1365 / .1401 | .1225 / .1269 / .1360 | .1544 / .1423 / .1368 | .1520 / .1741 / .1729 |
+
+`python3 -B tools/smoke.py tests/transport-benchmark.lua` builds two
+three-crane rows, a seventh crane feeding a paused assembler, a 20-tile
+flume loop, two courier docks, two turns and a burner. One postal station,
+biter loader, magnetic station and **untuned** chamber stay idle. Active
+adds one beetle, water and five crates, and blocks the second crane row.
+Each build delivered 1,500 plates on the open row, 1,500 directly and
+2,976 by flume. The beetle delivered **72 instead of 60** in both editions.
+The untimed replay saw 12 plates arrive at ticks 3,032, 4,052, 5,072, 6,092,
+7,112 and 8,132. The unchanged 120-tick collector counted them at 3,120,
+4,080, 5,160, 6,120, 7,200 and 8,160. This short window is not a steady rate.
+
+`python3 -B tools/smoke.py tests/transport-routes.lua` separately times two
+powered, wired chambers 40 tiles apart. Each active window moved 2,000
+plates (25 local swaps of 40 each way), idle zero. This does not measure
+planetary throughput. Separate untimed replays verified that the fast
+handlers stopped after work ended.
+
+**Idle regression flag: base.** The mixed median rose by 0.0134 ms/tick
+and the local pair by 0.0122. Reversing the order on identical idle saves
+and extending the window to ticks 3,001–30,000 gave 0.1447 → 0.1565 mixed
+and 0.1165 → 0.1538 paired (medians of three). The latter candidate ranged
+from 0.1209 to 0.2045. Even the unbuilt base comparison rose by 0.0124 in
+the first pass, so these results do not isolate a cause. Space Age reversed
+direction on both extended checks: 0.1535 → 0.1636 mixed and 0.1384 → 0.1317
+paired. No consistent Space Age idle change was established.
+
 ## Explicit links and demand-aware delivery (unreleased)
 
 Factorio 2.1.25, build 88022, seed 1. Each value is the median of three
@@ -467,8 +598,9 @@ part of the run. Both editions produced identical receipt and energy logs.
 | 8 coils, 50 ore queued on return | 1200→1442 | 12002–48302 | 5,500 | 9.09 | 931.82 | 102.50 |
 | 4 coils, 12 tiles/s, 50 ore | 1200→1673 | 12761–49193 | 2,300 | 3.79 | 39.17 | 10.34 |
 | 4 coils, 18 tiles/s, 200 ore | 1200→1442 | 12068–48104 | 15,600 | 25.97 | 182.47 | 7.025 |
-| 52-tile lap, 12 plates | 2500→3500 | 5060–261060 | 2,400 | 0.5625 | 0 | 21.67 fuel |
-| Same lap, all level 2, 48 plates | 2500→3410 | 4880–242880 | 9,600 | 2.42 | 0 | 5.42 fuel |
+| 52-tile lap, 12 plates | 2500→3310 | 4540–208540 | 2,400 | 0.706 | 0 | 21.67 fuel |
+| Same lap, all level 1, 24 plates | 2500→3060 | 4600–144600 | 4,800 | 2.057 | 0 | 10.83 fuel |
+| Same lap, all level 2, 48 plates | 2500→2935 | 4120–112120 | 9,600 | 5.333 | 0 | 5.42 fuel |
 | 32 tiles, 8 magazines every 80 s | 1200→2719 | 15600–54000 | 64 | 0.1 | 0 | 458.33 travel credit |
 | 32 tiles, 1 robot | 1200→2187 | 15600–54000 | 64 | 0.1 | 59.90 | 598.96 |
 | 40 tiles, 10 plates each way every 5 s | 1200→1396 | 15600–54000 | 2,560 | 4 | 1,600 | 400 |
@@ -489,8 +621,11 @@ part of the run. Both editions produced identical receipt and energy logs.
   only this run is demand-matched to the 44 robots.
 - A brigade load still costs 80 kJ. Flumes run 48 ore per crate, one every
   four steps, at 2.5/3.75/3.75/5 tiles/s. Each burner trial used 13 coal
-  over 200 laps between equivalent empty returns (260 kJ/lap), matching
-  the level-2 projection. Coal is not grid electricity.
+  over 200 laps between equivalent empty returns (260 kJ/lap). Both 2.1.25
+  profiles measured 1,020/700/540 ticks per lap at 4/6/8 tiles/s, matching
+  the projections (15.29/22.29/28.89 kW of fuel, not grid electricity).
+  The 36-iron loop includes the 14-tile empty return to the winder;
+  the test feeds and empties the docks directly, without inserter delays.
 - Run `tests/biter-matched.lua --direct-ticks 55000` via the smoke runner for
   the 32- and 40-tile rows. Use separate grids and four items per robot.
   The 32- and 60-tile networks use base speed; at 40 tiles research speed

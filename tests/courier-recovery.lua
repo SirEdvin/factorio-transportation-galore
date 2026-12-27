@@ -45,7 +45,7 @@ script.on_nth_tick(1,function(event)
     return
   end
   assert(enabled==(script.test_arg=='resumed') and not b.e.valid and b.dst.get_item_count()==0)
-  if t==storage.last+100 then
+  if t==storage.last+74 then
     scene.no_captions()
     if enabled then
       assert(a.dst.get_item_count('iron-plate')==12 and a.box.get_item_count()==0)

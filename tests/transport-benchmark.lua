@@ -96,6 +96,14 @@ end
 if scenario.drain then
   script.on_event(defines.events.on_tick,function(event)
     local t=event.tick
+    if t>3000 and t<=9000 then
+      local stock=storage.dst.get_item_count(iron)
+      if stock>0 and not storage.waiting then
+        assert(stock==12)
+        log('TG_COURIER_RECEIPT '..t)
+      end
+      storage.waiting=stock>0
+    end
     if t>3000 and t<9000 and not storage.live and remote.call('tg-drain','listening','brigade')
       and remote.call('clockwork-couriers-probe','live') and remote.call('hydraulic-flumes-probe','live') then
       storage.live=true
@@ -140,6 +148,7 @@ script.on_nth_tick(120,function(e)
     if t>3000 then
       if scenario.direct then assert(direct==30,t..' direct '..direct) end
       assert(b==30 and c%12==0 and f%48==0,t..' '..b..' '..c..' '..f)
+      if scenario.drain and c>0 then log('TG_COURIER_SAMPLE '..t..' '..c) end
       storage.bq=storage.bq+b;storage.fq=storage.fq+f;storage.cq=storage.cq+c
     end
   end
@@ -148,7 +157,7 @@ script.on_nth_tick(120,function(e)
     log('TG_RESULT '..case..' '..b..' '..f..' '..c)
     if active then
       if scenario.direct then log('TG_DIRECT 30 plates per 120 ticks') end
-      assert(b==1500 and f==(old and 3024 or 2976) and c==60 and storage.full.get_item_count()==storage.copper and storage.full.get_item_count(iron)==0)
+      assert(b==1500 and f==(old and 3024 or 2976) and c==(scenario.legacy and 60 or 72) and storage.full.get_item_count()==storage.copper and storage.full.get_item_count(iron)==0)
       local boats=game.surfaces[1].find_entities_filtered{name='tg-flume-float'}
       assert(#boats==5)
       if not scenario.legacy then

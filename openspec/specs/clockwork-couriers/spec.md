@@ -23,15 +23,19 @@ Clockwork Couriers SHALL work independently in Factorio 2.1 base and Space Age. 
 - **AND** receiving gears without crafting does not complete the trigger, and a different fresh force remains locked
 
 ### Requirement: Floor-directed movement
-A courier SHALL walk straight at 3 tiles per simulation second on its current surface until instructed or stopped. Simple arrows SHALL set an absolute cardinal heading without wires or conditions. Couriers SHALL NOT carry players, seek destinations, take detours or turn around automatically.
+A courier SHALL walk straight at 4, 6 or 8 tiles per simulation second at starter, first or second spring tier respectively on its current surface until instructed or stopped. Simple arrows SHALL set an absolute cardinal heading without wires or conditions. Couriers SHALL NOT carry players, seek destinations, take detours or turn around automatically.
 
 #### Scenario: Sparse route and turn
 - **WHEN** a beetle walks 24 unobstructed tiles to a north arrow from the west
-- **THEN** it reaches the turn in eight simulation seconds, pivots north and stays on the marked centerline without an instruction on every tile
+- **THEN** it reaches the turn after 6, 4 or 3 simulation seconds respectively, pivots north and stays on the marked centerline without an instruction on every tile
 
 #### Scenario: Missing instruction
 - **WHEN** an intended turn is removed before arrival
 - **THEN** the beetle proceeds straight with its cargo until another instruction, obstruction or exhaustion
+
+#### Scenario: No accumulated timing error
+- **WHEN** an uninterrupted loaded beetle at the second spring tier walks 24 tiles with a turn after each of the first two 7-tile stretches
+- **THEN** it visits each instruction once and arrives in 180 movement ticks, spending 120 kJ, just like an empty beetle on the same path
 
 ### Requirement: Physical crossings and queues
 Couriers SHALL cross ordinary moving belts without extra cost, displacement or interference with belt contents. They SHALL be vulnerable to trains on ground rail. Two couriers SHALL NOT occupy the same space or inflict collision damage on each other.
@@ -44,6 +48,16 @@ Couriers SHALL cross ordinary moving belts without extra cost, displacement or i
 #### Scenario: Traffic backs up
 - **WHEN** a beetle queues behind a stopped courier traveling the same way
 - **THEN** it waits upright without alert, overtaking or energy drain and proceeds when the tile clears
+
+#### Scenario: Wait for ground traffic without immunity
+- **WHEN** a player, road vehicle or passing ground train blocks an otherwise legal departure, walking step or intended landing before launch
+- **THEN** the courier waits upright, reports waiting rather than collapsed, retains cargo and heading and spends no range while held, without issuing a breakdown alert
+- **AND** it resumes on its own when clear, without jumping over the obstruction, rerouting, or being protected from a train that actually strikes it
+
+#### Scenario: Save during a partial crossing
+- **WHEN** a character blocks the next step after a loaded beetle has entered a junction, a follower queues and the game is saved and reloaded before the character leaves
+- **THEN** no courier overlaps another, the admitted exit and partial position survive, and after clearance the leader completes that turn and pays for the walked tile once before the follower proceeds
+- **AND** removing the waiting courier instead releases its claims and recovers its actual contents once
 
 ### Requirement: Spring budget and activation
 A full winding SHALL last 320, 640 or 1,280 walking tiles (1,600, 3,200 or 6,400 kJ) by spring research level regardless of load. Walking SHALL consume 5 kJ per completed tile and jumping 10 kJ per tile from launch through landing; no other activity consumes range. New couriers SHALL start parked, empty and unwound unless placed for automatic activation at an operational winder. Explicit local or remote hand winding SHALL give a full charge without tools or consumables.
@@ -143,7 +157,7 @@ Routing mode SHALL provide one independent filter and optional circuit condition
 - **AND** if no configured filter matches even ignoring circuit gates, it collapses before entry with a no-matching-route alert instead of proceeding straight
 
 ### Requirement: Breakdown and deliberate recovery
-Head-on deadlock, an obstruction without a legal jump, exhaustion and unmatched routing SHALL stop affected couriers with a distinct folding and ground-drop animation, preserved cargo and a cause-specific map alert for their force. Clearing the cause SHALL NOT restart them. Authorized players SHALL be able to rotate and fully wind them locally or in remote view without a robot.
+Head-on deadlock, a permanent obstruction without a legal jump, exhaustion and unmatched routing SHALL stop affected couriers with a distinct folding and ground-drop animation, preserved cargo and a cause-specific map alert for their force. Clearing the cause SHALL NOT restart them. Authorized players SHALL be able to rotate and fully wind them locally or in remote view without a robot.
 
 #### Scenario: Two couriers meet head-on
 - **WHEN** two couriers face each other on adjacent tiles or each needs the other’s tile to land a jump, with followers behind them
@@ -153,6 +167,10 @@ Head-on deadlock, an obstruction without a legal jump, exhaustion and unmatched 
 #### Scenario: Correct a route remotely
 - **WHEN** a player removes an impassable wall or fixes a missing filter, rotates the affected beetle if needed and explicitly winds it from another surface
 - **THEN** the beetle stands up, clears its alert and resumes on a legal heading without moving cargo between surfaces
+
+#### Scenario: A real obstruction remains after traffic clears
+- **WHEN** a waiting courier finds a permanent impassable obstacle in its lane after a vehicle leaves
+- **THEN** it folds and alerts for obstruction with its basket intact; removing that obstacle alone does not restart it
 
 ### Requirement: Winder fleet management
 Both winders SHALL support local and circuit selection of Wind, Deploy and Collect. Wind services visitors without consuming stored beetles. Deploy SHALL accept crafted couriers by hand or inserter and release them fully wound only onto a clear exit. Collect SHALL store only empty visitors as items and service loaded visitors normally.
@@ -220,7 +238,7 @@ With no installation or all units idle, courier overhead SHALL be negligible aga
 - **THEN** delivery and cargo totals remain correct and measured update time, unit counts and engine version are available for comparison with the unused runs
 
 ### Requirement: Independent courier research
-Separate force research paths SHALL raise basket capacity, improve automatic winding and extend spring range in two steps from 320 to 640 to 1,280 walking tiles. Each first level SHALL require Clockwork couriers alongside automation science; second levels retain their existing prerequisites. The burner loop MUST remain usable without science packs. No upgrade SHALL require replacing existing couriers or stations, change walking speed or grant free stored energy.
+Separate force research paths SHALL raise basket capacity, improve automatic winding and extend spring range in two steps from 320 to 640 to 1,280 walking tiles. Each first level SHALL require Clockwork couriers alongside automation science; second levels retain their existing prerequisites. The burner loop MUST remain usable without science packs. Only springs change travel speed. No upgrade SHALL require replacement equipment or grant free energy.
 
 #### Scenario: Improve just the basket
 - **WHEN** only basket research completes and a loader serves a compatible large stack
@@ -233,12 +251,16 @@ Separate force research paths SHALL raise basket capacity, improve automatic win
 
 #### Scenario: Improve just range
 - **WHEN** spring research is completed without faster winding, including while a beetle is away from its winder
-- **THEN** existing charge buys exactly the same remaining distance; buffers can fund full springs of 3,200 kJ and 6,400 kJ at the respective levels
+- **THEN** walking and jumping speed increase, but existing charge buys exactly the same remaining distance; buffers can fund full springs of 3,200 kJ and 6,400 kJ at the respective levels
 - **AND** manual recovery restores the researched range; circuit deployment requires a clear exit, one spare and the full researched charge, and local signals report actual energy and remaining tiles
 
 #### Scenario: Upgrade during service
 - **WHEN** research changes during a winding or deployment and the trip is cold-reloaded
 - **THEN** that service honors its original terms once and subsequent services use the new terms; disabling or deconstructing the winder cannot duplicate stock, charge or the visitor
+
+#### Scenario: Research in motion
+- **WHEN** a force finishes spring research while one beetle is partway through a tile and another is airborne
+- **THEN** each completes the current tile or jump at its original speed and uses the new tier from the next leg, without changing another force, replaying an instruction or adding charge
 
 ### Requirement: Preserve starter entitlement on upgrade
 Forces with pre-trigger access SHALL retain the mechanical start on upgrade without repeating the milestone. Later initialization, settings changes and force creation SHALL NOT grant that entitlement to unrelated new forces.
@@ -254,11 +276,11 @@ Forces with pre-trigger access SHALL retain the mechanical start on upgrade with
 - **AND** re-enabling restores prior access without unlocking incomplete research or duplicating a trip
 
 ### Requirement: Automatic straight building jumps
-A courier facing a building obstruction SHALL automatically jump straight to the first legal landing in range without a pad. It MUST reserve a clear landing and afford the entire jump before takeoff. It SHALL NOT jump to bypass queued couriers, ground traffic, water, cliffs, gates controlling its route or a required instruction. Unobstructed movement remains walking.
+A courier facing a building obstruction SHALL automatically jump straight to the first legal landing in range without a pad, at twice its walking speed (8, 12 or 16 tiles/s). It MUST reserve a clear landing and afford the entire jump before takeoff. It SHALL NOT jump to bypass queued couriers, ground traffic, water, cliffs, gates controlling its route or a required instruction. Unobstructed movement remains walking.
 
 #### Scenario: Clear a building and land on the last joule
 - **WHEN** an empty or loaded courier with 40 kJ faces three building tiles followed by a stop winder four tiles from its center
-- **THEN** it visibly arcs with its cargo and moving shadow, pays 40 kJ once including the landing tile, docks at zero without a walking surcharge and can wind and repeat
+- **THEN** it visibly arcs with its cargo and moving shadow, lands after 30, 20 or 15 movement ticks respectively, pays 40 kJ once including the landing tile, docks at zero without a walking surcharge and can wind and repeat
 - **AND** landing on an arrow applies that instruction once; a junction landing requires fair admission and a clear reserved exit
 
 #### Scenario: An occupied landing is not a longer jump
@@ -299,3 +321,15 @@ Stations, winders and junctions SHALL use vanilla-style controls with immediate 
 #### Scenario: Copy settings without a fleet
 - **WHEN** a robot rebuilds a wired plan in stages or a stale player edits a replaced station
 - **THEN** valid configuration survives without copying visitors, energy, signals or stock; only actual wires activate circuit behavior and stale edits affect nothing
+
+### Requirement: Player-controlled circulation
+Couriers SHALL follow the programmed route even when every pass-through destination is satisfied. They MUST NOT park, add a departure delay or seek another destination based on remote demand. Ordinary station waits, instructions, service, traffic and circuit conditions still apply.
+
+#### Scenario: Satisfied stops and player-controlled dispatch
+- **WHEN** a full starter beetle passes three supplied unloaders each targeting four matching items, with an open return route through a fueled winder and loader
+- **THEN** it returns with all 12 items, pays normal travel costs and sets out again without a demand check
+- **AND** closing the only matching exit of a wired junction holds it without draining range; reopening that exit lets it continue
+
+#### Scenario: A delivery round feeds the remaining stops
+- **WHEN** that beetle revisits the same pass-through stops with the first still satisfied and the others empty
+- **THEN** it leaves four at each empty stop and returns with four, without changing capacity, service time, filters or the loader's top-up policy

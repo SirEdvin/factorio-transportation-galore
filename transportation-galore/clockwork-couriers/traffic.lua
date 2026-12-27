@@ -173,6 +173,10 @@ local function dock(b,n)
   if n.entity.valid then net.update(n) end
 end
 
+local function temporary(e)
+  return e.type=='character' or (e.type=='car' and e.name~='tg-beetle') or e.train~=nil
+end
+
 -- Check the swept footprint, including new obstacles during a leg. Native
 -- car collision layers include ground trains and players but not belts.
 local function clear(b,x,y,landing)
@@ -184,7 +188,7 @@ local function clear(b,x,y,landing)
     if s.get_tile(tx,ty).collides_with('player') then return false end
   end end
   for _,other in pairs(s.find_entities_filtered{area={{l,t},{r,u}},collision_mask={'player','train','car'}}) do
-    if other~=e and other.type~='entity-ghost' then return false end
+    if other~=e and other.type~='entity-ghost' then return false,temporary(other) end
   end
   return true
 end
@@ -198,9 +202,15 @@ local function admit(b,x,y,ticket)
   undock(b)
   b.ready,b.to,b.progress=nil,key(x,y),0
   local span=math.abs(x-b.x)+math.abs(y-b.y)
+  -- Round cumulative motion up to a tick. Only a completed leg earns the excess.
+  local stride=cfg.stride(b.entity.force)
+  local duration=(span>1 and span*stride/2 or stride)-(b.carry or 0)
+  local last=b.leg
+  b.leg=math.ceil(duration/4)
+  b.excess=b.leg*4-duration
   if span>1 then
     b.joules=b.joules-span*10000
-    b.flight={x=x,y=y,ticks=span*10,plate=instruction(b,b.to)}
+    b.flight={x=x,y=y,plate=instruction(b,b.to)}
   end
   b.interrupted=b.dir
   b.grid.owners[b.to]=b
@@ -209,22 +219,24 @@ local function admit(b,x,y,ticket)
   if b.after then b.grid.owners[b.after]=b end
   b.entity.orientation=b.dir/4
   wake(b)
-  if b.flight and b.state=='moving' then display.beetle(b) end
+  if b.state=='moving' and (b.flight or last~=b.leg) then display.beetle(b) end
   state(b,'moving')
 end
 
 -- Only jump over a continuous row of buildings, never a queue or a route instruction.
-local function building(b,x,y)
+local function obstruction(b,x,y)
   local s=b.entity.surface
-  if b.grid.plates[key(x,y)] or s.get_tile(x,y).collides_with('player') then return false end
+  if s.get_tile(x,y).collides_with('player') then return 'blocked' end
   local found=false
   for _,v in pairs(s.find_entities_filtered{area={{x+.21,y+.21},{x+.79,y+.79}},collision_mask={'player','train','car'}}) do
     if v.type~='entity-ghost' then
-      if not v.has_flag('player-creation') or v.type=='car' or v.type=='gate' or v.train then return false end
+      if temporary(v) then return 'yield' end
+      if not v.has_flag('player-creation') or v.type=='car' or v.type=='gate' then return 'blocked' end
       found=true
     end
   end
-  return found
+  if found and not b.grid.plates[key(x,y)] then return 'building' end
+  return 'blocked'
 end
 
 -- Collect both walking and flying approaches before awarding the landing and exit.
@@ -247,6 +259,7 @@ local function crossing(n,offers)
           if owner==b or (not owner and open(n.entity,ex,ey)) then
             admit(b,n.x,n.y,{plate=n,dir=out,incoming=d,group=group,exit=exit})
             winner=b
+          elseif not owner and obstruction(b,ex,ey)=='yield' then stop(b,'yield')
           else stop(b,'exit') end
         end
       end
@@ -275,13 +288,16 @@ local function depart(b,requests)
       else admit(b,x,y) end
       return
     end
-    if b.ticket or not building(b,x,y) then break end
+    local cause=obstruction(b,x,y)
+    if cause=='yield' then stop(b,'yield'); return end
+    if b.ticket or cause~='building' then break end
   end
   collapse(b,'blocked')
 end
 
 local function arrive(b,x,y)
   local previous=b.key
+  b.carry=b.excess
   b.x,b.y,b.key,b.progress,b.to=x,y,b.to,nil,nil
   if previous~=b.after then release(b,previous) end
   if b.flight then b.flight=nil else b.joules=b.joules-5000 end
@@ -322,8 +338,8 @@ end
 local function fly(b)
   local f=b.flight
   local t=b.progress+1
-  local u=t/f.ticks
-  if t==f.ticks then
+  local u=t/b.leg
+  if t==b.leg then
     local n=instruction(b,b.to)
     if not clear(b,f.x+.5,f.y+.5,true) or n~=f.plate then cancel_flight(b); return end
     if b.ticket then
@@ -335,7 +351,7 @@ local function fly(b)
   if not b.entity.teleport(p,nil,false,false) then cancel_flight(b); return end
   assert(b.box.teleport(b.entity.position,nil,false,false))
   b.progress=t
-  if t==f.ticks then
+  if t==b.leg then
     display.flight(b,nil)
     arrive(b,f.x,f.y)
   else display.flight(b,u) end
@@ -344,16 +360,20 @@ end
 local function step(b)
   local x,y=ahead(b.x,b.y,b.dir)
   local t=b.progress+1
-  local px,py=b.x+.5+(x-b.x)*t/20,b.y+.5+(y-b.y)*t/20
-  if not clear(b,px,py) or not b.entity.teleport({px,py},nil,false,false) then
+  local px,py=b.x+.5+(x-b.x)*t/b.leg,b.y+.5+(y-b.y)*t/b.leg
+  local free,yielding=clear(b,px,py)
+  if yielding then stop(b,'yield'); return end
+  if not free or not b.entity.teleport({px,py},nil,false,false) then
     collapse(b,'blocked'); return
   end
   assert(b.box.teleport(b.entity.position,nil,false,false))
   b.progress=t
-  if t==20 then arrive(b,x,y) end
+  if b.wait then state(b,'moving') end
+  if t==b.leg then arrive(b,x,y) end
 end
 
 function traffic.turn(b)
+  if b.to and not b.cause then return end
   if b.state=='moving' or b.action or b.service then return end
   cancel_crossing(b)
   b.dir=(b.dir+1)%4
@@ -362,6 +382,7 @@ function traffic.turn(b)
   display.beetle(b)
 end
 function traffic.wind(b)
+  if b.to and not b.cause then return end
   if b.service and b.wait=='power' then
     display.tool(b.service)
     b.action,b.service=nil,nil
@@ -385,7 +406,7 @@ local function crank(b)
   if b.to then
     local v=delta[b.interrupted+1]
     b.progress=math.max(0,b.progress-1)
-    local x,y=b.x+.5+v[1]*b.progress/20,b.y+.5+v[2]*b.progress/20
+    local x,y=b.x+.5+v[1]*b.progress/b.leg,b.y+.5+v[2]*b.progress/b.leg
     if not clear(b,x,y) or not b.entity.teleport({x,y},nil,false,false) then
       b.progress=b.progress+1; b.action=nil; collapse(b,'blocked'); return
     end
