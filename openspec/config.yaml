@@ -1,26 +1,33 @@
 schema: spec-driven
 
 context: |
-  Transportation Galore adds fun alternatives to the main transport network.
-  Balance each method against logistic robots or belts, whichever fits the trip better.
-  At equal distance and throughput, aim for similar construction materials and energy per delivery for robots,
-  or the material cost of enough belts to serve the route.
+  Transportation Galore adds fun, practical alternatives to vanilla logistics.
+  Give each method a modest but clear advantage over belts or the best relevant vanilla option in its niche.
+  Balance that advantage with an engineering problem players can solve through better factory design.
+  For example, a 4×4 brigade arm can serve several machines, but players must plan space and reach around it.
+  Put complexity in the layout, not the controls. Avoid repetitive chores, arbitrary restrictions and redundant machinery.
+  Use material and energy costs as comparisons, not parity targets. Vanilla should still win in other layouts.
   Expect small installations. When nothing is built or all units are idle, the impact on UPS should be negligible.
   Each method must work independently in the base game and Space Age without changing unrelated vanilla mechanics.
   Give each method its own startup setting so players can disable it without disabling other methods.
 
 rules:
   proposal:
-    - Describe what makes the method fun at equal cost. Name the comparison and explain any departure from these principles.
-    - Identify a new transport mechanic, not just a faster tier. Give one use case where it shines and one where vanilla wins.
+    - For a new method, describe the fun decision it introduces beyond a faster tier. What constraint limits its advantage and how can players optimize around it?
+    - Sketch a useful installation and replace it with the best vanilla solution available at that research stage. Explain what players lose by switching and where vanilla wins instead. Revise the idea if extra complexity buys nothing.
   design:
-    - Show a worked cost comparison for a representative route. For fluids or players, explain the equivalent load.
-    - Unlock the method when its use case first becomes relevant. Explain the research and recipe choices.
+    - Compare complete installations for the same trip and load, including endpoints, carriers, return trips and support equipment. For fluids or players, explain the equivalent load.
+    - Work out sustained throughput, latency, footprint, construction and operating costs. Explain how distance, setup effort and expansion affect the trade-off.
+    - Unlock the method when its use case first becomes relevant. Explain recipes, upgrades and whether later alternatives such as logistic robots complement or replace it.
+    - Identify the closest vanilla controls and existing infrastructure players can reuse. Justify custom interactions and dedicated intermediaries.
     - Give the method a distinct visual identity. Make movement satisfying to watch and show cargo in transit where practical.
   specs:
     - Cover active use, no units built and all units idle in the performance criteria.
-    - Specify blueprint, construction robot and circuit network behavior where applicable.
+    - Assess filters, circuit control and readout, blueprints and construction robots. Specify useful automation and explain meaningful omissions.
+    - For direct transfers, define eligible sources and sinks by capability, respect machine demand and bound any batch overshoot. Cover distribution, blocked recipients and automatic recovery.
     - Define safe outcomes for interruptions, deconstruction, reload and disabling the method on an existing save. Never silently lose or duplicate cargo or strand players.
   tasks:
+    - Demonstrate the claimed advantage in a working factory or player trip. Check what happens when the constraint matters and how a better layout helps.
+    - Check player controls, English localization, icons and unlocks in game. Follow openspec/specs/transport-research-presentation/spec.md for research.
     - Benchmark a small working setup. Compare update time for both unused cases against the same factory without the feature.
     - Verify the method in the base game and Space Age. Test disabling it on a copy of a populated save and check that other methods still work.

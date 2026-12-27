@@ -6,24 +6,34 @@
 2. Use one branch, one OpenSpec change and one pull request. Follow the design criteria in `openspec/config.yaml`. Keep this on-request workflow here.
 3. Implement the complete trip in `transportation-galore/`.
 4. Test delivery and an unavailable destination in Factorio. Check for lost or duplicated cargo or stranded players. Test save and reload if a trip stores state.
-5. Document a working example in `README.md` and attach a short in-game demonstration to the PR.
+5. Document a working example in `README.md` and attach a short in-game demonstration to the PR. Show production that depends on the deliveries, or a useful player journey, not just a transfer between test chests.
 
 Start only on request. Do not schedule work or make up skipped weeks.
+
+## Designing for players
+
+- Before implementation, compare the proposed layout with its vanilla replacement. Identify the practical advantage, the engineering constraint that keeps it in check and a layout choice that rewards clever play. If belts do the same job more easily with no downside, revise the design.
+- Inspect the closest vanilla interaction first, such as an inserter for transfers or a roboport for fleet management. Prefer direct connections, sensible defaults and one configurable machine over several specialized variants.
+- Use normal rotation and placement controls, show reach while building and use real inventory slots for player-accessible stock. Show circuit controls only when wired. Apply valid edits immediately; confirm destructive actions.
+- Exercise the affected interactions in the graphical client as a player. Build and configure the route, interrupt it and watch it recover. Check related methods when changing a shared convention.
 
 ## Implementation
 
 - Prefer native Factorio simulation over Lua. Use filtered events where possible, avoid repeated world scans and stop tick handlers when they have no work.
 - Prefix new prototype names with `tg-`. Group each method's code and assets together. Share code only when methods actually need it.
+- During early development, document intentional breaking changes and what players must rebuild rather than keeping obsolete machinery solely for compatibility. Revisit this policy around 0.5.0. Preserve cargo and player safety in supported saves.
 
 ## Visual design and review
 
 - Create original industrial artwork in Blender. Keep editable sources outside the mod package. Match nearby vanilla machines in scale, lighting, shadows and wear.
 - Give each method a distinct silhouette and working mechanism, not a recolor of the same chassis. Show direction through intake and outlet shapes, motion and visible cargo. Keep repeated route tiles quieter than the carrier.
-- No permanent arrow trails, per-tile chevrons or floating status text in normal play. Show routing aids during placement, on selection or in Alt-mode. Use native alerts for faults and tooltips for details. Never rely on color alone.
+- Avoid permanent arrow trails and per-tile chevrons. If direction is otherwise invisible, use a small cue on the empty model. Show routing aids during placement, on selection or in Alt-mode. Keep statistics in the UI or tooltips, not floating text, even in Alt-mode. Use native alerts for faults. Never rely on color alone.
+- Watch a full pickup, travel, delivery and return cycle where applicable. Check handoffs, turns, congestion, orientation and character layering for gaps, clipping or disappearing cargo. Inspect changed windows and icons at normal UI scale.
 - Before integrating each design, show the user uncaptioned in-game views of an idle and a working route beside vanilla equipment at normal zoom, with Alt-mode off. Check that the carrier and cargo stand out without overlays. Verify routing cues separately, then get visual approval. A passing smoke test is not visual approval.
 
 ## Verification tools
 
+- Use focused smoke tests for narrow changes. Expand coverage for shared transfer or persistence changes. Keep the full safety and benchmark checks for new methods; reuse results only when the relevant build and setup are unchanged.
 - Build the versioned ZIP from `transportation-galore/` using the name and version in `info.json`. Include the root `LICENSE` in the packaged mod directory.
 - Use a reusable headless test harness with isolated saves and mod directories for the base game and Space Age.
 - Reuse the same benchmark setup for the baseline, no units built, idle units and a small active installation. Report the engine version, unit counts and update time.
