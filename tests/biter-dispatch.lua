@@ -23,6 +23,14 @@ local function setup(s)
   local red=defines.wire_connector_id.circuit_red
   assert(c.get_wire_connector(red,true).connect_to(g[3].get_wire_connector(red,true)))
   storage.signal=c.get_or_create_control_behavior().get_section(1);signal(1,'E')
+  local manual=lane(30,{wait=0,gate=true,emergency=true},ammo,10)
+  local off=lane(-30,{wait=0,disabled=true,gate=true,emergency=true},ammo,10)
+  for _,row in ipairs{manual,off} do scene.stock(row[3],ammo,10) end
+  storage.manual,storage.off=manual,off
+  local green=defines.wire_connector_id.circuit_green
+  local bus=assert(s.create_entity{name='constant-combinator',position={-3.5,25.5},force='player'})
+  assert(bus.get_wire_connector(green,true).connect_to(manual[3].get_wire_connector(green,true)))
+  storage.bus=bus
   local batch=lane(10,{wait=12},iron,16);storage.batch=batch
   scene.stock(batch[3],iron,3)
   if script.active_mods['space-age'] then
@@ -68,7 +76,10 @@ script.on_event(defines.events.on_tick,function(e)
   end
   assert(n[4].get_item_count()<=8 and n[5].get_item_count()<=30)
   if t<=600 then assert(#units(s,-10)==0 and g[3].get_item_count(ammo)==2) end
+  assert(storage.off[3].get_item_count(ammo)==10 and #units(s,-30)==0)
+  if t<=600 then assert(storage.manual[3].get_item_count(ammo)==10 and #units(s,30)==0) end
   if t==600 then
+    storage.bus.destroy()
     assert(g[3].get_signal({type='virtual',name='signal-E'},defines.wire_connector_id.circuit_red)==1)
     signal(2,'G');scene.stock(h[3],iron,2)
   end
@@ -83,6 +94,8 @@ script.on_event(defines.events.on_tick,function(e)
     assert(#peers==0 and n[5].get_item_count(iron)==30,'opposing workers failed to pass')
   end
   if t==3300 then
+    assert(storage.manual[4].get_item_count(ammo)==10 and #units(s,30)==0)
+    log('TG_GATES silent green held, last wire released once, manual stop held')
     assert(storage.competition and storage.mixed and #peers==0)
     assert(n[4].get_item_count(ammo)==8 and n[5].get_item_count(iron)==30 and n[3].get_item_count()==0)
     assert(g[4].get_item_count(ammo)==2 and h[4].get_item_count(iron)==5 and #units(s,10)+#units(s,-10)==0)

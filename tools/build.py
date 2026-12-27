@@ -10,8 +10,8 @@ INFO = json.loads((MOD / 'info.json').read_text())
 NAME = f"{INFO['name']}_{INFO['version']}"
 
 
-def build():
-    archive = ROOT / f'{NAME}.zip'
+def build(output=ROOT):
+    archive = output / f'{NAME}.zip'
     files = {'LICENSE': ROOT / 'LICENSE'}
     for path in sorted(MOD.rglob('*')):
         if path.is_dir():

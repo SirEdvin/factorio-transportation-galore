@@ -46,16 +46,6 @@ function cargo.remove(n, buffer)
     if n.fluid then contact.strand(n) end
     recover(n.bucket, buffer)
   end
-  -- Mining already collects the public chest. Rescue its contents before death/script removal.
-  if not buffer and n.entity.valid and n.buffer and n.buffer.valid then
-    for i = 1, #n.buffer do
-      if n.buffer[i].valid_for_read then
-        local box = cargo.helper(n.entity, 'bucket')
-        assert(box.get_inventory(chest)[1].swap_stack(n.buffer[i]))
-        recover(box)
-      end
-    end
-  end
 end
 
 return cargo

@@ -19,16 +19,13 @@ local function setup(s)
     return assert(s.create_entity{name=name,position={x,y},force='player'})
   end
   at('electric-energy-interface',-5,5);at('substation',0,5)
-  local function machine(x,space)
+  local function machine(x,recipe)
     local e=at('assembling-machine-2',x+.5,-1.5)
-    e.disabled_by_script=true;e.set_recipe('iron-gear-wheel')
+    e.disabled_by_script=true;e.set_recipe(recipe)
     local input=e.get_inventory(defines.inventory.crafter_input)
     local full=input.insert{name=plate,count=1000}
-    assert(full>=100)
-    if not space then input.clear()
-    elseif space>0 then assert(input.remove{name=plate,count=space}==space) end
-    storage.full=full
-    return input
+    assert(full>=100 and input.remove{name=plate,count=2}==2)
+    return input,full-2
   end
   local f=at('stone-furnace',1,-1)
   storage.a=f.get_output_inventory();assert(storage.a[1].set_stack{name=plate,count=48})
@@ -54,8 +51,11 @@ local function setup(s)
   assert(not next(storage.west.infinity_container_filters) and not storage.west.remove_unfiltered_items)
   assert(storage.west.insert{name=copper,count=37}==37 and storage.west.insert{name='coal',count=1}==1)
   storage.block=at('iron-chest',-12.5,-2.5)
-  storage.partial=machine(4,2);storage.fullport=machine(7,0)
-  storage.queue=machine(10,2);storage.last=machine(14)
+  storage.partial=at('steel-chest',4.5,-.5).get_inventory(defines.inventory.chest)
+  storage.partial.set_bar(2);assert(storage.partial.insert{name=plate,count=98}==98)
+  storage.satisfied,storage.initial=machine(7,'iron-gear-wheel')
+  storage.queue=machine(10,'tg-probe-bulk');assert(storage.queue.get_item_count()==100)
+  storage.last=at('steel-chest',14.5,-.5).get_inventory(defines.inventory.chest)
   for x=0,16 do
     local service=(x==1 or x==2) and 'pickup' or (x==4 or x==7 or x==10 or x==14) and 'delivery' or nil
     local cfg=service and {service=service,side=3,filter={name=plate}}
@@ -66,6 +66,8 @@ local function setup(s)
   end
   place(s,'player',16,1,8)
   storage.pump,storage.reserve=place(s,'player',0,1,0,'pump',{target=3})
+  local inv=storage.reserve.get_inventory(defines.inventory.chest)
+  assert(inv.set_filter(1,nil) and inv.insert{name=plate,count=8}==8)
   storage.zero=place(s,'player',-8,1,0,'pump',{target=0})
   at('pipe',-.5,1.5)
   at('pipe',-1.5,1.5)
@@ -91,37 +93,41 @@ script.on_event(defines.events.on_tick,function(event)
   if t==350 then assert(#west==1 and held+delivered==0);storage.block.destroy() end
   if t==850 then assert(delivered==37) end
   if t<200 then assert(#boats==0 and storage.a.get_item_count()==48);return end
-  if t==200 then assert(r.insert{name=crate,count=2}==2) end
+  if t==200 then
+    assert(#boats==0 and r.remove_item{name=plate,count=8}==8)
+    assert(r.get_inventory(defines.inventory.chest).set_filter(1,crate) and r.insert{name=crate,count=2}==2)
+  end
   assert(#boats+r.get_item_count()==2+(storage.added or 0))
   if #boats>(storage.previous or 0) then
     assert(not storage.launch or t-storage.launch>=96);storage.launch=t
   end
   storage.previous=#boats
-  local q,full=storage.queue,storage.full
+  local q=storage.queue
   local total=storage.a.get_item_count()+storage.b.get_item_count()+storage.last.get_item_count()
-    +storage.partial.get_item_count()+q.get_item_count()-2*full+4+(storage.removed or 0)
+    +storage.partial.get_item_count()-98+q.get_item_count()-100+(storage.removed or 0)
   for _,boat in pairs(boats) do total=total+boat.get_item_count(plate);assert(boat.get_item_count(crate)==1) end
-  assert(total==240+(storage.new or 0) and storage.fullport.get_item_count()==full,serpent.line{t,total})
+  assert(total==240+(storage.new or 0) and storage.satisfied.get_item_count()==storage.initial,serpent.line{t,total})
   if t==700 then
-    assert(#boats==2 and storage.partial.get_item_count()==full and q.get_item_count()==full)
+    assert(#boats==2 and storage.partial.get_item_count()==100 and q.get_item_count()==102)
     assert(storage.last.is_empty() and storage.a.is_empty() and storage.b.get_item_count()==144)
     local positions={}
     for _,b in pairs(boats) do positions[b.position.x]=b.get_item_count(plate) end
     assert(positions[11.5]==44 and positions[10.5]==48,serpent.line(positions))
     storage.removed=q.remove{name=plate,count=100};assert(storage.removed==100)
     storage.signal.set_slot(2,{value={type='virtual',name='signal-D',quality='normal'},min=-1})
+    if game.is_multiplayer() then game.server_save('tg');log('TG_SAVED queued with room again') end
   elseif t==750 then
     -- Reopening the receiver's gate must not grant a second Put on this visit.
     assert(storage.stop.get_signal({type='virtual',name='signal-D'},defines.wire_connector_id.circuit_red)==-1)
     storage.signal.set_slot(2,{value={type='virtual',name='signal-D',quality='normal'},min=1})
   elseif t==850 then
     assert(storage.stop.get_signal({type='virtual',name='signal-D'},defines.wire_connector_id.circuit_red)==1)
-    assert(q.get_item_count()==full-100 and storage.last.is_empty())
+    assert(q.get_item_count()==2 and storage.last.is_empty())
     storage.signal.set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=1})
     assert(storage.a[1].set_stack{name=plate,count=96});storage.new=96
   elseif t>850 and not storage.drain then
     if storage.a.get_item_count()==48 and not storage.first then
-      assert(storage.last.get_item_count()==92 and q.get_item_count()==full-100)
+      assert(storage.last.get_item_count()==92 and q.get_item_count()==2)
       storage.first=t
     end
     if storage.b.get_item_count()==96 then
@@ -134,7 +140,7 @@ script.on_event(defines.events.on_tick,function(event)
   elseif storage.drain then
     assert(storage.a.get_item_count()==48 and storage.b.get_item_count()==96,'pickup while draining')
     if t==storage.drain+1100 then
-      assert(#boats==2 and q.get_item_count()==full-4 and storage.last.get_item_count()==92)
+      assert(#boats==2 and q.get_item_count()==98 and storage.last.get_item_count()==92)
       assert(r.remove_item{name=crate,count=2}==2);storage.added=198
     elseif #boats==0 then
       assert(r.get_item_count()==200 and storage.added==198)

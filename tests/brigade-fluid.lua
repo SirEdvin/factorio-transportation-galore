@@ -1,33 +1,8 @@
--- Disposable contact prototype. The companion owns the batches, not the player ZIP.
+-- Compare a real funded arm to a pipe. The companion owns only the contact trials.
+local scene=require('brigade-scene')
 local profile=require('profile')
 local enabled=settings.startup['tg-enable-mechanical-bucket-brigade'].value
-script.on_init(function()
-  profile()
-  remote.call('freeplay','set_skip_intro',true)
-  remote.call('freeplay','set_disable_crashsite',true)
-  local s=game.surfaces[1]
-  s.always_day=true
-  s.daytime=0
-  s.request_to_generate_chunks({0,0},2)
-  s.force_generate_chunk_requests()
-  local tiles={}
-  for x=-14,24 do for y=-10,26 do
-    tiles[#tiles+1]={name='stone-path',position={x,y}}
-  end end
-  s.set_tiles(tiles,true,true,true)
-  for _,e in pairs(s.find_entities_filtered{area={{-14,-10},{25,27}},type={'tree','resource','simple-entity'}}) do e.destroy() end
-  log('TG_SCENE_READY')
-end)
-
-local function make(name,x,y,d)
-  return assert(game.surfaces[1].create_entity{name=name,position={x,y},direction=d or 0,
-    force='player',raise_built=true,create_build_effect_smoke=false})
-end
-local function steam(amount,temp) return {name='steam',amount=amount,temperature=temp} end
-local function near(a,b,epsilon) assert(math.abs(a-b)<=(epsilon or 1e-6),serpent.line{a,b}) end
-local function check(f,amount,temp)
-  assert(f and f.name=='steam');near(f.amount,amount);near(f.temperature,temp,.001)
-end
+local make,steam,near,check=scene.make,scene.steam,scene.near,scene.check
 local function direction(e,i)
   local box=e.get_fluid_box_prototype(i)
   if box.production_type then return box.production_type end
@@ -99,15 +74,15 @@ local function trial()
   plant.set_recipe('heavy-oil-cracking');near(pour(plant,k,f),0)
   assert(storage.error<.0001 and storage.rounding<.00000006)
   storage.spent=removed;check(f,50-removed,421.25)
-  local crane=make('tg-brigade-arm',0,10,4)
+  local crane=make('tg-brigade-crane',0,10,4)
   local drive=assert(crane.surface.find_entity('tg-brigade-drive',crane.position))
   assert(drive.energy==0 and not drive.electric_network_id)
   for x=-3,2 do for y=7,12 do
-    if x< -1 or x>0 or y<9 or y>10 then make('steel-chest',x+.5,y+.5) end
+    if x< -2 or x>1 or y<8 or y>11 then make('steel-chest',x+.5,y+.5) end
   end end
   local site=crane.position
   crane.destroy{raise_destroy=true}
-  for x=-1,0 do for y=9,10 do make('steel-chest',x+.5,y+.5) end end
+  for x=-2,1 do for y=8,11 do make('steel-chest',x+.5,y+.5) end end
   assert(not game.surfaces[1].find_non_colliding_position('storage-tank',site,2,.5))
   storage.marker=rendering.draw_sprite{sprite='fluid/steam',target=site,surface=game.surfaces[1],forces={'player'}}
   storage.load=f
@@ -132,9 +107,9 @@ local function setup()
     for _,v in pairs(recipe.ingredients) do cost=cost+v.amount*iron(v.name) end
     return cost/recipe.products[1].amount
   end
-  assert(iron('tg-brigade-arm')==82 and 10*iron('pipe')==10)
-  storage.arm=make('tg-brigade-arm',0,0,4)
-  storage.drive=assert(game.surfaces[1].find_entity('tg-brigade-drive',{0,0}))
+  assert(iron('tg-brigade-crane')==82 and 10*iron('pipe')==10)
+  storage.drive=scene.crane(0,0,{f=-5.5,r=.5},{f=5.5,r=.5}).drive
+  storage.drive.energy=0
   storage.grid=make('electric-energy-interface',-3,-4)
   storage.grid.power_production=0;storage.grid.power_usage=0
   storage.grid.electric_buffer_size=5000000;storage.grid.energy=5000000
@@ -161,9 +136,7 @@ local function compare(t)
     end
     for _,source in ipairs{storage.src,storage.left} do near(source.add_fluid(1,steam(50,421.25)),50) end
   end
-  if r==0 or r==beat then assert(d.energy>=10000);d.energy=d.energy-10000 end
-  if r==beat/2 then storage.batch=storage.src.remove_fluid(1,50);check(storage.batch,50,421.25) end
-  if r==beat*1.5 then near(pour(storage.dst,1,storage.batch),50) end
+  if r==beat/2+2 then assert(not storage.src.get_fluid(1) and not storage.dst.get_fluid(1)) end
   if r==beat*2.5 then
     local direct=storage.dst.remove_fluid(1,50)
     local pipe=storage.right.remove_fluid_segment_fluid(1,50)
@@ -182,12 +155,12 @@ script.on_event(defines.events.on_tick,function(event)
   if not phase then
     assert(enabled)
     if t==2 then profile();setup() end
-    if t>=120 and t<=3720 then compare(t-120) end
+    if t>=119 and t<=3719 then compare(t-119) end
     if t==3721 then
       game.forces.player.technologies['tg-brigade-speed'].researched=true
       storage.pipe,storage.units=0,0
     end
-    if t>=3840 then compare(t-3840) end
+    if t>=3839 and t<=7439 then compare(t-3839) end
     if t==7440 then save('stranded') end
     return
   end

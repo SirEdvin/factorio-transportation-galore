@@ -1,4 +1,4 @@
-"""blender -b -t 1 --python-exit-code 1 -P art/brigade/model.py -- OUT ewns"""
+"""Shared Blender primitives for the brigade and its inventory icon."""
 import math as m
 import sys
 from pathlib import Path
@@ -129,116 +129,11 @@ def pedestal(role, direction):
         block(1, side*.35, .5, (.17, .24, .24), steel)
         block(.82, side*.35, .54, (.18, .18, .07), black)
     drum(0, 0, .25, .19, .69, iron)
-    if role == 'station':
-        # Flared intake, open between two heavy rim plates.
-        block(-.71, 0, .62, (.65, 1.64, .5), copper)
-        block(-.72, 0, .86, (.62, 1.62, .08), black)
-        for side in (-1, 1):
-            block(-.71+side*.31, 0, .91, (.09, 1.8, .14), steel)
-            block(-.71, side*.84, .89, (.67, .1, .17), yellow)
-        for i in range(-2, 3):
-            block(-.72, .29*i, .9, (.55, .045, .05), iron)
-    elif role == 'junction':
-        drum(0, 0, .4, .14, .82, copper)
-        for i in range(16):
-            angle = i*m.pi/8
-            box((.8*m.cos(angle), .8*m.sin(angle), .53), (.22, .15, .16), iron, angle)
-        for side, mat in ((-1, red), (1, green)):
-            block(0, .78*side, .6, (.54, .38, .2), iron)
-            block(0, .9*side, .71, (.42, .11, .13), steel)
-            drum(side*.79, -.52, .23, .56, .095, black)
-            drum(side*.79, -.52, .79, .16, .114, mat)
-    else:
-        block(-.65, 0, .5, (.48, .98, .5), iron)
-        for i in range(-2, 3):
-            block(-.68, i*.17, .72, (.45, .075, .18), copper)
+    block(-.65, 0, .5, (.48, .98, .5), iron)
+    for i in range(-2, 3):
+        block(-.68, i*.17, .72, (.45, .075, .18), copper)
     for z, h, r, mat in ((.42, .22, .55, black), (.64, .09, .54, steel),
                          (.73, .24, .44, iron), (.97, .08, .39, copper)):
         drum(0, 0, z, h, r, mat)
     for i in range(8):
         drum(.46*m.cos(i*m.pi/4), .46*m.sin(i*m.pi/4), .72, .08, .06, black, sides=6)
-
-
-def save_scene(key, size, offset=(0, 0)):
-    if key in ('arm-e', 'junction-e', 'station-e', 'e18', 'long-e18'):
-        s.camera.data.ortho_scale = size
-        s.render.resolution_x = s.render.resolution_y = 64*size
-        s.camera.location = (offset[0], -50-offset[1]/m.sqrt(2), 50-offset[1]/m.sqrt(2))
-        b.ops.wm.save_as_mainfile(filepath=str(out/(key+'.blend')), compress=True, copy=True)
-    render(key, size, offset)
-
-
-def wrist(direction, frame, returning, span):
-    start('Skip crane')
-    angle = {'e':0, 'n':m.pi/2, 'w':m.pi, 's':-m.pi/2}[direction]
-    # Fold to the same cradle on every bearing, including through a corner.
-    t = .5-.5*m.cos(m.pi*frame/18)
-    turn = min(frame/12, 1)
-    a = angle * (.5-.5*m.cos(m.pi*turn))
-
-    def point(x, y, z, bearing=a):
-        return Vector((x*m.cos(bearing)-y*m.sin(bearing), x*m.sin(bearing)+y*m.cos(bearing), z))
-
-    # Leave room between rims before centring the opposite rack.
-    reach = (span/2-.85)*t + .85*max(0, (frame-14)/4)
-    lane = .77*t
-    slide = (0, .22, .5, .88, 1)[frame-14] if returning else 0
-    pivot = point(0, 0, 1.07)
-    sweep = .9*m.sin(m.pi*t) if direction == 'w' else 0
-    elbow = point((span/4-.1)*t, .23*t, 3.08-.15*t, angle) + Vector((-.48*(1-t), 0, 0))
-    tip = point(reach, lane, 2.46+.4*m.sin(m.pi*t)+.26*t, angle) + Vector((.78*(1-t), sweep, 0))
-    swivel = max(slide, (frame-14)/4)
-    pickup = tip-point(0, 2*lane*slide, 0)
-    if swivel:
-        # Side-mounted slides leave the opening visible during coupling.
-        shoe = tip-point(.43, 0, 0)
-        end = shoe-point(0, 2*lane*swivel, 0)
-        pipe(shoe, end, .057, steel)
-        pipe(end, end+point(.43, 0, 0), .073, iron)
-    # Box section, external hydraulic ram and a dark service loop.
-    pipe(pivot, elbow, .21, iron, 8, .15)
-    pipe(elbow, tip, .174, yellow, 8, .142)
-    pipe(elbow.lerp(tip, .48), elbow.lerp(tip, .72), .181, iron, 8)
-    bend = elbow.lerp(tip, .48)+point(0, 0, .23)
-    pipe(elbow, bend, .042, black)
-    pipe(bend, tip, .042, black)
-    for side in (-1, 1):
-        lug = point(.24, side*.22, .96)
-        anchor = elbow.lerp(tip, .24)+point(0, side*.16, -.09)
-        gland = lug.lerp(anchor, .62)
-        pipe(lug, gland, .094, copper)
-        pipe(gland, anchor, .057, steel)
-        pipe(elbow+point(0, side*.15, 0), tip+point(0, side*.12, 0), .055, yellow)
-    for p, r in ((pivot, .32), (elbow, .235), (tip, .17)):
-        for length, scale, mat in ((1.22, 1, yellow), (1.34, .77, black), (1.43, .48, steel)):
-            delta = point(0, r*length, 0)
-            pipe(p-delta, p+delta, r*scale, mat, 12 if mat != steel else 6)
-    # A hanging bail, two trunnions and a tapered steel skip with a rolled lip.
-    x, y, z = pickup+point(.09*m.sin(2*m.pi*t), 0, -.99)
-    for side in (-1, 1):
-        lug = Vector((x+side*.45, y, z-.12))
-        pipe(pickup+Vector((side*.09, 0, 0)), lug, .053, steel)
-        pipe(lug-Vector((.075, 0, 0)), lug+Vector((.075, 0, 0)), .092, copper)
-    drum(x, y, z-.57, .54, .325, iron, sides=12, top=.466)
-    drum(x, y, z-.53, .09, .355, black)
-    drum(x, y, z-.32, .153, .445, yellow)
-    drum(x, y, z-.085, .12, .493, steel)
-    drum(x, y, z+.035, .012, .4, black)
-    size = 10 if span == 12 else 7
-    radius = span/4
-    key = ('long-' if span == 12 else '')+('back-' if returning else '')+direction+str(frame)
-    offset = (m.cos(angle)*radius + (.5 if direction == 'w' else 0), -m.sin(angle)*radius-1.25)
-    save_scene(key, size, offset)
-    start('Banded freight')
-    for i in range(3):
-        box((x+.015*i, y, z+.1+i*.155), (.655, .47, .149), load, .21)
-    for side in (-1, 1):
-        box((x+.03+side*.175, y+side*.037, z+.26), (.065, .5, .47), copper, .21)
-    render('load-'+key, size, offset)
-
-
-if __name__ == '__main__':
-    for d in ''.join(args[1:]):
-        for name in ('arm', 'station', 'junction'):
-            pedestal(name, d)
-            save_scene(name+'-'+d, 4)

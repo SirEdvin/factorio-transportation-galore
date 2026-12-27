@@ -1,5 +1,8 @@
 -- Loaded only in the warm fixture. Use a character for reach and a real kit stack.
-remote.add_interface('tg-postal-test',{fit=function(e)
+remote.add_interface('tg-postal-test',{gate=function(e,connected,allowed)
+  local n = assert(storage.postal.arms[e.unit_number])
+  assert(n.green and track.wired(e)==connected and track.permitted(n)==allowed)
+end,fit=function(e)
   local actor = assert(e.surface.create_entity{name='character',force=e.force,
     position={e.position.x,e.position.y-4}})
   local stack = actor.get_main_inventory()[1]
@@ -18,6 +21,8 @@ remote.add_interface('tg-postal-test',{fit=function(e)
   route.members[net.named(n.scope.addresses,'Wall').id] = true
   net.assign(n,route)
   assert(install(-1)==n and n.sides[3] and n.route==route)
+  assert(n.scope==net.scope(e.force,e.surface) and n.route==route and route.members[net.named(n.scope.addresses,'Wall').id])
+  assert(not net.named(net.scope(game.forces.enemy,e.surface).routes,'Perimeter'))
   actor.destroy()
   return n.rack
 end})

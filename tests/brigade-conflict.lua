@@ -1,22 +1,9 @@
-local profile = require('profile')
+local scene=require('brigade-scene')
+local profile=require('profile')
 local cold
-script.on_init(function()
-  profile()
-  remote.call('freeplay','set_skip_intro',true)
-  remote.call('freeplay','set_disable_crashsite',true)
-  local s = game.surfaces[1]
-  s.always_day = true
-  s.request_to_generate_chunks({9,6},1)
-  s.force_generate_chunk_requests()
-  local tiles = {}
-  for x=-4,22 do for y=-6,15 do tiles[#tiles+1]={name='concrete',position={x,y}} end end
-  s.set_tiles(tiles,true,true,true)
-  log('TG_SCENE_READY')
-end)
+local iron,copper='iron-plate','copper-plate'
+local make,linked=scene.make,scene.linked
 script.on_load(function() cold=storage.saved end)
-local function make(name,x,y,d)
-  return assert(game.surfaces[1].create_entity{name=name,position={x,y},force='player',direction=d or 0,raise_built=true})
-end
 local function inspect(phase, expected)
   local labels, count = 0, 0
   for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
@@ -30,16 +17,17 @@ local function inspect(phase, expected)
   end
   assert(labels==expected, phase..' labels='..labels)
   if storage.arm.valid then
-    local state=expected==1 and 'conflict' or phase=='resumed' and 'blocked' or 'arm'
-    assert(storage.arm.custom_status.label[1]=='tg-brigade.'..state,serpent.line(storage.arm.custom_status))
+    local state=expected==1 and 'obstruction' or 'crane'
+    if expected==0 then assert(storage.arm.custom_status.label[1]~='tg-brigade.obstruction')
+    else assert(storage.arm.custom_status.label[1]=='tg-brigade.'..state,serpent.line(storage.arm.custom_status)) end
   end
   if #game.players==1 then
     local player=game.players[1]
     local kind=defines.alert_type.custom
     for _,types in pairs(player.get_alerts{type=kind}) do
       for _,a in pairs(types[kind] or {}) do
-        if a.icon.name=='tg-brigade-arm' then
-          assert(a.target==storage.arm and a.message[1]=='tg-brigade.conflict')
+        if a.icon.name=='tg-brigade-crane' then
+          assert(a.target==storage.arm and a.message[1]=='tg-brigade.obstructed')
           count=count+1
         end
       end
@@ -52,58 +40,72 @@ local function inspect(phase, expected)
       end
     end
   end
-  log('FAULT '..phase..' tick='..game.tick..' alt_off_text=0 conflicts='..labels..' players='..#game.players..' alerts='..count)
+  log('FAULT '..phase..' tick='..game.tick..' alt_off_text=0 obstructions='..labels..' players='..#game.players..' alerts='..count)
+end
+local function setup()
+  profile()
+  local route=scene.crane(6,4,{f=-4.5,r=.5},{f=5.5,r=.5})
+  storage.arm,storage.bucket=route.e,route.bucket
+  local source=make('steel-chest',1.5,4.5)
+  assert(source.insert{name=iron,count=30}==30)
+  storage.sink=make('steel-chest',11.5,4.5)
+  -- A third aligned arm gets neither a reciprocal link nor a free load.
+  storage.alone=linked(0,20,{},{{f=-4.5,r=.5}})
+  storage.unlinked=make('steel-chest',-4.5,20.5)
+  storage.merge=linked(6,20,{{peer=true,f=0,r=-8},{peer=true,f=0,r=8}},{{f=4.5,r=.5}})
+  storage.out=make('steel-chest',10.5,20.5)
+  storage.sources={}
+  for i,name in ipairs{iron,copper} do
+    local y=i==1 and 12 or 28
+    linked(6,y,{{f=-4.5,r=.5}},{{peer=true,f=0,r=20-y}})
+    local e=make('steel-chest',1.5,y+.5)
+    assert(e.insert{name=name,count=90}==90)
+    storage.sources[i]=e
+  end
+  storage.drives=game.surfaces[1].find_entities_filtered{name='tg-brigade-drive'}
+  storage.receipts=0
 end
 script.on_event(defines.events.on_tick,function(event)
   local t=event.tick
-  if t==2 then
-    profile()
-    make('electric-energy-interface',3,10)
-    make('substation',6,8)
-    storage.source=make('tg-brigade-station',4,4,4)
-    storage.arm=make('tg-brigade-arm',10,4,4)
-    storage.bucket=game.surfaces[1].find_entity('tg-brigade-bucket',{10,4})
-    storage.extra=make('tg-brigade-station',10,10)
-    for _,station in ipairs{storage.source,storage.extra} do assert(station.insert{name='iron-plate',count=30}==30) end
+  if t==2 then setup() end
+  if not storage.arm then return end
+  if t%10==1 then for _,d in pairs(storage.drives) do if d.valid then d.energy=20000 end end end
+  assert(storage.alone.bucket.get_item_count()==0 and storage.unlinked.get_item_count()==0)
+  local out=storage.out
+  if out.get_item_count()>30*storage.receipts then
+    storage.receipts=storage.receipts+1
+    assert(out.get_item_count(iron)==30*math.ceil(storage.receipts/2)
+      and out.get_item_count(copper)==30*math.floor(storage.receipts/2),serpent.line{t,storage.receipts})
+  end
+  if t==89 then
+    assert(storage.bucket.get_item_count(iron)==30)
+    storage.pole=make('big-electric-pole',9,4)
   elseif t==190 then
-    assert(storage.bucket.get_item_count()==0)
-    for _,pos in ipairs{{4,4},{10,10}} do assert(game.surfaces[1].find_entity('tg-brigade-bucket',pos).get_item_count()==30) end
-    if script.active_mods['transportation-galore']=='0.1.1' then
-      local old=0
-      for _,o in pairs(rendering.get_all_objects('transportation-galore')) do
-        if o.type=='text' and o.text[1]=='tg-brigade.conflict' then old=old+1 end
-      end
-      assert(old==1);log('TG_LEGACY_CAPTION '..old)
-    end
+    assert(storage.bucket.get_item_count(iron)==30 and storage.sink.get_item_count()==0)
     storage.saved=true
     game.server_save('tg')
-    log('TG_SAVED conflict both=30')
+    log('TG_SAVED obstructed with 30')
   elseif cold and t==200 then
     profile()
-    assert(storage.bucket.get_item_count()==0)
     if #game.players==0 then inspect('cold',1) end
   elseif cold and t==491 then
-    assert(storage.bucket.get_item_count()==0)
+    assert(storage.bucket.get_item_count(iron)==30 and storage.sink.get_item_count()==0)
     inspect('conflict',1)
-    game.forces.player.technologies['tg-mechanical-bucket-brigade'].researched=true
-    game.forces.player.technologies['tg-brigade-speed'].researched=true
+    assert(storage.pole.destroy{raise_destroy=true})
   elseif cold and t==501 then
-    assert(storage.extra.destroy{raise_destroy=true})
     inspect('repair',0)
-  elseif cold and t==529 then
-    assert(storage.bucket.get_item_count()==0)
-  elseif cold and t==531 then
-    assert(storage.bucket.get_item_count('iron-plate')==30)
   elseif cold and t==601 then
-    assert(storage.bucket.get_item_count('iron-plate')==30)
+    assert(storage.sink.get_item_count(iron)==30 and storage.bucket.get_item_count()==0)
     inspect('resumed',0)
-    storage.extra=make('tg-brigade-station',10,10)
+    storage.pole=make('big-electric-pole',9,4)
     inspect('recurrence',1)
     assert(storage.arm.destroy{raise_destroy=true})
     inspect('removed',0)
-  elseif cold and t==750 then
+  elseif cold and t==790 then
     inspect('settled',0)
-    log('TG_DELIVERED repaired=30 removed=clear')
+    assert(storage.receipts==6 and storage.sink.get_item_count(iron)==30)
+    for _,src in ipairs(storage.sources) do assert(src.get_item_count()==0) end
+    log('TG_DELIVERED repaired=30 removed=clear alternating=6')
     script.finish_test(true)
   end
 end)

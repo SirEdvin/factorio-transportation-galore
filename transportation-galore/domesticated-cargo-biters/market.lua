@@ -9,9 +9,9 @@ local function positive(n,letter)
   return n.entity.get_signal({type='virtual',name='signal-'..letter},wire.circuit_red,wire.circuit_green)>0
 end
 function market.open(n)
-  return net.live(n) and not n.cfg.disabled and (not n.cfg.gate or positive(n,'G'))
+  return net.live(n) and not n.cfg.disabled and (not n.cfg.gate or not net.connected(n) or positive(n,'G'))
 end
-local function urgent(n) return n.cfg.emergency and positive(n,'E') end
+local function urgent(n) return n.cfg.emergency and net.connected(n) and positive(n,'E') end
 local function key(f) return f.name..'/'..f.quality end
 function market.ratio(mass,cap)
   if mass<=cap then return mass/cap end

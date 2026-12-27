@@ -46,10 +46,13 @@ function targets.preview(p,v)
   local s=p.surface
   if v then
     local n=v.n
-    display.guide(n,v.draft,p,list,true)
+    display.guide(n,n.cfg,p,list,true)
     if v.key then
       for _,e in pairs(s.find_entities_filtered{position=n.entity.position,radius=12,force=p.force,name={cfg.crane,'entity-ghost'}}) do
-        if e~=n.entity and (e.name==cfg.crane or e.ghost_name==cfg.crane) then mark(list,p,e.position,.79,e.type=='entity-ghost') end
+        if e~=n.entity and not e.to_be_deconstructed() and (e.name==cfg.crane or e.ghost_name==cfg.crane)
+            and cfg.offset(n,e.position.x-n.entity.position.x,e.position.y-n.entity.position.y,true) then
+          mark(list,p,e.position,.79,e.type=='entity-ghost')
+        end
       end
       for x=-5.5,5.5 do for y=-5.5,5.5 do
         local point=cfg.offset(n,x,y)
@@ -76,19 +79,19 @@ function targets.preview(p,v)
   if #list>0 then storage.brigade.previews[p.index]=list end
 end
 
-function targets.toggle(v,event)
+function targets.toggle(v,event,c)
   local n,key,q=v.n,v.key,event.cursor_position
   local base=n.entity.position
   local point=cfg.offset(n,math.floor(q.x)+.5-base.x,math.floor(q.y)+.5-base.y)
   for _,e in pairs(event.entities) do
     if e.valid and e.force==n.entity.force and (e.name==cfg.crane or e.type=='entity-ghost' and e.ghost_name==cfg.crane)
-        and math.abs(q.x-e.position.x)<=1 and math.abs(q.y-e.position.y)<=1 then
+        and math.abs(q.x-e.position.x)<2 and math.abs(q.y-e.position.y)<2 then
       point=cfg.offset(n,e.position.x-base.x,e.position.y-base.y,true)
       break
     end
   end
   if not point then return end
-  local list=v.draft[key]
+  local list=c[key]
   local target=targets.get(n,point,key)
   for i,t in ipairs(list) do
     if t.f==point.f and t.r==point.r or target and target==targets.get(n,t,key) then

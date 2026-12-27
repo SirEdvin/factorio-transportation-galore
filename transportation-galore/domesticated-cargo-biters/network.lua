@@ -5,6 +5,14 @@ function net.live(n)
   return e and e.valid and storage.colony.nodes[n.id]==n and not e.to_be_deconstructed()
     and e.force==n.force and e.surface==n.surface and e.position.x==n.x and e.position.y==n.y
 end
+local function wired(e,id)
+  local port=e.get_wire_connector(id,false)
+  return port and port.real_connection_count>0
+end
+function net.connected(n)
+  local ids=defines.wire_connector_id
+  return wired(n.entity,ids.circuit_red) or wired(n.entity,ids.circuit_green) or false
+end
 function net.distance(a,b)
   return math.sqrt((a.x-b.x)^2+(a.y-b.y)^2)
 end

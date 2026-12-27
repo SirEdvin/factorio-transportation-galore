@@ -20,7 +20,9 @@ Check on the channel's existing arrival event. For arms check during one-hop des
 
 ### Native stock first
 
-Try opening the existing reserve as the native inventory with the pump's relative controls, mapping the window back to its owning pump. Preserve the tank, both lateral inlets, filtered crate roles, reach checks, manual targeting, drainage, fluid selection, status, preview and explicit flush confirmation. Test ordinary click, split, drag, shift transfers, inserter access, full inventory and fast replacement. Confirm a player cannot change the accepted item classes or use the helper to escape reach. If the private container cannot support that view, test a public filtered container as the pump face with private fluid hardware; require the same placement, plumbing, upgrade, wire, blueprint, recovery and inventory checks. Stop if neither works. Do not ship a mirrored inventory, fake slots or two ways to deposit.
+Try opening the existing reserve as the native inventory with the pump's relative controls, mapping the window back to its owning pump. Preserve the tank, both lateral inlets, reach checks, manual targeting, drainage, fluid selection, status, preview and explicit flush confirmation. Test ordinary click, split, drag, shift transfers, inserter access, full inventory and fast replacement. Confirm a player cannot use the helper to escape reach. If the private container cannot support that view, test a public filtered container as the pump face with private fluid hardware; require the same placement, plumbing, upgrade, wire, blueprint, recovery and inventory checks. Stop if neither works. Do not ship a mirrored inventory, fake slots or two ways to deposit.
+
+Treat the two wood and two steel filters as editable defaults. Use the existing crate capacity table to recognize stock by item name, not slot or filter. Count only crates and launch the first one in slot order. Leave other stacks in place for retrieval and include them in normal recovery. If no slot can accept a returning crate, keep it afloat.
 
 ### Wires change behavior, not just layout
 

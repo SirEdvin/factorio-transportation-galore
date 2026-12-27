@@ -38,11 +38,18 @@ local function setup(s)
   f.technologies.electronics.researched=true
   f.technologies['circuit-network'].researched=true
   storage.booked=station(f,0,20,'electric',3200000,{spring=true,flywheel=true})
+  scene.probe(storage.booked)
   storage.deploy=station(f,0,23,'electric',3200000,{mode='wire',reserve=true,flywheel=true})
   local ctrl=assert(s.create_entity{name='constant-combinator',position={-2.5,23.5},force=f})
   local red=defines.wire_connector_id.circuit_red
   assert(ctrl.get_wire_connector(red,true).connect_to(storage.deploy.get_wire_connector(red,true)))
   ctrl.get_or_create_control_behavior().get_section(1).set_slot(1,{value={type='virtual',name='signal-D',quality='normal'},min=1})
+  -- A silent green connection overrides Deploy. Only a real disconnect may launch.
+  local manual=station(f,16,23,'electric',3200000,{mode='deploy',commands=true,reserve=true,fleet=true})
+  storage.manual=manual
+  storage.silent=scene.probe(manual,defines.wire_connector_id.circuit_green)
+  assert(manual.insert{name='tg-beetle',count=2}==2)
+  storage.receiver=put('burner',19,23,4,f,{mode='collect'})
   storage.collect=put('burner',6,23,4,f,{mode='collect'})
   storage.wall=assert(s.create_entity{name='stone-wall',position={1.5,23.5},force=f})
   assert(storage.deploy.insert{name='tg-beetle',count=2}==2)
@@ -80,7 +87,21 @@ script.on_event(defines.events.on_tick,function(event)
   if t==2 then game.speed=3;setup(s) end
   for _,l in ipairs(storage.lanes) do visit(t,l) end
   local w,deploy=storage.booked,storage.deploy
-  if t==1320 then
+  if t==200 then
+    local function signal(k)
+      return storage.silent.get_signal({type='virtual',name='signal-'..k},defines.wire_connector_id.circuit_green)
+    end
+    assert(signal('R')==2 and signal('T')==0 and storage.manual.get_item_count()==2)
+    storage.silent.destroy()
+  elseif t==360 then
+    assert(storage.manual.get_item_count()==1 and bank(storage.manual)==1600000)
+    assert(not s.find_entity('tg-beetle-output',storage.manual.position))
+    storage.silent=scene.probe(storage.manual)
+  elseif t==750 then
+    assert(storage.receiver.get_item_count()==1 and storage.manual.get_item_count()==1)
+    assert(scene.signal(storage.silent,'R')==1 and scene.signal(storage.silent,'T')==0)
+    log('TG_OVERRIDE silent green, manual deploy once, silent red')
+  elseif t==1320 then
     assert(bank(deploy)==3200000 and deploy.get_item_count()==2 and scene.signal(deploy,'R')==2)
     storage.wall.destroy()
     storage.b=put('beetle',0,20,4,'player')

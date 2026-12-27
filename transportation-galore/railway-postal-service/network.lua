@@ -83,6 +83,7 @@ function net.export(n)
 end
 
 function net.assign(n, entry)
+  n.settings_revision = (n.settings_revision or 0)+1
   local old = n.route or (n.mode=='receive' and n.address)
   if old then old.count = old.count-1 end
   if n.rack then

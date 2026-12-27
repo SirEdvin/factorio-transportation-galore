@@ -68,11 +68,15 @@ local function start(s,pump)
   dst.get_inventory(defines.inventory.chest).set_bar(2)
   assert(dst.insert{name=plate,count=52}==52)
   local reserve=assert(s.find_entity('tg-flume-reserve',{x,y}))
-  assert(reserve.get_item_count()==0 and reserve.insert(storage.hull)==1)
+  local inv=reserve.get_inventory(defines.inventory.chest)
+  assert(#inv==4 and inv.is_empty() and inv.set_filter(1,nil) and inv.set_filter(2,{name=steel,quality='normal',comparator='>='}) and inv.set_filter(4,wood))
+  assert(inv[1].set_stack{name=plate,count=7} and inv[2].set_stack(storage.hull) and inv[4].set_stack{name=wood,count=1})
   assert(src.insert{name=plate,count=144}==144)
   return {reserve=reserve,signal=signal,gate=gate,src=src,dst=dst,pump=pump,area={{x-.5,y-1.5},{x+8.5,y+1.5}}}
 end
 local function stopped(s,a)
+  local inv=a.reserve.get_inventory(defines.inventory.chest)
+  assert(inv.get_item_count()==7 and inv[1].name==plate and not inv.get_filter(1))
   local boats=s.find_entities_filtered{name='tg-flume-float',area=a.area}
   assert(#boats==2 and a.src.get_item_count()==0 and a.dst.get_item_count(plate)==100)
   for _,b in pairs(boats) do
@@ -99,9 +103,10 @@ script.on_event(defines.events.on_tick,function(event)
   end
   local a,b=storage.run,storage.cut
   if not cold then
-    if t==storage.start+100 then
+    if t==storage.start+80 then
       for _,line in pairs{a,b} do
-        assert(line.reserve.get_item_count()==0 and line.reserve.insert{name=wood,count=1}==1)
+        assert(line.reserve.get_item_count()==8 and line.reserve.get_item_count(wood)==1)
+        assert(line.reserve.get_item_count(storage.hull)==0)
       end
     elseif t==storage.start+440 then
       stopped(s,a);stopped(s,b);assert(storage.grid.destroy())
@@ -136,6 +141,11 @@ script.on_event(defines.events.on_tick,function(event)
       for _,line in pairs{a,b} do assert(line.wood.get_item_count(wood)==1 and line.wood.get_item_count()==1) end
       assert(#s.find_entities_filtered{name='tg-flume-float'}==3)
       assert(storage.box.get_item_count(storage.hull)==1 and storage.box.get_item_count(plate)==48)
+      local player=game.get_player(1)
+      player.set_controller{type=defines.controllers.god,surface=s,position=a.pump.position}
+      local before=player.get_item_count(plate)
+      assert(player.mine_entity(a.pump,true) and not a.reserve.valid)
+      assert(player.get_item_count(plate)==before+7 and b.reserve.get_item_count(plate)==7)
       log('TG_DELIVERED preserved both hulls, removed steel recovered once');script.finish_test(true)
     end
   end

@@ -1,6 +1,6 @@
 -- Expand actual one-product recipes at normal quality. Share intermediate yields.
 local check=require('profile')
-local plates={brigade={414,3},['tg-flume-pump']={345,18},['tg-flume-advanced-pump']={375,44},
+local plates={brigade={410,0},['red-48']={552,0},['tg-flume-pump']={345,18},['tg-flume-advanced-pump']={375,44},
   ['mag-4']={1567.4,959},['mag-8']={1998.2,1327},courier={36,0},['colony-1']={479.8,281.5},
   ['colony-3']={597.8,330.5},pair={806.8,480},port={405,225},['robots-1']={520.8,263.5},
   ['robots-10']={843,458},['robots-44']={2035.2,1327}}
@@ -29,7 +29,8 @@ script.on_init(function()
     assert(b['iron-plate']==length*11.5 and b['copper-plate']==0)
   end
   bill('intake',{['offshore-pump']=1})
-  bill('brigade',{['tg-brigade-station']=2,['tg-brigade-arm']=3})
+  bill('brigade',{['tg-brigade-crane']=5})
+  bill('shared-storage',{['steel-chest']=2})
   for _,pump in ipairs{'tg-flume-pump','tg-flume-advanced-pump'} do
     bill(pump,{['tg-flume-channel']=207,
       ['tg-flume-crate']=52,[pump]=1,pipe=5,['offshore-pump']=1})

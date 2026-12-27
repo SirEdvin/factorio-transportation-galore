@@ -202,7 +202,7 @@ for role in ('scoop','rollers'):
                 box((sign*.36,.44,.33),(.088,.222,.081),brass)
         render(role,frame)
 
-for role in ('pump','advanced-pump','loader','collector','sluice','entrance','exit'):
+for role in ('pump','advanced-pump','sluice','entrance','exit'):
     for frame in range(1 if role in ('entrance','exit') else 8):
         start(role)
         t = frame*m.pi/4
@@ -284,36 +284,6 @@ for role in ('pump','advanced-pump','loader','collector','sluice','entrance','ex
             for x in (-.41,.41):
                 box((x,sign*.25,.116),(.148,.5,.23),rail)
                 drum(x,sign*.09,.235,.04,.055,steel,sides=6)
-        else:
-            lift = (1-m.cos(t))*.5
-            for sign in (-1,1):
-                x = sign*.403
-                box((x,0,.134),(.238,.94,.266),rail)
-                box((x,0,.269),(.265,.87,.086),blue)
-                for y in (-.34,.34):
-                    drum(x,y,.292,.112,.121,iron)
-                    drum(x,y,.404,.051,.081,bright,sides=6)
-                    drum(x,y,.455,.009,.039,rail,sides=6)
-                if role=='loader':
-                    grip = sign*(.264-.139*lift)
-                    pipe((x,-.26,.322),(x,.215,.385),.117,copper)
-                    for y in (-.19,-.12,-.05,.02,.09):
-                        pipe((x,y,.357+y*.13),(x,y+.023,.36+y*.13),.128,rail)
-                    pipe((x,.215,.398),(grip,-.11,.397+.17*lift),.092,bright)
-                    box((grip,-.11,.343+.17*lift),(.152,.437,.212),brass,sign*.22)
-                    drum(x,.215,.373,.129,.114,rail)
-                    drum(x,.215,.502,.041,.065,steel,sides=6)
-                else:
-                    pipe((x,-.29,.343),(x,.29,.343),.152,iron)
-                    for i in range(5):
-                        a = (i+t/m.tau)*m.tau/5
-                        p = x+.148*m.cos(a)
-                        z = .343+.148*m.sin(a)
-                        pipe((p,-.24,z),(p,.24,z),.047,bright)
-                    for y in (-.245,.245):
-                        pipe((x,y-.032,.343),(x,y+.032,.343),.169,rail)
-                    box((sign*.29,.305,.292+.246*lift),(.283,.15,.197),blue)
-                    box((sign*.214,.305,.385+.246*lift),(.112,.16,.051),brass)
         render(role,frame)
 
 start('steel-crate')

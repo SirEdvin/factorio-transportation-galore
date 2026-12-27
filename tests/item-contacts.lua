@@ -2,6 +2,7 @@
 local check=require('profile')
 local inv=defines.inventory
 local resolve=require('__transportation-galore__.item-contact')
+local wanted=require('__transportation-galore__.item-demand')
 local function book(owner,pos,pick)
   local e,port,recipe,quality=resolve(owner,pos,pick)
   if port then return {e=e,pos=pos,pick=pick,recipe=recipe,quality=quality} end
@@ -10,7 +11,7 @@ local function contact(owner,job,slot,limit)
   if not job or not job.e.valid then return 0 end
   local e,port,recipe,quality=resolve(owner,job.pos,job.pick)
   if e~=job.e or not port or job.recipe~=recipe or job.quality~=quality then return 0 end
-  if not job.pick then return slot.valid_for_read and port.transfer_from_stack(slot) or 0 end
+  if not job.pick then return slot.valid_for_read and wanted(e,port,slot,recipe,quality) and port.transfer_from_stack(slot) or 0 end
   if slot.valid_for_read then return 0 end
   local last=port.supports_bar() and port.get_bar()-1 or #port
   for i=1,last do
@@ -30,7 +31,7 @@ script.on_init(function()
   local s=game.surfaces[1]
   s.request_to_generate_chunks({0,0},2);s.force_generate_chunk_requests()
   local tiles={}
-  for x=-10,16 do for y=-6,6 do tiles[#tiles+1]={name='concrete',position={x,y}} end end
+  for x=-20,20 do for y=-24,24 do tiles[#tiles+1]={name='concrete',position={x,y}} end end
   s.set_tiles(tiles,true,true,true)
   log('TG_SCENE_READY')
 end)
@@ -92,9 +93,9 @@ local function exercise(s,float)
   -- Recipe inputs can exceed a normal stack. Measure capacity instead of assuming 100.
   local full=input.insert{name=plate,count=1000}
   assert(full>2 and input.remove{name=plate,count=2}==2)
-  move(a,false,2);move(a,false,0)
-  assert(input.get_item_count(plate)==full and slot.count==left-2)
-  assert(input.remove{name=plate,count=full-2}==full-2);move(a,false,left-2)
+  move(a,false,0)
+  assert(input.get_item_count(plate)==full-2 and slot.count==left)
+  input.clear();move(a,false,left)
   assert(not slot.valid_for_read and input.get_item_count(plate)==left)
   assert(a.get_module_inventory().insert{name='speed-module'}==1)
   move(a,true,0)
@@ -128,8 +129,85 @@ local function exercise(s,float)
   log('TG_CONTACT '..owner.name..' limit='..limit..' quality/age='..tostring(script.feature_flags.quality))
   for _,e in ipairs(entities) do if e.valid then e.destroy() end end
 end
+
+-- Power only the inserter so the machine cannot consume the snapshot.
+local function controls(s)
+  local lanes={}
+  local function row(tier,recipe,name,threshold,mode,output)
+    for n=tier and threshold-1 or 0,threshold+1 do
+      local x,y=-18.5+4*(#lanes%10),-21.5+6*math.floor(#lanes/10)
+      local function at(kind,offset)
+        return assert(s.create_entity{name=kind,position={x,y+offset},force='player'})
+      end
+      local source,arm=at('steel-chest',-1),at('inserter',0)
+      local machine=at(tier and 'assembling-machine-'..tier or 'stone-furnace',tier and 2 or 1.5)
+      local quality=mode=='quality' and 'uncommon' or 'normal'
+      if mode=='changed' then machine.set_recipe('copper-cable') end
+      if tier then machine.set_recipe(recipe,quality) end
+      if mode=='fast' then assert(machine.get_module_inventory().insert{name='speed-module-3',count=4}==4) end
+      if output then
+        local out=machine.get_output_inventory()
+        assert(out[1].set_stack{name=recipe or 'iron-plate',count=output,quality=quality})
+      end
+      local input=machine.get_inventory(inv.crafter_input)
+      if n>0 then assert(input.insert{name=name,count=n,quality=quality}==n) end
+      local item={name=name,count=1,quality=mode=='wrong' and 'uncommon' or quality}
+      assert(source.insert(item)==1 and not arm.held_stack.valid_for_read)
+      lanes[#lanes+1]={source=source,arm=arm,machine=machine,input=input,n=n,item=item,mode=mode or 'plain',
+        expected=n<threshold and mode~='blocked' and mode~='wrong',picked=false}
+    end
+  end
+  for tier=1,3 do
+    local crafts=tier==3 and 4 or 3
+    row(tier,'copper-cable','copper-plate',crafts)
+    row(tier,'iron-gear-wheel','iron-plate',2*crafts)
+  end
+  row(3,'copper-cable','copper-plate',10,'fast')
+  row(3,'iron-gear-wheel','iron-plate',20,'fast')
+  row(2,'iron-gear-wheel','iron-plate',6,'changed')
+  row(2,'copper-cable','copper-plate',3,'blocked',200)
+  row(2,'copper-cable','copper-plate',3,'open',5)
+  row(2,'copper-cable','copper-plate',3,'blocked',6)
+  row(3,'iron-gear-wheel','iron-plate',8,'open',3)
+  row(3,'iron-gear-wheel','iron-plate',8,'blocked',4)
+  if script.feature_flags.quality then
+    row(2,'copper-cable','copper-plate',3,'quality')
+    row(2,'iron-gear-wheel','iron-plate',6,'quality')
+    row(2,'iron-gear-wheel','iron-plate',6,'wrong')
+  end
+  row(nil,nil,'iron-ore',2,'automatic')
+  row(nil,nil,'iron-ore',2,'open',99)
+  row(nil,nil,'iron-ore',2,'blocked',100)
+  return lanes
+end
 script.on_event(defines.events.on_tick,function(event)
-  if event.tick~=2 then return end
-  check();exercise(game.surfaces[1],true);exercise(game.surfaces[1],false)
-  log('TG_DELIVERED item contacts');script.finish_test(true)
+  local t,s=event.tick,game.surfaces[1]
+  if t==2 then
+    check();exercise(s,true);exercise(s,false)
+    storage.lanes=controls(s)
+  end
+  for _,l in ipairs(storage.lanes or {}) do
+    if t==5 then
+      assert(l.input.get_item_count()==l.n and not l.arm.held_stack.valid_for_read)
+      l.query,l.room=l.machine.can_insert(l.item),l.input.can_insert(l.item)
+      local r,q=l.machine.get_recipe();l.recipe=r and r.name or 'none'
+      l.want=wanted(l.machine,l.input,l.source.get_inventory(inv.chest)[1],r,q)
+    end
+    if t>=5 then l.arm.energy=100000;assert(l.arm.energy>0) end
+    if not l.picked and l.arm.held_stack.valid_for_read then
+      assert(l.input.get_item_count()==l.n and l.source.get_item_count()==0)
+      l.picked=true
+    end
+    if t==120 then
+      assert(l.arm.pickup_target==l.source and l.arm.drop_target==l.machine)
+      local accepted=l.input.get_item_count()-l.n
+      log(('TG_DEMAND %s %s %s speed=%.3f output=%d initial=%d entity=%s inventory=%s derived=%s pickup=%s accepted=%d'):format(
+        l.machine.name,l.recipe,l.mode,l.machine.crafting_speed,l.machine.get_output_inventory().get_item_count(),l.n,tostring(l.query),tostring(l.room),
+        tostring(l.want),tostring(l.picked),accepted))
+      assert(l.picked==l.expected and l.want==l.picked,'demand mismatch')
+      if l.mode=='plain' then assert(l.query and l.room) end
+      assert(accepted==(l.picked and 1 or 0) and l.source.get_item_count()+accepted==1)
+    end
+  end
+  if t==120 then log('TG_DELIVERED item contacts');script.finish_test(true) end
 end)

@@ -1,6 +1,6 @@
 local cargo = require('clockwork-couriers.cargo')
 local cfg = {ops={'any','=','>=','>','<=','<','!='}, rules={'closed','item','loaded','empty','otherwise'},
-  modes={'wind','deploy','collect','wire'}, directions={'north','east','south','west'},
+  modes={'wind','deploy','collect'}, directions={'north','east','south','west'},
   local_keys={'occupied','spring','flywheel','reserve'}, fleet_keys={'total','moving','working','waiting','parked','collapsed'},
   signals={occupied='O',spring='S',flywheel='J',reserve='R',total='T',moving='M',working='W',waiting='Q',parked='P',collapsed='C'}}
 
@@ -34,7 +34,7 @@ end
 function cfg.read(n,tag)
   local t=type(tag)=='table' and tag or {}
   local c={pass=t.pass==true,sort=t.sort==true,mode=cfg.modes[choice(cfg.modes,t.mode)],
-    filter=filter(t.filter),exits={},signals={}}
+    commands=t.commands==true or t.mode=='wire',filter=filter(t.filter),exits={},signals={}}
   local maximum=n.role=='loader' and 48 or 2147483647
   local minimum=n.role=='loader' and 1 or 0
   c.limit=type(t.limit)=='number' and math.min(maximum,math.max(minimum,math.floor(t.limit))) or minimum*12
@@ -46,18 +46,25 @@ function cfg.read(n,tag)
     c.exits[i]={rule=cfg.rules[choice(cfg.rules,e.rule)],filter=filter(e.filter),gate=letter(e.gate),positive=e.positive==true}
   end
   for k,default in pairs(cfg.signals) do c.signals[k]=letter(type(t.signals)=='table' and t.signals[k],default) end
-  for _,k in ipairs{'contents','occupied','cargo','spring','flywheel','reserve','fleet'} do c[k]=t[k]==true end
+  for _,k in ipairs{'occupied','cargo','spring','flywheel','reserve','fleet'} do c[k]=t[k]==true end
   return c
 end
 
-function cfg.wired(n) return n.entity.force.technologies['circuit-network'].researched end
 local wire=defines.wire_connector_id
+local function external(n,id)
+  local port=n.entity.get_wire_connector(id,false)
+  if not port or port.real_connection_count==0 then return false end
+  return not n.output or port.real_connection_count>1 or port.real_connections[1].target.owner~=n.output
+end
+function cfg.wired(n)
+  return n.entity.force.technologies['circuit-network'].researched
+    and (external(n,wire.circuit_red) or external(n,wire.circuit_green))
+end
 local function active(n,key)
   return n.entity.get_signal({type='virtual',name='signal-'..key},wire.circuit_red,wire.circuit_green)>0
 end
 function cfg.mode(n)
-  if n.cfg.mode~='wire' then return n.cfg.mode end
-  if not cfg.wired(n) then return 'wind' end
+  if not n.cfg.commands or not cfg.wired(n) then return n.cfg.mode end
   local deploy,collect=active(n,'D'),active(n,'C')
   if deploy==collect then return 'wind' end
   return deploy and 'deploy' or 'collect'

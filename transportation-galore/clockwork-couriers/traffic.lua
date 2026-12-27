@@ -489,10 +489,10 @@ function traffic.plate(n)
   n.grid.plates[n.key]=n
 end
 function traffic.watch(n)
-  if n.winder then
-    local watch=drive.energy(n)<2*n.spring or n.visitor or n.cfg.mode=='wire' or n.cfg.mode=='deploy' or n.cfg.reserve
-    poll(n,watch and live(n))
-  end
+  if not n.inv then return end
+  local c=n.cfg
+  local work=n.winder and (drive.energy(n)<2*n.spring or n.visitor or n.launch or c.commands or c.mode=='deploy')
+  poll(n,(work or net.reports(c)) and live(n))
 end
 function traffic.detach(n)
   local b=n.visitor
@@ -508,6 +508,7 @@ function traffic.slow(t,build)
   for _,n in pairs(c.slow[t%5+1]) do
     if live(n) then
       if n.slot then wake(n)
+      elseif not n.winder then net.refresh(n)
       else
         drive.charge(n)
         local target=n.target or (n.launch and 320000 or n.spring)
@@ -531,7 +532,7 @@ function traffic.slow(t,build)
           end
         elseif n.launch then n.launch,n.target,n.duration=nil,nil,nil; display.tool(n)
         end
-        if n.cfg.flywheel or n.cfg.reserve then net.update(n) end
+        if n.cfg.flywheel or n.cfg.reserve then net.update(n) else net.refresh(n) end
         traffic.watch(n)
       end
     end

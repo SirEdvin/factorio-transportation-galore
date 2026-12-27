@@ -46,6 +46,20 @@ local function setup(s,f)
     return {e=e,bank=bank,inv=inv,pole=pole,pulses=0}
   end
   storage.a,storage.b=endpoint(-1,iron),endpoint(1,copper)
+  if script.active_mods['transportation-galore']=='0.1.1' then return end
+  local function probe(x,cfg,item)
+    local ghost=assert(s.create_entity{name='entity-ghost',inner_name=chamber,position={x,5.5},force=f,tags={tg_quantum=cfg}})
+    local _,e=ghost.revive{raise_revive=true}
+    local inv=e.get_inventory(defines.inventory.chest)
+    assert(inv.insert{name='tg-counterweight',count=100}==100 and inv.weight==inv.max_weight)
+    assert(inv.insert{name=iron,count=1}==0 and not inv[2].valid_for_read)
+    inv.clear();assert(inv.insert{name=item,count=40}==40)
+    local bank=assert(s.find_entity('tg-quantum-bank',e.position));bank.energy=10000000
+    return {e=e,bank=bank,inv=inv}
+  end
+  storage.gated=probe(-4.5,{frequency=42,gate='G',contents=true,remote=true},iron)
+  storage.local_end=probe(4.5,{frequency=42,item=copper,count=40,mass=40},copper)
+  storage.bus=assert(s.create_entity{name='medium-electric-pole',position={-7.5,5.5},force=f})
 end
 local function signal(n,k)
   return n.pole.get_signal({type='virtual',name='signal-'..k},wire.circuit_red)
@@ -88,6 +102,38 @@ script.on_event(defines.events.on_tick,function(event)
       status(a)..'/'..status(b)..' '..left..'/'..right..' saved='..storage.saved..' J='..a.bank.energy)
     readout()
     storage.resumed=true; log('TG_COLD '..t..' '..serpent.line(script.active_mods))
+  end
+  if storage.gated then
+    local n,m=storage.gated,storage.local_end
+    local function cable(id,attach)
+      local a,b=n.e.get_wire_connector(id,true),storage.bus.get_wire_connector(id,true)
+      if attach then assert(a.connect_to(b)) else assert(a.disconnect_from(b)) end
+    end
+    local r,g=wire.circuit_red,wire.circuit_green
+    local function read(item,id) return storage.bus.get_signal({name=item},id) end
+    assert(n.bank.energy==10000000 and m.bank.energy==10000000 and n.inv.get_item_count(iron)==40)
+    assert(storage.bus.get_signal({type='virtual',name='signal-S'},r)==0)
+    if t==25 then
+      assert(status(n)=='tg-q.sync');cable(r,true);cable(g,true)
+    elseif t==50 then
+      assert(status(n)=='tg-q.gate' and read(iron,r)==40 and read(copper,g)==40 and read(iron,g)==0 and read(copper,r)==0)
+      cable(r,false)
+    elseif t==75 then
+      assert(status(n)=='tg-q.gate' and read(copper,g)==40);cable(g,false)
+    elseif t==100 then
+      assert(status(n)=='tg-q.sync' and read(copper,g)==0 and read(iron,r)==0)
+      assert(m.inv.remove{name=copper,count=1}==1 and m.inv.insert{name=iron,count=1}==1)
+    elseif t==125 then
+      assert(status(m)=='tg-q.item' and status(n)=='tg-q.partner')
+      assert(m.inv.remove{name=iron,count=1}==1 and m.inv.insert{name=copper,count=1}==1)
+    elseif t==150 then
+      assert(status(n)=='tg-q.sync');cable(r,true)
+    elseif t==180 then
+      assert(status(n)=='tg-q.gate' and read(iron,r)==40);cable(r,false)
+      n.e.destroy{raise_destroy=true};m.e.destroy{raise_destroy=true};storage.bus.destroy()
+      storage.gated,storage.local_end,storage.bus=nil,nil,nil
+      log('TG_WIRE local fallback, independent colors, threshold interruption, silent reconnect, no debit')
+    end
   end
   if t==290 then
     assert(status(a)=='tg-q.sync' and status(b)=='tg-q.sync',status(a)..' '..status(b)..' '..a.bank.energy)

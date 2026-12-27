@@ -2,24 +2,7 @@
 local iron, copper = 'iron-plate', 'copper-plate'
 local check_profile = require('profile')
 local cold
-script.on_init(function()
-  check_profile()
-  remote.call('freeplay', 'set_skip_intro', true)
-  remote.call('freeplay', 'set_disable_crashsite', true)
-  local surface = game.surfaces[1]
-  surface.always_day = true
-  surface.request_to_generate_chunks({12, 7}, 1)
-  surface.force_generate_chunk_requests()
-  local tiles = {}
-  for x = -2, 28 do for y = -2, 15 do
-    tiles[#tiles+1] = {name = 'stone-path', position = {x, y}}
-  end end
-  surface.set_tiles(tiles, true, true, true)
-  for _, e in pairs(surface.find_entities_filtered{area = {{-2,-2}, {29,16}}, type = {'tree', 'simple-entity', 'resource'}}) do
-    e.destroy()
-  end
-  log('TG_SCENE_READY')
-end)
+local scene = require('brigade-scene')
 script.on_load(function() cold = storage.saved end)
 
 local function check_cost(force)
@@ -42,10 +25,9 @@ local function check_cost(force)
     for _, part in pairs(recipe.ingredients) do expand(part.name, part.amount * crafts, bill) end
   end
   local line, belts = {[iron]=0, [copper]=0}, {[iron]=0, [copper]=0}
-  expand('tg-brigade-arm', 3, line)
-  expand('tg-brigade-station', 2, line)
+  expand('tg-brigade-crane', 5, line)
   expand('fast-transport-belt', 48, belts)
-  assert(line[iron] == 414 and line[copper] == 3 and belts[iron] == 552 and belts[copper] == 0)
+  assert(line[iron] == 410 and line[copper] == 0 and belts[iron] == 552 and belts[copper] == 0)
   log('TG_PRICE line='..serpent.line(line)..' belts='..serpent.line(belts))
 end
 
@@ -54,30 +36,34 @@ local function setup(s)
   assert(settings.startup['tg-enable-mechanical-bucket-brigade'].value)
   local force = game.forces.player
   check_cost(force)
-  force.technologies['tg-mechanical-bucket-brigade'].researched = true
-  local function make(name, x, y, d)
-    return assert(s.create_entity{name = name, position = {x,y}, force = force,
-      direction = d or 0, raise_built = true})
+  for _, role in ipairs{'arm','station','junction'} do
+    local id = 'tg-brigade-'..role
+    assert(not prototypes.entity[id] and not prototypes.item[id] and not prototypes.recipe[id])
   end
+  assert(not prototypes.custom_input['tg-brigade-toggle'])
+  assert(not force.recipes['tg-brigade-crane'].enabled)
+  force.technologies['tg-mechanical-bucket-brigade'].researched = true
+  assert(force.recipes['tg-brigade-crane'].enabled)
+  local make,linked = scene.make,scene.linked
   storage.power = make('electric-energy-interface', 6, 9)
   make('substation', 9, 9)
   make('substation', 21, 4)
   for y = 0, 13 do make('transport-belt', 13.5, y+0.5) end
-  for _, role in ipairs{'arm','station','junction'} do assert(force.recipes['tg-brigade-'..role].enabled) end
-  storage.source = make('tg-brigade-station', 4, 4, 4)
-  make('tg-brigade-arm', 10, 4, 4)
-  storage.split = make('tg-brigade-junction', 16, 4, 4)
-  make('tg-brigade-arm', 16, -2, 4)
-  local gate = make('constant-combinator', 18.5, 1.5)
+  storage.source = make('steel-chest', .5, 4.5)
+  local function peer(x,y) return {f=x,r=y,peer=true} end
+  linked(4,4,{{f=-3.5,r=.5}},{peer(6,0)})
+  linked(10,4,{peer(-6,0)},{peer(6,0)})
+  linked(16,4,{peer(-6,0)},{peer(0,-6),peer(0,6)})
+  local a={type='virtual',name='signal-A'}
+  storage.upper=linked(16,-2,{peer(0,6)},{},4,{enabled=true,condition={signal=a,op='>',limit=0}})
+  local gate = make('constant-combinator', 19.5, -1.5)
   local red = defines.wire_connector_id.circuit_red
-  assert(gate.get_wire_connector(red,true).connect_to(storage.split.get_wire_connector(red,true)))
-  gate.get_or_create_control_behavior().get_section(1).set_slot(1,
-    {value={type='virtual',name='signal-L',quality='normal'}, min=1})
-  make('tg-brigade-arm', 16, 10, 4)
-  local ghost = assert(s.create_entity{name = 'entity-ghost', inner_name = 'tg-brigade-station',
-    position = {22,10}, direction = 4, force = force, tags = {tg_brigade_mode = 'unload'}})
-  local _, sink = ghost.revive{raise_revive = true}
-  storage.sink = assert(sink)
+  assert(gate.get_wire_connector(red,true).connect_to(storage.upper.e.get_wire_connector(red,true)))
+  linked(16,10,{peer(0,-6)},{peer(6,0)})
+  linked(22,10,{peer(-6,0)},{{f=3.5,r=.5}})
+  local sink = make('steel-chest',25.5,10.5)
+  sink.get_inventory(defines.inventory.chest).set_bar(9)
+  storage.sink = sink
   assert(storage.source.insert{name = iron, count = 60} == 60)
   assert(sink.insert{name = copper, count = 800} == 800)
   storage.buckets = {}
@@ -111,6 +97,7 @@ script.on_event(defines.events.on_tick, function(event)
     total = total + counts[i]
     assert(counts[i] <= 30)
   end
+  assert(storage.upper.bucket.get_item_count()==0)
   assert(total == 60, 'plate conservation at '..t..': '..total)
   if t % 20 == 1 then log('TG_COUNTS '..t..' '..table.concat(counts, ',')..' delivered='..delivered) end
   if t == 79 then
@@ -133,7 +120,7 @@ script.on_event(defines.events.on_tick, function(event)
     assert(counts[2] == 0 and counts[3] == 30)
   elseif t == 141 then
     assert(counts[3] == 30)
-    assert(storage.split.get_signal({type='virtual',name='signal-L'},defines.wire_connector_id.circuit_red)==1)
+    assert(storage.upper.e.get_signal({type='virtual',name='signal-A'},defines.wire_connector_id.circuit_red)==0)
   elseif t == 151 then
     assert(counts[4] == 30 and s.find_entity('tg-brigade-bucket',{16,-2}).get_item_count()==0)
   elseif t >= 325 and t <= 410 then
@@ -146,17 +133,17 @@ script.on_event(defines.events.on_tick, function(event)
   if t >= 81 and t <= 119 then
     assert(storage.sender.energy == 10000 and storage.receiver.energy == 10000)
     assert(counts[1] == (t <= 100 and 30 or 0) and counts[1]+counts[2] == 30)
-  elseif t >= 121 and t <= 161 then
+  elseif t >= 121 and t <= 159 then
     -- The empty ladle folds back at the pivot for the whole reset beat.
     local folded = 0
     for _, o in pairs(rendering.get_all_objects('transportation-galore')) do
       if o.type == 'sprite' and o.sprite == 'tg-brigade-reach-ladle0' then
         local p = o.target.position
-        if math.abs(p.x-4.83)<.01 and math.abs(p.y-2.9)<.01 then folded=folded+1 end
+        if math.abs(p.x-5.27)<.01 and math.abs(p.y-2.9)<.01 then folded=folded+1 end
       end
     end
     assert(folded == 1, 'source did not return to rest')
-    assert(counts[1] == (t <= 160 and 0 or 30))
+    assert(counts[1] == 0)
   end
   if not cold and not game.is_multiplayer() and t % 4 == 0 then
     game.take_screenshot{surface=s, position={13,6.6}, resolution={1024,576}, zoom=1.28,

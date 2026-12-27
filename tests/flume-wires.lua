@@ -1,6 +1,7 @@
 local check=require('profile')
 local place=require('flume-scene')
 local filters=require('__transportation-galore__.hydraulic-flumes.circuit').filters
+local cfg=require('__transportation-galore__.hydraulic-flumes.settings')
 local plate,crate='iron-plate','tg-flume-crate'
 script.on_init(function()
   check()
@@ -23,6 +24,51 @@ local function set(c,key,v)
 end
 local function wire(a,b,id)
   assert(a.get_wire_connector(id,true).connect_to(b.get_wire_connector(id,true)))
+end
+local function cut(a,b,id)
+  assert(a.get_wire_connector(id,false).disconnect_from(b.get_wire_connector(id,false)))
+end
+-- A pump already has two live networks before the player attaches either wire.
+local function connectors(s,t)
+  local e=storage.auto
+  local function port(entity,id) return entity.get_wire_connector(id,true) end
+  local function check_bus(id,peer)
+    local w=port(e,id)
+    local external
+    for _,link in pairs(w.real_connections) do
+      if link.target.owner.name~='tg-flume-port' then external=link.target end
+    end
+    assert(w.real_connection_count==(peer and 2 or 1))
+    if peer then
+      assert(external==port(peer,id) and w.network_id~=0 and w.network_id==external.network_id)
+    else assert(not external) end
+  end
+  if t==10 then
+    check_bus(red);check_bus(green)
+    storage.ghost=assert(s.create_entity{name='entity-ghost',inner_name='medium-electric-pole',position={-9.5,4.5},force='player'})
+    wire(e,storage.ghost,red)
+    storage.bus=assert(s.create_entity{name='constant-combinator',position={-7.5,7.5},force='player'})
+  elseif t==20 then
+    assert(port(e,red).connection_count==2);check_bus(red)
+    wire(e,storage.bus,red)
+  elseif t==30 then
+    check_bus(red,storage.bus);check_bus(green);assert(e.get_signal(signal('T'),red)==0)
+    wire(e,storage.bus,green)
+  elseif t==40 then
+    check_bus(red,storage.bus);check_bus(green,storage.bus)
+    assert(port(e,red).network_id~=port(e,green).network_id)
+    assert(port(e,red).disconnect_from(port(storage.bus,red)))
+    set(storage.bus,'T',7)
+  elseif t==50 then
+    check_bus(red);check_bus(green,storage.bus)
+    assert(e.get_signal(signal('T'),green)==7 and e.get_signal(signal('T'),red)==0)
+    assert(port(e,green).disconnect_from(port(storage.bus,green)))
+  elseif t==60 then
+    check_bus(red);check_bus(green);wire(e,storage.bus,red)
+  elseif t==70 then
+    check_bus(red,storage.bus);assert(e.get_signal(signal('T'),red)==7 and e.get_signal(signal('T'),green)==0)
+    storage.bus.destroy();storage.ghost.destroy();log('TG_EXTERNAL helpers, ghost, silent, both, cut, reconnect')
+  end
 end
 local function tile(x,y,d,role,settings)
   return place(game.surfaces[1],'player',x,y,d,role,settings)
@@ -50,6 +96,7 @@ local function comparisons(s)
       if i>12 then
         c.enabled=false;c.set_filters=i<=14;c.deny=i==14 or i==16;c.use_filters=i>14
         c.filters={{name=plate}}
+        if i==13 then c.enabled=true;c.use_filters=true end
       end
       local e=tile(x+k,y,4,'channel',c)
       local r,g=at('constant-combinator',k,-2),at('constant-combinator',k,-3)
@@ -65,9 +112,9 @@ local function comparisons(s)
         gs.set_slot(4,{value={type='fluid',name='water',quality='normal'},min=1})
       end
       set(r,'A',no)
-      return r,e
+      return r,e,g
     end
-    a.take,a.channel=stop(1,'pickup');a.put=stop(4,'delivery')
+    a.take,a.channel,a.take_green=stop(1,'pickup');a.put,a.delivery,a.put_green=stop(4,'delivery')
     for k=0,5 do
       if k~=1 and k~=4 then tile(x+k,y,k==5 and 8 or 4) end
       tile(x+k,y+2,k==0 and 0 or 12)
@@ -122,6 +169,15 @@ local function setup(s)
   storage.p,storage.reserve=tile(0,1,0,'pump',{target=1,wired=true})
   storage.manual=tile(-8,1,0,'pump',{target=1})
   storage.auto=tile(-8,4,0,'pump',{target=1,wired=true})
+  assert(not cfg.pump{wired=true,input=signal('C')})
+  assert(not cfg.pump{total=signal('E')} and not cfg.pump{empty={name=plate}})
+  assert(not cfg.pump{wired=true,input={name=plate}} and not cfg.pump{input=signal('each')})
+  assert(cfg.pump{wired=true,input={name=plate},read_cargo=false})
+  storage.templates={}
+  for i=1,4 do
+    storage.templates[i]=tile(-13,i*2,0,'pump',{target=1,wired=true,input=signal('U'),
+      total=signal('X'),empty=signal('Y'),loaded=signal('Z'),read_fleet=i%2==0,read_cargo=i>2})
+  end
   at('pipe',-1,1);at('pipe',-2,1)
   assert(storage.p.add_fluid_segment_fluid(1,{name='water',amount=200})==200)
   storage.r=at('constant-combinator',-3,-1);storage.g=at('constant-combinator',-3,3)
@@ -131,7 +187,7 @@ local function setup(s)
   wire(storage.pick,storage.p,red);wire(storage.s,storage.gate,red);wire(storage.d,storage.drop,green)
   assert(storage.reserve.insert{name=crate,count=3}==3)
 end
-local function inspect(s,count,isolate)
+local function inspect(s,count,isolate,mapping)
   local boats=s.find_entities_filtered{name='tg-flume-float',area={{-1,-1},{12,4}}}
   local expected={}
   local function add(id,amount)
@@ -144,12 +200,14 @@ local function inspect(s,count,isolate)
       local slot=b.get_inventory(defines.inventory.chest)[2]
       if slot.valid_for_read then
         l=l+1
-        add({type='item',name=slot.name,quality=slot.quality.name},slot.count)
+        if not mapping or mapping>2 then add({type='item',name=slot.name,quality=slot.quality.name},slot.count) end
       end
     end
   end
   assert(n==count,serpent.line{game.tick,n,count})
-  add(signal('C'),n);add(signal('E'),n-l);add(signal('L'),l)
+  if not mapping or mapping%2==0 then
+    add(signal(mapping and 'X' or 'C'),n);add(signal(mapping and 'Y' or 'E'),n-l);add(signal(mapping and 'Z' or 'L'),l)
+  end
   for _,id in ipairs{red,green} do
     local pole=id==red and storage.r or storage.g
     local t=pole.get_signal(signal('T'),id)
@@ -168,18 +226,34 @@ local function request(r,g)
 end
 script.on_event(defines.events.on_tick,function(event)
   local s,t=game.surfaces[1],event.tick
+  if t>=10 and t<=70 and t%10==0 then connectors(s,t) end
+  if t==350 or t==750 or t==1250 then verify(t) end
+  local line=storage.lines and storage.lines[13]
+  if t==1250 then
+    cut(line.channel,line.take,red);cut(line.delivery,line.put,red)
+  elseif t==1700 then
+    assert(line.dst.get_item_count()==0 and line.src.get_item_count()==18)
+    cut(line.channel,line.take_green,green);cut(line.delivery,line.put_green,green)
+  elseif t==2500 then
+    local q=script.feature_flags.quality and 'uncommon' or 'normal'
+    assert(line.dst.get_item_count{name=plate,quality=q}==17 and line.src.get_item_count('battery')==1)
+  end
   if t==2 then check();setup(s);comparisons(s)
-  elseif t==350 or t==750 or t==1250 then verify(t)
   elseif t==160 then inspect(s,0);request(-3,1)
   elseif t==240 then inspect(s,0);request(3,-1)
   elseif t==390 then
     assert(inspect(s,2)==2)
     local covered=s.find_entities_filtered{name='tg-flume-float',area={{3,0},{6,1}}}
     assert(#covered>0 and storage.reserve.get_item_count()==1)
+    if game.is_multiplayer() then game.server_save('tg');log('TG_SAVED covered and wired') end
   elseif t==700 then
     assert(inspect(s,2)==2 and storage.src.get_item_count()==0)
     assert(s.find_entity('tg-flume-float',{8.5,.5}) and s.find_entity('tg-flume-float',{7.5,.5}))
     storage.power.destroy()
+  elseif t>=710 and t<=790 and t%20==10 then
+    local i=(t-710)/20
+    if i>0 then assert(inspect(s,2,false,i)==2) end
+    storage.p.copy_settings(storage.templates[i+1] or storage.auto,game.get_player(1))
   elseif t==810 then
     assert(storage.p.custom_status.label[1]=='tg-flume.power');inspect(s,2)
   elseif t==865 then
@@ -214,9 +288,22 @@ script.on_event(defines.events.on_tick,function(event)
     request(nil,nil);storage.p.copy_settings(storage.manual,game.get_player(1))
   elseif t==2150 then
     assert(inspect(s,1)==0 and storage.src.get_item_count()==7)
-    storage.p.copy_settings(storage.auto,game.get_player(1))
+    storage.p.copy_settings(storage.templates[4],game.get_player(1))
+    set(storage.r,'U',1);set(storage.g,'T',3)
+  elseif t==2300 then
+    assert(storage.reserve.get_item_count()==1 and storage.r.get_signal(signal('Y'),red)==1)
+    assert(storage.g.get_signal(signal('U'),green)==0 and storage.g.get_signal(signal('E'),green)==0)
+    cut(storage.p,storage.g,green)
+  elseif t==2350 then
+    assert(storage.p.get_signal(signal('X'),green)==0 and storage.r.get_signal(signal('X'),red)==1)
+    cut(storage.p,storage.r,red);cut(storage.p,storage.pick,red)
+  elseif t==2500 then
+    assert(storage.p.get_signal(signal('X'),red,green)==0 and storage.reserve.get_item_count()==1)
+    set(storage.r,'U',nil);wire(storage.p,storage.r,red)
+  elseif t==2550 then
+    assert(storage.r.get_signal(signal('X'),red)==1)
   elseif t==2800 then
-    inspect(s,0);assert(storage.reserve.get_item_count()==2)
+    assert(storage.r.get_signal(signal('X'),red)==0 and storage.reserve.get_item_count()==2)
     log('TG_DELIVERED wires, coverage, gate, outage, spoilage, split, conflict, salvage and target restore')
     script.finish_test(true)
   end

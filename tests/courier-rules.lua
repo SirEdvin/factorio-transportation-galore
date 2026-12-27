@@ -18,13 +18,31 @@ local function setup(s)
     return assert(s.create_entity{name=name,position={x+.5,y+.5},force='player'})
   end
   for _,y in ipairs{0,4,8,12,16,20,24,28} do at('assembling-machine-1',2,y) end
+  -- Unwired, prefer the exact item to a loaded basket or Otherwise. A silent
+  -- wire gates just that exit, leaving the next strongest match.
+  storage.rank={}
+  for i,y in ipairs{0,8} do
+    local load=put('loader',17,y,4,'player')
+    assert(load.insert{name='iron-plate',count=12}==12)
+    local junction=put('junction',19,y,4,'player',{sort=true,exits={
+      {rule='otherwise'},{rule='item',filter={name='iron-plate'},gate='A',positive=true},
+      {rule='closed'},{rule='loaded'}}})
+    if i==2 then
+      local bus=at('constant-combinator',21,y)
+      local id=defines.wire_connector_id.circuit_green
+      assert(bus.get_wire_connector(id,true).connect_to(junction.get_wire_connector(id,true)))
+    end
+    storage.rank[i]=go(16,y,4)
+  end
   storage.loop=go(0,0,4,40000)
   storage.endstop,storage.bank=station(4,0,12,3200000)
+  scene.probe(storage.endstop)
   storage.short=go(0,4,4,35000)
   storage.turn=go(0,8,4);put('arrow',4,8,8,'player')
   storage.jumper=go(0,12,4);storage.walker=go(4,13,0);put('junction',4,12,4,'player')
   storage.gated=go(0,16,4)
-  put('junction',4,16,4,'player',{sort=true,exits={{rule='otherwise',gate='A',positive=true}}})
+  local junction=put('junction',4,16,4,'player',{sort=true,exits={{rule='otherwise',gate='A',positive=true}}})
+  storage.probe=scene.probe(junction)
   storage.exit=go(0,20,4);put('junction',4,20,4,'player');storage.parked=put('beetle',5,20,4,'player')
   storage.none=go(0,24,4);put('junction',4,24,4,'player',{sort=true})
   storage.cancel=go(0,28,4)
@@ -82,6 +100,13 @@ script.on_event(defines.events.on_tick,function(event)
   elseif t==482 then
     assert(storage.loop.position.x==4.5 and storage.bank.energy==1520000)
     expect(storage.short,0,'exhausted',7);expect(storage.gated,0,'gate',320)
+    storage.probe.destroy()
+  elseif t==545 then
+    assert(storage.gated.position.x>.5)
+    for i,b in ipairs(storage.rank) do
+      assert(b.position.x==19.5 and (i==1 and b.position.y>1 or i==2 and b.position.y<8),serpent.line(b.position))
+      assert(s.find_entity('tg-beetle-basket',b.position).get_item_count('iron-plate')==12)
+    end
     log('TG_DELIVERED 40 kJ last-joule dock, 80 kJ repeat, crossing, refusals, salvage')
     script.finish_test(true)
   end

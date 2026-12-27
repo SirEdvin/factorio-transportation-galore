@@ -14,9 +14,9 @@ script.on_init(function()
   log('TG_SCENE_READY')
 end)
 local red=defines.wire_connector_id.circuit_red
-local count={type='virtual',name='signal-C',quality='normal'}
+local count={type='virtual',name='signal-X',quality='normal'}
 local pump,channel='tg-flume-pump','tg-flume-channel'
-local settings={target=1,mode='water'}
+local settings={target=1,mode='water',total=count,read_fleet=true,read_cargo=false}
 local pickup={service='pickup',side=3,use_filters=true,filters={{name='steel-plate'},{name='stone'},
   {name='coal'},{name='copper-ore'},{name=ore,quality='normal'}},enabled=true,
   condition={signal=count,op='≥',right={type='virtual',name='signal-E'}}}
@@ -51,7 +51,8 @@ local function setup(s)
   for x=0,6 do
     local cfg=x==1 and pickup or x==5 and delivery or nil
     local e=place(s,f,x-7,0,x==6 and 8 or 4,x==3 and 'sluice' or 'channel',cfg)
-    if x==1 then assert(e.get_wire_connector(red,true).connect_to(p.get_wire_connector(red,true))) end
+    -- Put denies ore manually. A wired fleet-only bus excludes no items.
+    if x==1 or x==5 then assert(e.get_wire_connector(red,true).connect_to(p.get_wire_connector(red,true))) end
     place(s,f,x-7,2,x==0 and 0 or 12)
   end
   place(s,f,-1,1,8)
@@ -118,7 +119,8 @@ script.on_event(defines.events.on_tick,function(event)
     for _,a in ipairs(storage.loops) do
       assert(a.dst.get_item_count(ore)==48 and a.src.get_item_count()==5,
         serpent.line{a.p.position,a.p.custom_status,a.src.get_item_count(),a.dst.get_item_count(),a.r.get_item_count()})
-      assert(a.p.get_signal(count,red)==1 and a.r.get_item_count(crate)==1)
+      assert(a.p.get_signal(count,red)==1 and a.p.get_signal({type='virtual',name='signal-C'},red)==0)
+      assert(a.r.get_item_count(crate)==1)
     end
     assert(#s.find_entities_filtered{name='tg-flume-float'}==3)
     log('TG_DELIVERED rotated and reflected paid circuits');script.finish_test(true)

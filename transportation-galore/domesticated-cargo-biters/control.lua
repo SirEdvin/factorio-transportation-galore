@@ -12,6 +12,7 @@ local private={['tg-biter-wreck']=true,['tg-biter-cache']=true,['tg-cargo-biter'
 local listen,remove
 local function tick(event)
   local c=storage.colony
+  ui.refresh()
   local batch=c.due[event.tick]
   if batch then
     c.due[event.tick]=nil
@@ -54,7 +55,7 @@ local polling,orders,alerts
 listen=function()
   local c=storage.colony
   if not c then return end
-  local poll=enabled and (c.observed>0 or next(c.due)~=nil or next(c.dirty)~=nil)
+  local poll=enabled and (c.observed>0 or next(c.views)~=nil or next(c.due)~=nil or next(c.dirty)~=nil)
   local move=enabled and next(c.moving)~=nil
   local warn=next(c.alerts)~=nil
   if polling~=poll then polling=poll; script.on_nth_tick(6,poll and tick or nil) end
@@ -222,7 +223,8 @@ register(ev.on_gui_opened,function(event)
   local e=event.entity
   if e and e.valid then ui.open(game.get_player(event.player_index),storage.colony.nodes[e.unit_number]) end
 end)
-register(ev.on_gui_click,ui.click)
+for _,event in ipairs{ev.on_gui_click,ev.on_gui_elem_changed,ev.on_gui_checked_state_changed,
+    ev.on_gui_text_changed,ev.on_gui_confirmed,ev.on_gui_selection_state_changed} do register(event,ui.edit) end
 register(ev.on_player_cursor_stack_changed,function(event)
   if storage.colony.first[event.player_index] then ui.cancel(game.get_player(event.player_index)) end
 end)

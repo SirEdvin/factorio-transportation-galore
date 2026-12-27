@@ -8,6 +8,14 @@ mixed.main_product='light-oil'
 mixed.results[#mixed.results+1]={type='item',name='iron-plate',amount=1}
 data:extend{recipe,mixed}
 
+-- Three crafts fit exactly, so the final two plates are both wanted and all that fits.
+local bulk=table.deepcopy(data.raw.recipe['iron-gear-wheel'])
+bulk.name='tg-probe-bulk'
+bulk.ingredients[1].amount=34
+bulk.allow_inserter_overload=false
+bulk.auto_recycle=false
+data:extend{bulk}
+
 local tank=table.deepcopy(data.raw['storage-tank']['storage-tank'])
 tank.name='probe-reservoir'
 tank.next_upgrade=nil

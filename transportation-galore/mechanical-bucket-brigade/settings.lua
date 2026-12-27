@@ -1,10 +1,10 @@
 local cfg = {capacity=75, roles={'take','put'}, opposite={take='put',put='take'},
   crane='tg-brigade-crane',ops={'<','≤','=','≠','≥','>'}}
 
--- Local offsets from a 2×2 pivot to tile centres. Reflection negates the right axis.
+-- Local offsets from a 4×4 pivot to tile centres. Reflection negates the right axis.
 function cfg.point(f, r)
   if type(f) == 'number' and type(r) == 'number' and f%1 == .5 and r%1 == .5
-      and f*f+r*r <= 36 and (math.abs(f) > 1 or math.abs(r) > 1) then
+      and f*f+r*r <= 36 and (math.abs(f) > 2 or math.abs(r) > 2) then
     return {f=f, r=r}
   end
 end
@@ -30,28 +30,15 @@ end
 
 function cfg.peer(f,r)
   if type(f)=='number' and type(r)=='number' and f%1==0 and r%1==0 and f*f+r*r<=144
-      and (math.abs(f)>=2 or math.abs(r)>=2) then return {f=f,r=r,peer=true} end
+      and (math.abs(f)>=4 or math.abs(r)>=4) then return {f=f,r=r,peer=true} end
 end
 
 function cfg.index(list,p)
   for i,q in ipairs(list) do if q.f==p.f and q.r==p.r then return i end end
 end
 
-local function point(p, flip)
-  if type(p) == 'table' and type(p.r) == 'number' then return cfg.point(p.f, flip and -p.r or p.r) end
-end
-
-local function filters(list)
-  if type(list) ~= 'table' then return end
-  local result = {}
-  for _,v in ipairs(list) do
-    if type(v) == 'table' and (v.type == 'item' or v.type == 'fluid') and type(v.name) == 'string' then
-      -- Missing prototypes still restrict a branch rather than making it a wildcard.
-      result[#result+1] = {type=v.type, name=v.name}
-      if #result == 8 then break end
-    end
-  end
-  if #result > 0 then return result end
+function cfg.live(n)
+  return n.entity.valid and n.slot.valid and n.drive.valid and not n.entity.to_be_deconstructed()
 end
 
 local function signal(s)
@@ -105,19 +92,31 @@ cfg.compare={['<']=function(a,b) return a<b end,['≤']=function(a,b) return a<=
   ['=']=function(a,b) return a==b end,['≠']=function(a,b) return a~=b end,
   ['≥']=function(a,b) return a>=b end,['>']=function(a,b) return a>b end}
 local wire=defines.wire_connector_id
+local function network(n,id)
+  local w=n.entity.get_wire_connector(id,false)
+  if w and w.real_connection_count>0 then return w.network_id end
+end
+function cfg.networks(n)
+  return network(n,wire.circuit_red),network(n,wire.circuit_green)
+end
+local function connected(n)
+  local red,green=cfg.networks(n)
+  return red or green
+end
 local function read(n,s) return n.entity.get_signal(s,wire.circuit_red,wire.circuit_green) end
 function cfg.permits(n)
   local g=n.cfg.condition
-  return not n.cfg.enabled or cfg.valid(g.signal) and (not g.right or cfg.valid(g.right))
+  return not n.cfg.enabled or not connected(n) or cfg.valid(g.signal) and (not g.right or cfg.valid(g.right))
     and cfg.compare[g.op](read(n,g.signal),g.right and read(n,g.right) or g.limit)
 end
 
 function cfg.admits(n,stack,fluid)
   local c=n.cfg
-  if not c.use_filters and not c.set_filters then return true end
+  local live=c.set_filters and connected(n)
+  if not c.use_filters and not live then return true end
   local kind,name,grade
   if fluid then kind,name='fluid',fluid.name else kind,name,grade='item',stack.name,stack.quality.name end
-  if c.set_filters then
+  if live then
     return prototypes[kind][name] and read(n,{type=kind,name=name,quality=grade})>0
   end
   for _,s in pairs(c.filters) do
@@ -126,24 +125,7 @@ function cfg.admits(n,stack,fluid)
   return c.deny
 end
 
-function cfg.read(mode, tag, flip)
-  if mode=='crane' then return crane(tag,flip) or crane() end
-  if type(tag) ~= 'table' then return {} end
-  if mode == 'arm' then return {pick=point(tag.pick,flip), drop=point(tag.drop,flip)} end
-  if mode == 'split' or mode == 'merge' then
-    local left,right = filters(tag.left),filters(tag.right)
-    if flip then left,right = right,left end
-    return {left=left,right=right}
-  end
-  return {}
-end
-
-function cfg.matches(list, n)
-  if not list then return true end
-  for _,v in ipairs(list) do
-    if v.type == 'fluid' and n.fluid and v.name == n.fluid.name then return true end
-    if v.type == 'item' and n.slot.valid_for_read and v.name == n.slot.name then return true end
-  end
-  return false
+function cfg.read(tag, flip)
+  return crane(tag,flip) or crane()
 end
 return cfg

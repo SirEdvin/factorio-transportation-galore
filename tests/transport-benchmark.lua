@@ -17,12 +17,26 @@ local function put(name,x,y,d,tag)
   return (assert(s.create_entity(spec),name))
 end
 local function add(e,item,n) assert(e.insert{name=item,count=n}==n,e.name..' '..item) end
+local function row(y)
+  if scenario.legacy then
+    local source=put('tg-brigade-station',0,y,4)
+    put('tg-brigade-arm',6,y,4)
+    return source,put('tg-brigade-station',12,y,4,{tg_brigade_mode='unload'})
+  end
+  local source=put('steel-chest',.5,y+2.5)
+  local sink=put('steel-chest',12.5,y+2.5)
+  for x=0,12,6 do
+    local cfg={version=1,take={x==0 and {f=.5,r=2.5} or {f=-6,r=0,peer=true}},
+      put={x==12 and {f=.5,r=2.5} or {f=6,r=0,peer=true}}}
+    put('tg-brigade-crane',x,y,4,{tg_brigade=cfg})
+  end
+  return source,sink
+end
 local function factory()
   put('electric-energy-interface',-5,5);put('substation',1,5);put('substation',14,5)
   put('straight-rail',1,21,4);put('pipe',-.5,10.5)
   if not built then return end
-  storage.a=put('tg-brigade-station',0,0,4);put('tg-brigade-arm',6,0,4)
-  storage.b=put('tg-brigade-station',12,0,4,{tg_brigade_mode='unload'})
+  storage.a,storage.b=row(0)
   for x=0,8 do
     -- The same pickup and drop coordinates, with the original inventory owners on 0.1.1.
     if old then
@@ -51,16 +65,22 @@ local function factory()
   storage.dst=courier.put('unloader',24,32,8,f)
   courier.put('arrow',24,34,12,f);courier.put('arrow',0,34,0,f)
   put('substation',2,-5);put('substation',13,-5)
-  storage.block=put('tg-brigade-station',0,-8,4);put('tg-brigade-arm',6,-8,4)
-  storage.full=put('tg-brigade-station',12,-8,4,{tg_brigade_mode='unload'})
+  storage.block,storage.full=row(-8)
   if scenario.direct then
     put('substation',21,-5)
     storage.chest=put('steel-chest',18.5,.5)
     storage.machine=put('assembling-machine-2',29.5,.5)
     storage.machine.disabled_by_script=true
     storage.machine.set_recipe('iron-gear-wheel')
-    put('tg-brigade-arm',24,0,4,{tg_brigade={pick={f=-5.5,r=.5},drop={f=5.5,r=.5}}})
+    local left,right={f=-5.5,r=.5},{f=5.5,r=.5}
+    if scenario.legacy then put('tg-brigade-arm',24,0,4,{tg_brigade={pick=left,drop=right}})
+    else put('tg-brigade-crane',24,0,4,{tg_brigade={version=1,take={left},put={right}}}) end
     if active then add(storage.chest,iron,120) end
+  end
+  if not scenario.legacy then
+    assert(not prototypes.entity['tg-brigade-arm'] and not prototypes.entity['tg-brigade-station'])
+    storage.buckets=game.surfaces[1].find_entities_filtered{name='tg-brigade-bucket'}
+    assert(#storage.buckets==(scenario.direct and 7 or 6))
   end
   if not active then return end
   add(storage.block,iron,120);storage.copper=storage.full.insert{name='copper-plate',count=10000};assert(storage.copper>0)
@@ -73,10 +93,36 @@ local function recycle(a,b)
   if n>0 then assert(b.remove_item{name=iron,count=n}==n);add(a,iron,n) end
   return n
 end
+if scenario.drain then
+  script.on_event(defines.events.on_tick,function(event)
+    local t=event.tick
+    if t>3000 and t<9000 and not storage.live and remote.call('tg-drain','listening','brigade')
+      and remote.call('clockwork-couriers-probe','live') and remote.call('hydraulic-flumes-probe','live') then
+      storage.live=true
+    elseif t==9001 then
+      -- A live pump and a returning courier still have work even with no payload.
+      assert(storage.live)
+      for _,e in pairs(game.surfaces[1].find_entities_filtered{name={'tg-beetle','tg-beetle-loader',
+        'tg-beetle-unloader','tg-beetle-burner','tg-beetle-arrow','tg-flume-pump','tg-flume-channel','tg-brigade-crane'}}) do
+        assert(e.destroy{raise_destroy=true})
+      end
+    elseif t==10200 then
+      assert(not remote.call('tg-drain','listening','brigade'))
+      assert(not remote.call('clockwork-couriers-probe','live'))
+      assert(not remote.call('hydraulic-flumes-probe','live'))
+      log('TG_DRAINED factory');script.finish_test(true)
+    end
+  end)
+end
 script.on_nth_tick(120,function(e)
   local t=e.tick
+  if t>9000 then return end
   if t==120 then
     check()
+    -- Unlike --benchmark, --test-save can put a character on the first crane.
+    if scenario.drain then
+      for _,p in pairs(game.connected_players) do assert(p.teleport({-6,-6})) end
+    end
     for _,name in ipairs(names) do
       assert(settings.startup['tg-enable-'..name].value==(case~='disabled' and case~='off-'..name),name)
     end
@@ -105,6 +151,19 @@ script.on_nth_tick(120,function(e)
       assert(b==1500 and f==(old and 3024 or 2976) and c==60 and storage.full.get_item_count()==storage.copper and storage.full.get_item_count(iron)==0)
       local boats=game.surfaces[1].find_entities_filtered{name='tg-flume-float'}
       assert(#boats==5)
+      if not scenario.legacy then
+        local total=storage.a.get_item_count(iron)+storage.block.get_item_count(iron)
+        if scenario.direct then total=total+storage.chest.get_item_count(iron) end
+        for _,bucket in pairs(storage.buckets) do total=total+bucket.get_item_count(iron) end
+        assert(total==600+120+(scenario.direct and 120 or 0),total)
+        local plates=storage.c.get_item_count(iron)
+        for _,boat in pairs(boats) do
+          assert(boat.get_item_count(wood)==1)
+          plates=plates+boat.get_item_count(iron)
+        end
+        assert(plates==500 and storage.reserve.get_item_count(wood)==0)
+        assert(storage.pump.get_fluid_segment_fluid(1).amount>0)
+      end
     elseif built then
       assert(storage.b.get_item_count()==0 and storage.d.get_item_count()==0 and storage.dst.get_item_count()==0)
       assert(#game.surfaces[1].find_entities_filtered{name='tg-flume-float'}==0)

@@ -1,6 +1,5 @@
 local direct = require('mechanical-bucket-brigade.contact')
 local cfg = require('mechanical-bucket-brigade.settings')
-local ports = require('mechanical-bucket-brigade.ports')
 local display = require('mechanical-bucket-brigade.display')
 local cargo = require('mechanical-bucket-brigade.cargo')
 local dispatch = require('mechanical-bucket-brigade.dispatch')
@@ -37,7 +36,7 @@ local function schedule(n, at)
 end
 
 function motion.wake(n)
-  if storage.brigade.enabled and not n.pair and not n.ready and ports.live(n) then
+  if storage.brigade.enabled and not n.pair and not n.ready and cfg.live(n) then
     schedule(n, following(game.tick, cadence(n)))
   end
 end
@@ -60,7 +59,7 @@ function motion.cancel(n)
       display.pose(peer)
       if peer == a and pair.coupled and not (pair.direct and pair.direct.pick) then
         -- Breaking the connection after contact doesn't waive the sender's reset.
-        peer.ready = pair.finish + (pair.beat or 40)
+        peer.ready = pair.finish + (pair.beat)
         schedule(peer, peer.ready)
       else
         motion.wake(peer)
@@ -70,18 +69,16 @@ function motion.cancel(n)
 end
 
 local function contact(pair)
-  local a, b, d = pair.a, pair.b, pair.direction
+  local a, b = pair.a, pair.b
   if pair.direct then
-    pair.coupled = ports.live(a) and direct.transfer(a,pair.direct)
+    pair.coupled = cfg.live(a) and direct.transfer(a,pair.direct)
     if not pair.coupled then display.status(a,'changed')
-    elseif pair.direct.point then dispatch.advance(a,pair.direct.pick and 'take' or 'put',pair.direct.point) end
+    else dispatch.advance(a,pair.direct.pick and 'take' or 'put',pair.direct.point) end
     display.pose(a)
     schedule(a,pair.finish)
     return
   end
-  if pair.outlet and not dispatch.connected(pair) or not pair.outlet and not ports.connected(a,b,d)
-      or not cargo.loaded(a) or cargo.loaded(b)
-      or not cfg.matches(pair.allow,a) or a.fluid and b.mode == 'unload' then
+  if not dispatch.connected(pair) then
     motion.cancel(a)
     return
   end
@@ -92,23 +89,19 @@ local function contact(pair)
     return
   end
   pair.coupled = true
-  if pair.outlet then
-    dispatch.advance(a,'put',pair.outlet)
-    dispatch.advance(b,'take',pair.inlet)
-  end
-  if a.mode == 'split' then a.turn = (d + 8 - a.entity.direction) % 16 end
-  if b.mode == 'merge' then b.turn = (d - b.entity.direction) % 16 end
+  dispatch.advance(a,'put',pair.outlet)
+  dispatch.advance(b,'take',pair.inlet)
   display.pose(a)
   display.pose(b)
   display.sound('latch', a, b)
   schedule(a, pair.finish)
 end
 
-local function book(a, b, d, now, allow)
+local function book(a, b, now)
   unschedule(a)
   unschedule(b)
   local beat = cadence(a)
-  local pair = {a = a, b = b, direction = d, allow = allow, beat = beat, finish = now + beat}
+  local pair = {a = a, b = b, beat = beat, finish = now + beat}
   a.pair, b.pair = pair, pair
   a.drive.energy, b.drive.energy = a.drive.energy - cost, b.drive.energy - cost
   schedule(a, now + beat / 2)
@@ -119,44 +112,7 @@ local function book(a, b, d, now, allow)
   display.sound('lift', a, b)
 end
 
-local wire = defines.wire_connector_id
-local function closed(n, side)
-  return n.mode == 'split' and n.entity.get_signal(
-    {type = 'virtual', name = side == 12 and 'signal-L' or 'signal-R'},
-    wire.circuit_red, wire.circuit_green) > 0
-end
-
-local function offer(n, side, offers, now)
-  local d = (n.entity.direction + side) % 16
-  local target = n.outputs[d]
-  if not target or target.pair or target.ready or not ports.connected(n, target, d)
-      or cargo.loaded(target) or n.fluid and target.mode == 'unload' then return false end
-  local allow
-  if n.mode == 'split' then
-    allow = n.cfg[side == 12 and 'left' or 'right']
-    if not cfg.matches(allow,n) then return false end
-  end
-  if closed(n, side) or n.drive.energy < cost or target.drive.energy < cost then
-    schedule(n, now + 3*cadence(n))
-    return false
-  end
-  local previous = offers[target]
-  if not previous or (d+8-target.entity.direction)%16 == target.turn then
-    if previous then schedule(previous.source, now+cadence(n)) end
-    offers[target] = {source = n, direction = d, allow = allow}
-  else
-    schedule(n, now+cadence(n))
-  end
-  return true
-end
-
-local function stroke(n, pick, now, beat, plan)
-  plan = plan or n.drive.energy >= cost and direct.plan(n,pick)
-  if not plan then
-    display.status(n,n.drive.energy < cost and 'power' or pick and 'no-source' or 'no-room')
-    schedule(n,now+3*beat)
-    return
-  end
+local function stroke(n, now, beat, plan)
   unschedule(n)
   n.pair = {a=n, direct=plan, beat=beat, finish=now+beat}
   n.drive.energy = n.drive.energy-cost
@@ -166,47 +122,8 @@ local function stroke(n, pick, now, beat, plan)
   display.pose(n)
 end
 
-local function service(n, now, senders)
-  if not ports.live(n) then return end
-  local beat = cadence(n)
-  local slot = n.slot
-  if n.unloading then
-    n.unloading = nil
-    reset(n, now, beat)
-    return
-  elseif n.cfg.pick and not cargo.loaded(n) then
-    stroke(n,true,now,beat)
-  elseif n.cfg.drop and cargo.loaded(n) then
-    stroke(n,false,now,beat)
-  elseif n.mode == 'load' and not cargo.loaded(n) then
-    direct.load(n,n.buffer)
-    -- Staging occupies the receiving beat, even for a direct station pair.
-    if slot.valid_for_read then n.ready = now + beat end
-    schedule(n, n.ready or now + 3*beat)
-  elseif n.mode == 'unload' and slot.valid_for_read then
-    n.buffer.transfer_from_stack(slot)
-    if not slot.valid_for_read then
-      n.unloading, n.ready = true, now + beat
-    end
-    schedule(n, n.ready or now + 3*beat)
-  elseif cargo.loaded(n) then
-    senders[n] = true
-  else
-    -- An empty input wakes exactly its possible suppliers, including both merge offers.
-    for _, source in pairs(n.inputs) do
-      if not source.pair and not source.ready and ports.live(source) and cargo.loaded(source) then
-        senders[source] = true
-      end
-    end
-  end
-  if slot.valid_for_read and slot.spoil_tick > 0 then
-    schedule(n, following(math.max(now, slot.spoil_tick), beat))
-  end
-  display.pose(n)
-end
-
 local function boundary(list, now)
-  local work, senders, offers = {}, {}, {}
+  local work = {}
   for _, n in pairs(list) do
     local pair = n.pair
     -- One alarm may contain a slow contact and a fast completion.
@@ -219,29 +136,15 @@ local function boundary(list, now)
     elseif pair then
       local b = pair.b
       n.pair, b.pair = nil, nil
-      if ports.live(n) then reset(n, now, pair.beat or 40) end
+      if cfg.live(n) then reset(n, now, pair.beat) end
       work[b] = true
     else
       n.ready = nil
       work[n] = true
     end
   end
-  local explicit={}
-  for n in pairs(work) do
-    if n.mode=='crane' then explicit[n]=true;display.pose(n) else service(n, now, senders) end
-  end
-  if next(explicit) then dispatch.run(explicit,now,cost,cadence,schedule,book,stroke) end
-  for n in pairs(senders) do
-    local ok
-    if n.mode == 'split' then
-      ok = offer(n,n.turn,offers,now) or offer(n,16-n.turn,offers,now)
-    else
-      ok = offer(n,0,offers,now)
-    end
-    if not ok then display.status(n,n.mode == 'split' and 'blocked-branch' or 'blocked') end
-  end
-  -- Loaded senders and empty receivers are disjoint in this snapshot.
-  for target, choice in pairs(offers) do book(choice.source, target, choice.direction, now, choice.allow) end
+  for n in pairs(work) do display.pose(n) end
+  if next(work) then dispatch.run(work,now,cost,cadence,schedule,book,stroke) end
 end
 
 tick = function(event)
@@ -284,7 +187,7 @@ end
 function motion.stop(n)
   motion.cancel(n)
   unschedule(n)
-  n.ready, n.unloading = nil, nil
+  n.ready = nil
 end
 
 return motion

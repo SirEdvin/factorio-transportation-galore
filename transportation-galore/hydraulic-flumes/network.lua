@@ -152,6 +152,11 @@ local function component(first)
   end
   refresh(g)
   circuit.rebuild(g)
+  -- A broken or unprimed loop can still own cargo and gain or lose a reader.
+  if g.items and g.afloat>0 and not storage.flumes.pumps[g.pump.id] then
+    g.report_only=true
+    storage.flumes.pumps[g.pump.id]=g
+  end
 end
 
 -- Collect the old halves of a cut plus possible new neighbours. No world searches.

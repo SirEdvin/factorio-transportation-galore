@@ -15,12 +15,17 @@ Put into a recipe ingredient slot SHALL require current vanilla inserter demand 
 - **THEN** only the accepted amount leaves the crate, no second attempt occurs there, and a downstream chest can take the remainder regardless of recipe demand
 
 ### Requirement: Pump inventory and connected circuit panel
-Both pump tiers SHALL present a roboport-style machine window with player inventory and four real reserve slots, two for wooden and two for steel crates. Pump and channel circuit controls SHALL appear and operate only with a real external red or green connection. Internal helpers, power and ghosts SHALL NOT count. Reconnection restores saved circuit choices, not stale readings.
+Both pump tiers SHALL present a roboport-style machine window with player inventory and four real reserve slots. The first two filters default to wooden crates and the last two to steel crates. Players MAY change or clear them. Pump and channel circuit controls SHALL appear and operate only with a real external red or green connection. Internal helpers, power and ghosts SHALL NOT count. Reconnection restores saved circuit choices, not stale readings.
 
 #### Scenario: Handle physical stock
 - **WHEN** the player splits, drags and quick-transfers crates in either direction while an inserter services the pump
-- **THEN** both use the same filtered inventory as launch and retirement, with native counts, cursor behavior and quality; no stack-search buttons, duplicate stock or access to floating cargo appear
-- **AND** wrong items, full slots, denied permissions and lost reach cannot lose stock or bypass filters; upgrade, removal and reload account for each crate once
+- **THEN** both use the same inventory as launch and retirement, with native counts, cursor behavior, current filters and quality; no stack-search buttons, duplicate stock or access to floating cargo appear
+- **AND** full slots, denied permissions and lost reach cannot lose stock; upgrade, removal and reload account for every reserve stack once
+
+#### Scenario: Ignore unrelated reserve items
+- **WHEN** a player clears the filters and places iron plates in slot one, a steel crate in slot two and a wooden crate in slot four
+- **THEN** the pump counts only the two crates as available and launches steel before wood when requested, leaving the plates untouched and retrievable
+- **AND** with only plates left, the pump reports no available crates and launches nothing
 
 #### Scenario: Cut the last wire
 - **WHEN** a pump and a Take or Put channel lose one of two external wires, then the last, during operation with their windows open or closed
@@ -76,6 +81,23 @@ An ordinary channel SHALL default to pass-through. Players SHALL be able to Take
 - **WHEN** the tile has only a private, personal, barred, forbidden, inoperable or ghost target, two eligible buildings or a slot serving another purpose
 - **THEN** no transfer occurs and the crate continues with its original contents; an unrelated overlapping entity does not hide a unique eligible building
 - **AND** automation prohibitions apply independently to insertion and removal; no adjacent substitute is used
+
+### Requirement: Capacity belongs to the physical crate
+Wooden and steel crates SHALL circulate together with distinct silhouettes and limits of 48 and 96 items respectively, capped at one native stack of one item and quality. Both types SHALL count as carriers, never as pickup freight. Loading, timing and routing rules SHALL otherwise be the same.
+
+#### Scenario: Load a mixed fleet
+- **WHEN** both types are stocked in the pump and a returning empty arrives at a pickup with compatible cargo in multiple slots
+- **THEN** the returning empty loads up to its own limit; for a new launch the pump takes the first wooden or steel crate in slot order, regardless of slot defaults or cargo availability
+- **AND** with sufficient supply wood takes 48 plates and steel takes 96, a 50-stack of ore fills steel only to 50, partial loads leave as they are and neither hull type is picked up as cargo
+
+#### Scenario: Keep one safe native stack
+- **WHEN** a prospective load could spoil into a stack too small for the batch or includes incompatible qualities or aging deadlines
+- **THEN** the pickup skips unsafe batches without consuming them, does not combine incompatible stacks and can still ship safe cargo
+
+#### Scenario: Follow both types through a working route
+- **WHEN** empty and loaded hulls alternate through bends, a circuit-directed sluice, a covered crossing and a delivery channel
+- **THEN** the exposed hulls are distinguishable without color or overlays, cargo remains visible, and the same hulls return with their original quality and capacity
+- **AND** movement deadlines, launch spacing, pump power, sluice decisions and queue positions do not depend on material
 
 ### Requirement: Pump-managed circulating fleet
 A player SHALL supply and retrieve real empty crates at the pump by hand or inserter. The pump SHALL pursue a nonnegative manual target with optional circuit override. It MUST NOT launch without stock, operating current or safe space, fill the last free seat, or retire a loaded crate.

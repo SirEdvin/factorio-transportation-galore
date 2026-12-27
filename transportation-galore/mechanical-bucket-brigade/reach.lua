@@ -1,10 +1,11 @@
 -- Articulate two hydraulic sections and move the bail independently of the rim.
 local tau=math.pi*2
-local capacity=require('mechanical-bucket-brigade.settings').capacity
+local cfg=require('mechanical-bucket-brigade.settings')
+local capacity=cfg.capacity
 local water={.18,.71,1}
 local function part(n,key,name,x,y,layer)
   local o=n.parts[key]
-  local path='tg-brigade-reach-'..name
+  local path=key=='fill' and n.slot.valid_for_read and 'item/'..n.slot.name or 'tg-brigade-reach-'..name
   if not o or not o.valid then
     o=rendering.draw_sprite{sprite=path,target={x,y},surface=n.entity.surface,render_layer=layer}
     n.parts[key]=o
@@ -37,8 +38,9 @@ local function pose(n,dest,frame,peer,side,pouring)
   local dx,dy=dest.x-x,dest.y-y
   local lift=math.sin(math.pi*f)
   local rest=1-f
-  local cx=x+.83*rest+dx*f
-  local cy=y-1.10+dy*f-.83*lift
+  local cradle=cfg.tile(n,{f=1.27,r=0})
+  local cx=x+(cradle.x-x)*rest+dx*f
+  local cy=y-1.10+(cradle.y-y)*rest+dy*f-.93*lift
   local sx,sy
   if peer then
     -- Both wrists use the sender's normal, even after custody swaps at the latch.
@@ -55,10 +57,12 @@ local function pose(n,dest,frame,peer,side,pouring)
     local turn=math.min(1,math.min(frame-12,29-frame)/5)
     cx=cx-.45*f*turn;cy=cy-.65*f*turn
   end
-  local px,py=x,y-.66
-  local ex=x-.52*rest+dx*.44*f-.27*dy*f
-  local ey=y-2.22+dy*.43*f-.69*lift
-  if dx<0 then ey=ey-.38*lift end
+  local px,py=x,y-1.19
+  local elbow=cfg.tile(n,{f=-.49,r=-.74})
+  local ex=x+(elbow.x-x)*rest+dx*.44*f-.27*dy*f
+  local ey=y-2.02+(elbow.y-y)*rest+dy*.43*f-.85*lift
+  -- Keep the folded elbow off the wrist on short northbound reaches.
+  if dy<0 then ex=ex+.42*f end
   local tip=cy-.72
   local wx,wrist=cx,tip
   if peer then
@@ -77,8 +81,8 @@ local function pose(n,dest,frame,peer,side,pouring)
   part(n,'shadow','shade-ladle0',cx+.52,cy+.65,'object-under')
   part(n,'pan','ladle'..tilt,cx,cy,'train-stop-top')
   if n.slot.valid_for_read then
-    local fill=part(n,'fill','bundle',cx,cy,'item-in-inserter-hand')
-    fill.color={1,1,1};fill.x_scale=1;fill.y_scale=1
+    local fill=part(n,'fill','bundle',cx,cy-.17,'item-in-inserter-hand')
+    fill.color={1,1,1};fill.x_scale=.79;fill.y_scale=.79
   elseif n.fluid or tilt>0 and frame<=23 then
     local level=(n.fluid and n.fluid.amount or 0)/capacity
     if tilt>0 then level=math.min(level+.38,math.max(0,(24-frame)/8)) end

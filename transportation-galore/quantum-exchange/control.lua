@@ -55,6 +55,12 @@ local function stop(n)
   n.bank=nil
 end
 local function update(n,cfg)
+  local old=n.cfg
+  if n.group and not n.block and old.frequency==cfg.frequency and old.planetary==cfg.planetary and old.gate==cfg.gate
+    and old.mass==cfg.mass and old.item==cfg.item and old.count==cfg.count then
+    n.cfg=cfg
+    return -- reporting choices cannot restart a spin or cancel a completion pulse
+  end
   if n.cfg.frequency~=cfg.frequency or n.cfg.planetary~=cfg.planetary or n.block then leave(n) end
   n.cfg=cfg
   n.mass=nil
@@ -232,7 +238,10 @@ register(ev.on_gui_opened,function(data)
   local e=data.entity
   if e and e.valid and e.name==name then ui.open(game.get_player(data.player_index),storage.quantum.nodes[e.unit_number]) end
 end)
-register(ev.on_gui_click,function(data) ui.apply(data,update) end)
+for _,event in ipairs{ev.on_gui_click,ev.on_gui_confirmed,ev.on_gui_text_changed,ev.on_gui_selection_state_changed,
+    ev.on_gui_checked_state_changed,ev.on_gui_elem_changed,ev.on_gui_inventory_action} do
+  register(event,function(data) ui.edit(data,update) end)
+end
 for _,event in ipairs{ev.on_gui_closed,ev.on_player_left_game,ev.on_player_changed_surface,ev.on_player_changed_force} do
   register(event,function(data) ui.close(data.player_index) end)
 end

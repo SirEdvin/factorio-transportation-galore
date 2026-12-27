@@ -11,7 +11,9 @@ local function price(f)
     local crafts=math.ceil(count/recipe.products[1].amount)
     for _,v in pairs(recipe.ingredients) do buy(v.name,crafts*v.amount) end
   end
-  assert(not f.recipes['tg-flume-loader'] and not f.recipes['tg-flume-collector'])
+  for _,id in ipairs{'tg-flume-loader','tg-flume-collector'} do
+    assert(not prototypes.entity[id] and not prototypes.item[id] and not prototypes.recipe[id] and not f.recipes[id])
+  end
   buy(pump,1)
   local machines=bill['iron-plate']
   buy('tg-flume-channel',207);buy('tg-flume-crate',52);buy('pipe',5);buy('offshore-pump',1)
@@ -37,10 +39,11 @@ local function build(s,f,x)
   end
   at('electric-energy-interface',-4,5);at('substation',0,5)
   local port=at('roboport',4,6)
-  assert(port.get_inventory(defines.inventory.roboport_robot).insert{name='construction-robot',count=4}==4)
+  assert(port.get_inventory(defines.inventory.roboport_robot).insert{name='construction-robot',count=16}==16)
   local chest=at('passive-provider-chest',7,6)
   assert(chest.insert{name=advanced,count=1}==1)
-  at('storage-chest',7,7)
+  local depot=at('storage-chest',7,7)
+  if f.name=='player' then storage.depot=depot end
   local function channel(i,y,d) at('tg-flume-channel',i,y,d) end
   for i=0,4 do channel(i,-1,i==4 and 8 or 4);channel(i,1,i==0 and 0 or 12) end
   channel(4,0,8)
@@ -89,6 +92,9 @@ script.on_event(defines.events.on_tick,function(event)
     storage.a=build(s,f,-14);storage.b=build(s,other,11)
     storage.old=assert(s.create_entity{name=pump,position={-13.5,.5},force=f,raise_built=true})
     assert(storage.old.prototype.next_upgrade.name==advanced)
+    local v=s.find_entity('tg-flume-reserve',storage.old.position).get_inventory(defines.inventory.chest)
+    assert(v.set_filter(1,nil) and v.insert{name='iron-plate',count=8}==8)
+    assert(v.insert{name=steel,count=2}==2 and v.insert{name='tg-flume-crate',count=1}==1)
   elseif t==160 then
     assert(storage.machine.get_output_inventory().get_item_count(steel)==2)
     local debit=(1+math.floor((t-storage.water)/24))*24/60
@@ -96,6 +102,8 @@ script.on_event(defines.events.on_tick,function(event)
     assert(storage.old.order_upgrade{force=f,target=advanced})
   elseif storage.player and not storage.stamp then
     assert(not storage.old.valid)
+    local reserve=s.find_entity('tg-flume-reserve',storage.player.position)
+    assert(reserve.operable and reserve.get_item_count()==0)
     local inv=game.create_inventory(1)
     local bp=inv[1];bp.set_stack{name='blueprint',count=1}
     local mapping=bp.create_blueprint{surface=s,force=f,area={{-14,0},{-13,1}},include_entities=true}
@@ -123,6 +131,9 @@ script.on_event(defines.events.on_tick,function(event)
     assert(storage.fluid.custom_status.label[1]=='tg-flume.flow')
     assert(game.forces.fluid.recipes[advanced].enabled and f.technologies[lubrication].researched)
     assert(#s.find_entities_filtered{name='tg-flume-motor'}==2)
+    local depot=storage.depot
+    assert(depot.get_item_count('iron-plate')==8 and depot.get_item_count(steel)==2 and depot.get_item_count('tg-flume-crate')==1)
+    assert(#s.find_entities_filtered{name='tg-flume-salvage'}==0)
     assert(not game.forces.fluid.technologies[crates].researched and not game.forces.fluid.recipes[steel].enabled)
     log('TG_DELIVERED both orders, robot upgrade, locked stamp, independent steel craft')
     script.finish_test(true)

@@ -11,6 +11,7 @@ local function lane(f,level,y,receive)
   if receive then
     target=put('electric',tiles,y,4,f,{spring=true,occupied=true})
     local loader=put('loader',1,y,4,f,{spring=true})
+    scene.probe(target);scene.probe(loader)
     assert(loader.insert{name='iron-plate',count=12}==12)
   end
   return {w=w,source=source,y=y,tiles=tiles,target=target,finish=140+20*tiles+(receive and 60 or 0)}
@@ -27,6 +28,7 @@ script.on_event(defines.events.on_tick,function(event)
       f.technologies['circuit-network'].researched=true
       scene.tech(f,'range',i)
       local bank=put('burner',-4,i*6,4,f,{flywheel=true})
+      scene.probe(bank)
       assert(bank.insert{name='coal',count=5}==5)
       storage.burners[i+1]=bank
       for j=0,1 do table.insert(storage.lines,lane(f,i,i*6+j*2,j==1)) end

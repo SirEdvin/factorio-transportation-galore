@@ -1,4 +1,5 @@
 local cargo=require('quantum-exchange.cargo')
+local io=require('quantum-exchange.io')
 local X={duration=180,capacity=10000000}
 local wire=defines.wire_connector_id
 
@@ -7,16 +8,17 @@ function X.observe(n)
   local c=n.cfg
   n.mass=n.inv.weight
   n.count=c.item and n.inv.get_item_count_filtered{name=c.item} or 0
-  n.signal=c.gate and n.entity.get_signal({type='virtual',name='signal-'..c.gate},wire.circuit_red,wire.circuit_green) or 0
+  local gate=c.gate and io.wired(n)
+  n.signal=gate and n.entity.get_signal({type='virtual',name='signal-'..c.gate},wire.circuit_red,wire.circuit_green) or 0
   n.bill,n.percent,n.ratio=nil,0,nil
-  local request=(not c.item or n.count>=c.count) and n.mass>=c.mass*1000 and (not c.gate or n.signal>0)
-  if not c.item and not c.gate and c.mass==0 then request=not n.inv.is_empty() end
+  local request=(not c.item or n.count>=c.count) and n.mass>=c.mass*1000 and (not gate or n.signal>0)
+  if not c.item and not gate and c.mass==0 then request=not n.inv.is_empty() end
   if not request then n.armed=true end
   n.ready=request and n.armed
   if not n.armed then return 'reset' end
   if c.item and n.count<c.count then return 'item' end
   if n.mass<c.mass*1000 then return 'mass' end
-  if c.gate and n.signal<=0 then return 'gate' end
+  if gate and n.signal<=0 then return 'gate' end
   if n.inv.is_empty() then return 'empty' end
   if not cargo.capacity(n.inv) then return 'capacity' end
 end

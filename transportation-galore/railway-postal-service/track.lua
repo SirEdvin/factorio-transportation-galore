@@ -9,6 +9,17 @@ local function signal(e, name)
   return e.get_signal({type='virtual',name=name}, wires.circuit_red, wires.circuit_green)
 end
 
+function track.wired(e)
+  local red = e.get_wire_connector(wires.circuit_red,false)
+  local green = e.get_wire_connector(wires.circuit_green,false)
+  return (red and red.real_connection_count>0) or (green and green.real_connection_count>0) or false
+end
+
+function track.permitted(a)
+  return not track.wired(a.entity) or (signal(a.entity,'signal-red')<=0 and
+    (not a.green or signal(a.entity,'signal-green')>0))
+end
+
 local function exact(e, point, horizontal)
   return e.position.x == point.x and e.position.y == point.y and e.direction%8 == (horizontal and 4 or 0)
 end
@@ -145,7 +156,7 @@ local function sample(a, w, reach)
     and a.remaining==0 and a.slot.valid_for_read==(a.mode=='send') and net.covered(w,a.address)
     and not a.rail.to_be_deconstructed() and not a.entity.to_be_deconstructed() and not e.to_be_deconstructed()
     and w.scope==a.scope and e.force==a.entity.force and a.rail.force==e.force
-    and signal(a.entity,'signal-red')<=0 and (not a.green or signal(a.entity,'signal-green')>0)
+    and track.permitted(a)
   if not ready then
     if (from < -gap and to >= -gap) or (from < gap and to >= gap) then pair.latched=true end
     return reach

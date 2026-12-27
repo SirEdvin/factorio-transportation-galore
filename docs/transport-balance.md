@@ -3,6 +3,59 @@
 Back up the world and its matching ZIP together. Restore both to roll back;
 never downgrade a world saved with the new build in place.
 
+## Explicit links and demand-aware delivery (unreleased)
+
+Factorio 2.1.25, build 88022, seed 1. Each value is the median of three
+whole-game update means in **ms/tick** (ticks 3,001–9,000 of 9,001). These
+include the test companion and vanilla simulation, not just this mod's Lua.
+The comparison uses the released **0.1.2** ZIP, not the current public 0.1.3.
+The timed candidate's SHA-256 was
+`dc4cca36a96e18346125c673b2f1ca48f36794fe7f63a100acfa34e93e423cc7`.
+The subsequent build changed only the pump's narrow layout and exchange
+window centering. No windows were open in these runs; the timings below
+are from the earlier build, not a second benchmark of the UI fixes.
+
+| Factory | Base 0.1.2 | Base candidate | Space Age 0.1.2 | Space Age candidate |
+|---|---:|---:|---:|---:|
+| All methods off | 0.1201 | 0.1118 | 0.1214 | 0.1237 |
+| Enabled, unbuilt | 0.1136 | 0.1239 | 0.1298 | 0.1230 |
+| Built, dry idle | 0.1394 | 0.1640 | 0.1399 | 0.1617 |
+| Circulating water, no crates | 0.1373 | 0.1633 | 0.1464 | 0.1703 |
+| Active with blocked line | 0.2970 | 0.3318 | 0.3088 | 0.3738 |
+
+At the same useful output, active updates took **11.7% longer in base** and
+**21.0% longer in Space Age**. These are small-factory comparisons, not a
+measurement of the cost of any single change.
+
+`transport-benchmark` uses two three-crane rows at x = 0, 6 and 12 with
+equally offset steel chests. A seventh crane feeds a paused gear assembler.
+Only the old package uses automatic stations. The active trial recycles 600
+plates on the first row and keeps 120 behind a full chest on the second.
+Five physical crates carry 500 plates around a 20-tile loop supplied with
+water. One beetle serves two docks via a burner and two turns. A postal
+station, biter loader, magnetic station and exchange chamber stay idle.
+
+Each measured window delivered **1,500 relay plates, 2,976 flume plates and
+60 courier plates** in both editions. The direct crane separately delivered
+30 plates every 120 ticks. No iron entered the blocked chest. Plate totals
+included the buckets and floats; water remained at the end of the run.
+
+`transport-routes` starts each pair from the same save. Idle delivered
+nothing. Counts below are active receipts per measured window, not fleet
+limits; the companion drives the train and replenishes stock.
+
+| Installation | Base idle | Base active | Space Age idle | Space Age active | Items |
+|---|---:|---:|---:|---:|---:|
+| Two posts, one locomotive and one rack wagon | 0.1281 | 0.1648 | 0.1524 | 0.1821 | 56 |
+| One nest, trough, loader, unloader and worker | 0.1150 | 0.1290 | 0.1345 | 0.1340 | 300 |
+| Two magnetic stations and one shell | 0.1199 | 0.1573 | 0.1315 | 0.1675 | 350 |
+| Two exchange chambers, both directions combined | 0.1234 | 0.1510 | 0.1273 | 0.1326 | 2,000 |
+
+Separate, untimed replays verified that the four routes retired their fast
+handlers after supply stopped and work settled. For the mixed factory the
+replay removed the cranes, loop and courier equipment before checking the
+handlers: circulating water and an empty returning beetle are still work.
+
 ## Automation: 0.1.1 → 0.1.2
 
 Factorio 2.1.25 (build 88022), seed 1, normal quality. Use
