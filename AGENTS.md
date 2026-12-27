@@ -12,7 +12,8 @@ Start only on request. Do not schedule work or make up skipped weeks.
 
 ## Designing for players
 
-- Before implementation, compare the proposed layout with its vanilla replacement. Identify the practical advantage, the engineering constraint that keeps it in check and a layout choice that rewards clever play. If belts do the same job more easily with no downside, revise the design.
+- Before implementation, compare the method with its best vanilla alternative. Explain when the advantage is worth the trade-off and when it is not. Choose the challenge to fit the mechanic, not a prescribed type of constraint.
+- Distinguish complex decisions from confusing controls. Designing a routing policy can be the challenge; finding the settings or understanding why a route stopped should not be.
 - Inspect the closest vanilla interaction first, such as an inserter for transfers or a roboport for fleet management. Prefer direct connections, sensible defaults and one configurable machine over several specialized variants.
 - Use normal rotation and placement controls, show reach while building and use real inventory slots for player-accessible stock. Show circuit controls only when wired. Apply valid edits immediately; confirm destructive actions.
 - Exercise the affected interactions in the graphical client as a player. Build and configure the route, interrupt it and watch it recover. Check related methods when changing a shared convention.
