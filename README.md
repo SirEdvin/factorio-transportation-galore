@@ -2,16 +2,17 @@
 
 A Factorio 2.1 mod exploring new ways to move items, fluids and players.
 
-The controls and 4×4 arms described here are **unreleased**. For the last
-published layout, install **0.1.3** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
-or put [transportation-galore_0.1.3.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.1.3/transportation-galore_0.1.3.zip)
+Install **0.1.4** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
+or put [transportation-galore_0.1.4.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.1.4/transportation-galore_0.1.4.zip)
 in your `mods` folder without extracting it.
 
-**Before upgrading**, back up your save and matching mods. Open a copy first.
-Each circulating pump now needs one unit of fluid per second, even with no
-crates. Check [pump supplies and nearby storage](#upgrading-from-012) before
-restarting. **Drain and dismantle [old brigade layouts](#upgrading-an-automatic-line)
-and [flume stations](#before-upgrading-a-flume-loop) before installing the update.**
+**Breaking update.** Back up your save and matching mods together. Old saves
+and blueprints are not converted. While still on the old version, stop inputs,
+empty exchange chambers and collect all courier beetles. A beetle saved in
+motion can prevent the map from loading. Drain and dismantle [brigade lines](#upgrading-an-automatic-line)
+and [dedicated flume stations](#before-upgrading-a-flume-loop) before updating.
+Open a copy first. Rebuild with linked 4×4 arms and Take or Put channels.
+Check circuit timing and [pump supplies](#upgrading-from-012) before restarting.
 To roll back, restore the original save **and** its mods together.
 
 See [route costs and measured delivery rates](docs/transport-balance.md) for

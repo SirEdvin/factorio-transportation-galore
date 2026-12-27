@@ -91,10 +91,10 @@ junction adds four iron plus the signal source and wiring. With a silent wire
 it held 12 magazines and 275 tiles of charge for ten seconds; A released it
 and removing the wire let the following round pass without a signal.
 
-## Courier and exchange update times (unreleased)
+## Courier and exchange update times (before 0.1.4)
 
-Factorio 2.1.25 headless, seed 1. Compare `f86e780` with the rebalance
-on the same harness. Both ZIPs say 0.1.3; their SHA-256 prefixes are
+Factorio 2.1.25 headless, seed 1. Compare `f86e780` with `a509455` before
+the chamber sampling fix. Both test ZIPs say 0.1.3; their SHA-256 prefixes are
 `b9aa91b1d1c5` (control) and `fb25a907e6d5` (candidate). Each cell lists
 three whole-game update means in **ms/tick**, ticks 3,001–9,000 of 9,001.
 These include vanilla and the companion, not just transport scripts.
@@ -134,12 +134,12 @@ the first pass, so these results do not isolate a cause. Space Age reversed
 direction on both extended checks: 0.1535 → 0.1636 mixed and 0.1384 → 0.1317
 paired. No consistent Space Age idle change was established.
 
-## Explicit links and demand-aware delivery (unreleased)
+## Explicit links and demand-aware delivery (before 0.1.4)
 
 Factorio 2.1.25, build 88022, seed 1. Each value is the median of three
 whole-game update means in **ms/tick** (ticks 3,001–9,000 of 9,001). These
 include the test companion and vanilla simulation, not just this mod's Lua.
-The comparison uses the released **0.1.2** ZIP, not the current public 0.1.3.
+The comparison uses the released **0.1.2** ZIP, not 0.1.3.
 The timed candidate's SHA-256 was
 `dc4cca36a96e18346125c673b2f1ca48f36794fe7f63a100acfa34e93e423cc7`.
 The subsequent build changed only the pump's narrow layout and exchange
