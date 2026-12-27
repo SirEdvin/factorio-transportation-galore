@@ -71,10 +71,10 @@ local function visit(t,l)
     local d=t-1320
     if d==l.time then assert(bank(l.w)==0 and l.b.position.x==.5) end
     if d==l.time+1 then assert(l.b.position.x>.5) end
-    if d==l.time+80 then assert(l.b.position.x==4.5 and bank(l.second)==1600000) end
-    if d==2*l.time+80 then assert(l.b.position.x==4.5 and bank(l.second)==1580000) end
-    if d==2*l.time+81 then assert(l.b.position.x>4.5) end
-    if d==2*l.time+100 then
+    if d==l.time+60 then assert(l.b.position.x==4.5 and bank(l.second)==1600000) end
+    if d==2*l.time+60 then assert(l.b.position.x==4.5 and bank(l.second)==1580000) end
+    if d==2*l.time+61 then assert(l.b.position.x>4.5) end
+    if d==2*l.time+75 then
       assert(not l.b.valid and l.sink.get_item_count('tg-beetle')==1)
       log('TG_VISIT '..l.w.name..' ticks='..l.time..' topup='..(1600000-bank(l.second)))
       l.done=true
@@ -87,6 +87,11 @@ script.on_event(defines.events.on_tick,function(event)
   if t==2 then game.speed=3;setup(s) end
   for _,l in ipairs(storage.lanes) do visit(t,l) end
   local w,deploy=storage.booked,storage.deploy
+  if t>1725 and not storage.launched and deploy.get_item_count()==0 then
+    local b=assert(s.find_entity('tg-beetle',deploy.position))
+    assert(bank(deploy)==0 and tonumber(b.custom_status.label[3])==1280)
+    storage.launched=t
+  end
   if t==200 then
     local function signal(k)
       return storage.silent.get_signal({type='virtual',name='signal-'..k},defines.wire_connector_id.circuit_green)
@@ -134,8 +139,7 @@ script.on_event(defines.events.on_tick,function(event)
     drive(deploy).energy=6400000
   elseif t==1780 then
     assert(deploy.get_item_count()==0 and bank(deploy)==0)
-    local b=assert(s.find_entities_filtered{name='tg-beetle',area={{0,23},{3,24}}}[1])
-    assert(tonumber(b.custom_status.label[3])>=1279)
+    assert(storage.launched)
   elseif t==1950 then
     assert(storage.resumed and storage.collect.get_item_count()==2)
     for _,l in ipairs(storage.lanes) do assert(l.done) end

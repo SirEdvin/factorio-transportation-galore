@@ -1,5 +1,6 @@
 -- Exercise the packaged transfer code with native chamber slots before enabling routing.
 local check=require('profile')
+local cargo=require('__transportation-galore__.quantum-exchange.cargo')
 local X=require('__transportation-galore__.quantum-exchange.exchange')
 local age=script.active_mods['space-age']
 local iron,copper,weight='iron-plate','copper-plate','tg-counterweight'
@@ -50,6 +51,8 @@ local function tariff(a,b)
   assert(a.inv.get_item_count(weight)==9 and b.inv.get_item_count(weight)==9 and b.inv.get_item_count(iron)==10)
 end
 local function reversible(a,b)
+  local planetary=a.entity.surface~=b.entity.surface
+  a.cfg.planetary,b.cfg.planetary=planetary,planetary
   load(a,weight,55);load(b,weight,55)
   for i,n in ipairs{a,b} do
     local inv=n.inv
@@ -80,7 +83,19 @@ local function reversible(a,b)
   assert(X.step({due=game.tick},a,b)=='fault' and blocked)
   a.inv=inv;obstruction.destroy();verify(a,1);verify(b,2)
   assert(a.armed and b.armed and a.bank.energy==10000000 and b.bank.energy==10000000)
+  assert(not a.recharge and not b.recharge)
+  local retry={}
+  assert(X.step(retry,a,b)=='sync' and retry.due==game.tick+180)
   trade(a,b,4000000,4000000);verify(a,2);verify(b,1)
+  if planetary then
+    assert(a.recharge==game.tick+18000 and b.recharge==a.recharge)
+    a.armed,b.armed=true,true
+    assert(X.step({},a,b)=='recharge')
+    -- Reverse the native slots directly; this is not a second dispatch.
+    assert(cargo.exchange(a.inv,b.inv));verify(a,1);verify(b,2)
+    log('TG_ROLLBACK planetary retry qualified, paid once')
+    return
+  end
   a.armed,b.armed=true,true
   trade(a,b,4000000,4000000);verify(a,1);verify(b,2)
   a.armed,b.armed=true,true
@@ -109,7 +124,7 @@ script.on_event(defines.events.on_tick,function(event)
     if age then
       local v=endpoint(game.planets.vulcanus.create_surface(),-10)
       assert(a.entity.surface.planet.name=='nauvis' and v.entity.surface.planet.name=='vulcanus')
-      reversible(a,v)
+      reversible(endpoint(s,-20),v)
     end
     reversible(a,b)
     local q=endpoint(s,25,age and 'legendary' or 'normal')

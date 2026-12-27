@@ -40,13 +40,23 @@ function ui.close(index)
 end
 local function kg(mass) return string.format('%.3f',mass/1000) end
 local function mj(value) return string.format('%.3f',value/1000000) end
+local function remaining(n)
+  local seconds=math.ceil((n.recharge-game.tick)/60)
+  return string.format('%d:%02d',math.floor(seconds/60),seconds%60)
+end
 local function refresh(v)
   local n=v.n
   local c=n.cfg
   local wired=io.wired(n)
   if v.circuit.visible~=wired then
     v.circuit.visible=wired
-    v.root.force_auto_center()
+    -- Centering beside the character can push the wired column off a narrow screen.
+    local p=game.get_player(v.root.player_index)
+    if wired and p.display_resolution.width/p.display_scale<1620 then
+      v.root.auto_center=false;v.root.location={12,12}
+    else
+      v.root.auto_center=true;v.root.force_auto_center()
+    end
   end
   v.planetary.visible=c.planetary or ui.unlocked(n.entity.force) or false
   v.contents.caption=text(c.flip and 'contents-green' or 'contents')
@@ -55,14 +65,25 @@ local function refresh(v)
   local function line(s) report[#report+1]='\n'; report[#report+1]=s end
   if n.group then
     local sites={}
+    local peer
     for id,other in pairs(n.group.members) do
       local e=other.entity
       if id~=n.id and e.valid and e.force==n.entity.force and (c.planetary or e.surface==n.entity.surface) then
+        if n.group.size==2 and e.surface.planet~=n.entity.surface.planet and not e.to_be_deconstructed()
+          and not n.entity.to_be_deconstructed() then peer=other end
         local prefix=c.planetary and (e.surface.name..' ') or ''
         sites[#sites+1]=prefix..string.format('(%g, %g)',e.position.x,e.position.y)
       end
     end
     if #sites>0 then line(text('sites',table.concat(sites,', '))) end
+    if c.planetary then
+      local here,there=n.recharge or 0,peer and peer.recharge or 0
+      if here==there and here>game.tick then line(text('both-wait',remaining(n)))
+      else
+        if here>game.tick then line(text(here>there and 'own-limit' or 'own-wait',remaining(n))) end
+        if there>game.tick then line(text(there>here and 'peer-limit' or 'peer-wait',remaining(peer))) end
+      end
+    end
   end
   if n.mass and n.bank and n.bank.valid then
     if c.item then line(text('check-item','[item='..c.item..']',n.count,c.count)) end
@@ -143,9 +164,9 @@ function ui.open(p,n)
   v.planetary=root.add{type='checkbox',caption=text('planetary'),state=false}
   v.notice=root.add{type='label',caption=''}
   v.notice.style.single_line=false;v.notice.style.maximal_width=320
-  v.info=root.add{type='label',caption=''}
+  v.info=root.add{type='label',name='report',caption=''}
   v.info.style.single_line=false;v.info.style.maximal_width=320
-  local circuit=panel();v.circuit=circuit
+  local circuit=panel();v.circuit=circuit;circuit.visible=false
   circuit.add{type='label',caption=text('wire'),style='heading_2_label'}
   v.gate=circuit.add{type='drop-down',items=options}
   for _,key in ipairs{'contents','remote','flip'} do
@@ -153,8 +174,9 @@ function ui.open(p,n)
   end
   v.close=frame.add{type='button',caption={'gui.close'}}
   storage.quantum.views[p.index]=v
+  frame.auto_center=true
   sync(v)
-  frame.auto_center=true;p.opened=frame
+  p.opened=frame
 end
 local actions=defines.inventory_actions
 local function transfer(p,v,event)

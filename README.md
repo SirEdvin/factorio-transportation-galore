@@ -2,16 +2,17 @@
 
 A Factorio 2.1 mod exploring new ways to move items, fluids and players.
 
-The controls and 4×4 arms described here are **unreleased**. For the last
-published layout, install **0.1.3** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
-or put [transportation-galore_0.1.3.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.1.3/transportation-galore_0.1.3.zip)
+Install **0.1.4** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
+or put [transportation-galore_0.1.4.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.1.4/transportation-galore_0.1.4.zip)
 in your `mods` folder without extracting it.
 
-**Before upgrading**, back up your save and matching mods. Open a copy first.
-Each circulating pump now needs one unit of fluid per second, even with no
-crates. Check [pump supplies and nearby storage](#upgrading-from-012) before
-restarting. **Drain and dismantle [old brigade layouts](#upgrading-an-automatic-line)
-and [flume stations](#before-upgrading-a-flume-loop) before installing the update.**
+**Breaking update.** Back up your save and matching mods together. Old saves
+and blueprints are not converted. While still on the old version, stop inputs,
+empty exchange chambers and collect all courier beetles. A beetle saved in
+motion can prevent the map from loading. Drain and dismantle [brigade lines](#upgrading-an-automatic-line)
+and [dedicated flume stations](#before-upgrading-a-flume-loop) before updating.
+Open a copy first. Rebuild with linked 4×4 arms and Take or Put channels.
+Check circuit timing and [pump supplies](#upgrading-from-012) before restarting.
 To roll back, restore the original save **and** its mods together.
 
 See [route costs and measured delivery rates](docs/transport-balance.md) for
@@ -277,6 +278,7 @@ level costs 25 red science packs and the second costs 50 red and green pairs.
 | Basket (items) | 12 | 24 | 48 |
 | Automatic winding (supplied time / recharge) | 2 s / 80 kW | 1 s / 160 kW | 0.5 s / 320 kW |
 | Spring (walking tiles / charge) | 320 / 1,600 kJ | 640 / 3,200 kJ | 1,280 / 6,400 kJ |
+| Spring (walking / jumping tiles per second) | 4 / 8 | 6 / 12 | 8 / 16 |
 | Flywheel capacity | 3,200 kJ | 6,400 kJ | 12,800 kJ |
 
 Service time assumes a charged flywheel. From empty, an 80 kW burner or
@@ -288,7 +290,10 @@ joules and fuel; an existing booking finishes at its original price and speed.
 **Recovery.** Away from a winder a new beetle is parked. Hover over it and
 use **Ctrl+Shift+R** to turn clockwise and **Ctrl+Shift+W** to wind by hand.
 These also work in remote view, without moving any cargo remotely. Hand winding takes three seconds.
-Walking always costs 5 kJ per tile at three tiles/s. An impassable obstacle, empty spring, head-on pair or missing
+Walking still costs 5 kJ per tile. Retiming may be needed for circuits built
+around the old 3 tiles/s speed. A character, car or passing train holds up
+traffic without draining the spring. Move the obstruction and the upright
+beetle continues on its own. An impassable obstacle, empty spring, head-on pair or missing
 sort rule folds the affected beetles and raises a map alert. Fix the route,
 turn if needed, then wind each fallen beetle. Followers wait on their own.
 Trains can destroy beetles; look for the spilled cargo, not a wreck. Clear
@@ -319,6 +324,25 @@ moving M (walking or jumping) + working W + waiting Q + parked P + collapsed C. 
 configurable. Signals add on a wire; remap C if using C for collection.
 Blueprints copy the floor plan and settings, not beetles, energy or stock.
 
+**One ammunition run for three turrets.** Put a loader facing east at
+(0,0). At (24,0), (48,0) and (80,0) set unloaders to pass through with a
+stock target of **4 firearm magazines** each. Face the first two east and
+the last south. Put west and north arrows at (80,2) and (0,2) respectively,
+and a westbound burner winder at (40,2). Feed the loader from a chest,
+point an inserter from each stop into a gun turret, bank coal in the winder
+and place one beetle on it. Leave the two lanes clear. The target counts
+stock **in that unloader**, not ammunition in the gun.
+
+The 164-tile round costs 820 kJ even with all stops full. The beetle keeps
+circulating with its 12 magazines. Empty only the last two stops and it
+leaves four at each, returns with four and picks up eight. To hold it after
+loading, add an east-facing junction at (4,0). Select **Route by cargo**,
+make east the only matching exit (**Any cargo**), wire it and set **Gate**
+to **A > 0**. Send A to release, or disconnect the last wire for ordinary
+routing. It doesn't burn range while waiting. This is cheaper to build than
+a long belt for occasional attacks; use a belt for sustained fire. See the
+[measured comparison](docs/transport-balance.md#three-turret-ammunition-round).
+
 **Cost example.** For a longer run use a loader facing east at (0,0), an
 unloader facing south at (24,0), arrows west at (24,2) and north at (0,2),
 and a westbound burner winder at (12,2). That costs 36 iron including the
@@ -327,9 +351,9 @@ full flywheel, place the beetle on the winder and keep the loader stocked
 and unloader clear. Leave the minimum blank.
 
 In both editions, each 200-lap run used 13 coal, including the empty return:
-260 kJ per 52-tile lap. The starting loop delivered 2,400 plates (0.5625/s,
-21.67 kJ/plate); with all three upgrades at level 2 it delivered 9,600
-(2.42/s, 5.42 kJ/plate). Direct chest feed and removal exclude inserters.
+260 kJ per 52-tile lap. With all paths at the same tier, the starter,
+level 1 and level 2 setups delivered 2,400, 4,800 and 9,600 plates at
+0.706, 2.057 and 5.333 plates/s respectively. Direct feed excludes inserters.
 Belts still win on bulk throughput.
 The shorter clip adds a junction, for 40 iron in courier equipment.
 
@@ -874,7 +898,37 @@ and electromagnetic science unlocked. Use the same chambers and settings
 as above, one on Nauvis and one on Vulcanus. Check **Interplanetary** on
 **both** before entering the frequency. Load 40 iron on Nauvis and 40 copper on Vulcanus.
 The panel lists the other planet and coordinates. Expect one swap after
-three seconds of synchronization. Unload and rearm just as on the canal.
+three seconds of synchronization. **Only a successful planetary swap** starts
+five simulation minutes of recharge at each installed chamber. Both must finish
+before the next three-second spin: **303 seconds between deliveries** at best.
+The panel shows the longer wait separately from charge and request status.
+You can unload, refill, charge and reset requests while waiting. A failed spin
+starts no wait. Local exchanges neither start nor obey the planetary timer.
+Retuning, changing partners, trading locally or toggling the method won't erase it.
+Mining ends that chamber's wait, not its partner's. Plans copy neither timer.
+
+**Example: restart a speed module 2 assembler on Vulcanus.**
+
+1. On a free planetary frequency (e.g. **0427**), power both chambers. Set
+   **Minimum kg** to **200** on each. On Nauvis also set **Item ≥** to five
+   processing units. Leave the item condition empty on Vulcanus.
+2. Put 20 counterweights in each chamber. On Vulcanus, filter a fast inserter
+   to processing units only. Feed an assembling machine 2 supplied with four
+   speed modules and five advanced circuits per craft. Unload its output.
+3. Add exactly five processing units on Nauvis. The chambers trade 216.67 kg
+   for 200 kg, using two of eight slots against one. The assembler takes the
+   chips; both ends still have 20 weights. At normal quality the pair spends
+   about **16.62 MJ**. No rocket or launch window is needed for this delivery.
+4. Leave the sender without chips for at least 18 ticks. After the inserter
+   clears the receiver, remove one weight there for a second, then put it back.
+   That resets its mass request. Load the next five chips. A full capacitor
+   alone cannot skip either the request reset or the planetary wait.
+
+Use a ready pair for a small urgent order. An established platform can bring
+several orders on one trip; a second pair needs its own frequency, power and
+ballast. See the [timed factory comparison](docs/transport-balance.md#five-processing-units-for-vulcanus).
+Before switching builds, back up, stop inputs, empty both chambers and rebuild
+on a copy. Recheck any timer that assumed three-second planetary repeats.
 
 Frequency **0000** is untuned. Local frequencies are per force and surface;
 planetary frequencies are per force across planets. You can run all three
@@ -948,14 +1002,15 @@ prefix either command with `TG_COMPACT=1` for 75% UI scale. Each run builds
 its own copy of the player ZIP in the printed scratch directory.
 
 Run `python3 -B tools/smoke.py tests/transport-plans.lua --direct-ticks 5000`
-for robot-built wired and unwired plans. `tests/transport-suspension.lua`
-and `tests/courier-recovery.lua` take no extra flags. They change one
+for robot-built wired and unwired plans. `tests/transport-suspension.lua`,
+`tests/flume-transfer.lua` and `tests/courier-recovery.lua` take no extra flags
+for current-build interruption checks. They change one
 startup setting at a time on copies of occupied saves, recover cargo,
 check that an independent route still works and reload with the method on.
 
 Run `python3 -B tools/smoke.py tests/research.lua --demo` in English and
 repeat with `--demo-space-age`. The client checks translated technology names,
-descriptions, recipe names and effects, then opens Clockwork couriers. Search
+descriptions, recipe names and effects, then opens Courier springs 2. Search
 for Courier baskets, Automatic winding and Courier springs. Each should have
 two levels with a single level number and a distinct benefit in the tooltip.
 
@@ -969,7 +1024,9 @@ loaded arm stopped by a third crane, both charged winders and a working
 colony. It compares the first replay tick with uninterrupted play. Do not
 use that current save as the historical input.
 
-For the [matched update-time comparison](docs/transport-balance.md), run
+Run `python3 -B tools/smoke.py tests/transport-benchmark.lua` without a
+legacy input for disabled, unbuilt, idle and active current-build scenes.
+For the [historical update-time comparison](docs/transport-balance.md), run
 `python3 -B tools/smoke.py tests/transport-benchmark.lua --legacy DIR` with
 that preserved directory. Keep other clients closed while measuring.
 
@@ -1074,7 +1131,7 @@ Run `python3 -B tools/smoke.py tests/courier-start.lua --direct-ticks 4500`
 for the four-gear unlock, handcrafting and two pre-electric deliveries.
 Replace `--direct-ticks 4500` with `--demo` or `--demo-space-age` to watch.
 For the shorter restart loop run `python3 -B tools/smoke.py tests/couriers.lua`.
-The same trip runs in both profiles. It saves halfway out of the junction,
+The same trip runs in both profiles. It saves partway out of the junction,
 checks the basket after a cold restart, reads the blocked dock, frees one
 slot and checks all 12 plates and the empty beetle back at the winder.
 Use `--demo` for the continuous graphical replay. Use the same smoke command
@@ -1083,8 +1140,16 @@ and reloads. The latter adds a test-only chemical fuel with a burnt result.
 Run `tests/courier-jump.lua` and `tests/courier-recovery.lua` for a midair
 restart and disable/re-enable. Use `tests/courier-upgrade.lua --legacy DIR`
 with the preserved 0.1.1 smoke directory to upgrade live bookings.
-For fresh scenes use `tests/courier-rules.lua --direct-ticks 550`,
+Run `tests/courier-queue.lua` for a loaded crossing saved behind a character.
+For a playable traffic check use `tests/courier-drive.lua --demo`. When the
+loaded beetle stops at the character, walk south past **both** lanes. After
+the empty return, remote view centers on a separate folded beetle. Point at
+it, turn with Ctrl+Shift+R, then wind with Ctrl+Shift+W.
+For fresh scenes use `tests/courier-collision.lua --direct-ticks 60`,
+`tests/courier-defense.lua --direct-ticks 38500`,
+`tests/courier-rules.lua --direct-ticks 550`,
 `tests/courier-basket.lua --direct-ticks 6500`,
+`tests/courier-speed.lua --direct-ticks 550`,
 `tests/courier-range.lua --direct-ticks 26500` and
 `tests/courier-rate.lua --direct-ticks 264000` for the 52-tile example.
 Regenerate the artwork with
@@ -1192,9 +1257,11 @@ restarts mid-spin, checks one swap and both pulses, then staggers the resets
 using the same plates. Add `--demo` for the continuous base client replay.
 Use `--legacy DIR` with the preserved 0.1.1 smoke directory to check that
 an upgrade removes old frequency and status labels without restarting the spin.
-Run `tests/quantum-planets.lua` the same way for frequency isolation and
-an interrupted ballast trade. Use `--direct-ticks 330` for
-`tests/quantum-rate.lua` and `--direct-ticks 2000` for `tests/quantum-copy.lua`.
+Run `python3 -B tools/smoke.py tests/quantum-planets.lua` for isolation,
+interruption, repeat timing and suspension during recharge. Compare the module
+factories with `python3 -B tools/smoke.py tests/quantum-factory.lua --direct-ticks 46000`.
+Use `--direct-ticks 330` for `tests/quantum-rate.lua` and `--direct-ticks 21500`
+for `tests/quantum-copy.lua`.
 The former obstructs a slot after a real transfer prefix to test rollback;
 the latter checks robot placement. Add `--demo` instead for the paste test.
 For `tests/quantum-panel.lua`, use `--demo` for the canal or `--demo-space-age`
@@ -1202,7 +1269,10 @@ for the two planets. The fixture supplies loaded, charged chambers and opens
 each panel in turn. Select Interplanetary first in the two-planet test only.
 Set 40 kg and click Frequency. Confirm 11111 to check rejection, then type
 0427 slowly, pausing at 04 and 042 before finishing with Enter. Repeat on
-the second chamber. Close the game after the delivery message.
+the second chamber, first picking up the 40 copper and putting them back in
+the same slot. After the swap, watch `demo.log`: type `04` at `TG_TYPE 04`,
+leave the field focused through rewiring, then type `27` and press Enter at
+`TG_TYPE 27`. Close after `TG_DELIVERED`, not the first swap.
 
 For the multiplayer `quantum-panel` probe, host its fresh `scene.zip` on a
 private server and join with two disposable clients using the same mods.

@@ -1,6 +1,7 @@
 local cargo=require('quantum-exchange.cargo')
 local io=require('quantum-exchange.io')
 local X={duration=180,capacity=10000000}
+local recharge=5*60*60
 local wire=defines.wire_connector_id
 
 -- Latches belong to endpoints, not a frequency. Funding and balance never reset them.
@@ -72,11 +73,19 @@ function X.step(pair,a,b)
     pair.due=nil
     return left or 'partner',right or 'partner'
   end
+  if a.cfg.planetary and game.tick<math.max(a.recharge or 0,b.recharge or 0) then
+    pair.due=nil
+    return 'recharge','recharge'
+  end
   pair.due=pair.due or game.tick+X.duration
   if game.tick<pair.due then return 'sync','sync' end
   pair.due=nil
   if not cargo.exchange(a.inv,b.inv) then return 'fault','fault' end
   debit(a); debit(b)
+  if a.cfg.planetary then
+    a.recharge=game.tick+recharge
+    b.recharge=a.recharge
+  end
   X.observe(a); X.observe(b)
   price(a,b)
   return 'success','success'
