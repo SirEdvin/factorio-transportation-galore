@@ -3,7 +3,7 @@
 Factorio 2.1.25, base and Space Age. The unreleased player ZIP includes the
 root LICENSE. SHA-256: `b9aa91b1d1c511686e8c6aa4ed90cc0310ff72f04840b06a7520f809854cade2`.
 This is not the published ZIP of the same version. Use a separate mods
-directory and a copy of the save. See the [upgrade notes](../../../README.md).
+directory and a copy of the save. See the [upgrade notes](../../../../README.md).
 
 ## Windows
 
@@ -63,5 +63,5 @@ scale after the layout adjustments.
   inserter pickup in both editions. The last pass used only this smoke check
   and the blueprint smoke above. No new graphical or timing runs were needed.
 
-See [transport measurements](../../../docs/transport-balance.md#explicit-links-and-demand-aware-delivery-unreleased)
+See [transport measurements](../../../../docs/transport-balance.md#explicit-links-and-demand-aware-delivery-unreleased)
 for the earlier timed build, workloads and separate handler checks.

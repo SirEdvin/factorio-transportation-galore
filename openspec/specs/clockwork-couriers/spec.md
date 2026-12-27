@@ -15,7 +15,7 @@ Clockwork Couriers SHALL work independently in Factorio 2.1 base and Space Age. 
 
 #### Scenario: Later upgrades
 - **WHEN** electronics and then the circuit network are unlocked or already known on an existing save
-- **THEN** electric winders and then wire controls are available to the same fleet without replacing couriers, changing vanilla transport or requiring another method
+- **THEN** electric winders and then wire controls on externally connected devices are available to the same fleet without replacing couriers, changing vanilla transport or requiring another method
 
 #### Scenario: Complete the starter milestone once
 - **WHEN** a new force crafts three iron gear wheels, saves, reloads and crafts the fourth
@@ -282,3 +282,20 @@ Fivefold capacity SHALL apply to all new hand winds, automatic services and depl
 - **WHEN** an old save contains a partially charged visitor, a beetle away, a partly filled flywheel and services already priced at the old rate
 - **THEN** actual charge and fuel survive, old work completes once on the quoted terms, the next service uses the enlarged spring and neither research nor reload tops up a buffer
 - **AND** both winder types can fully service all tiers, deployments require all new joules, and the panel and local circuit report actual remaining walking range or stored energy in their existing units
+
+### Requirement: Live courier controls
+Stations, winders and junctions SHALL use vanilla-style controls with immediate valid edits and no Apply. Circuit commands, exit gates and output settings SHALL be shown separately and operate only after the required research and with an external red or green connection. Helper links and ghosts SHALL NOT count. Preserve manual choices independently of circuit overrides.
+
+#### Scenario: Configure a mechanical route
+- **WHEN** a player uses ordinary opening or the courier configuration shortcut to set direction, service, a filter, a completed threshold or a junction exit without wires
+- **THEN** the next eligible decision reflects the edit, clearing a minimum deliberately can restore full-basket behavior, and closing or reopening needs no extra commit
+- **AND** station stock, fuel and stored beetles use their actual public slots with native transfers and restrictions; no basket is exposed as a chest
+
+#### Scenario: Disconnect a command network
+- **WHEN** a researched winder with a saved manual choice, a gated junction and a reporting station lose the last external connection while the UI is open or closed
+- **THEN** the circuit panel hides, the manual choice and ordinary exit ranking resume, and reporting stops without duplicating a deployment or changing carried goods
+- **AND** reconnecting a silent wire restores saved options with zero inputs, including Wind when neither command is positive; enabling a fleet report does not count stored beetles
+
+#### Scenario: Copy settings without a fleet
+- **WHEN** a robot rebuilds a wired plan in stages or a stale player edits a replaced station
+- **THEN** valid configuration survives without copying visitors, energy, signals or stock; only actual wires activate circuit behavior and stale edits affect nothing
