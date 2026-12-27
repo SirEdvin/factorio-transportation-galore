@@ -132,9 +132,19 @@ local function sample(group)
     publish(n,status)
   end
 end
+local batch={}
 local function beat()
   -- Two staggered buckets: 180 ticks is exactly ten samples, including across reload.
-  for _,group in pairs(storage.quantum.slots[game.tick%2]) do sample(group) end
+  -- Relocation and research reversal can add frequencies while sampling.
+  local count=0
+  for _,group in pairs(storage.quantum.slots[game.tick%2]) do
+    count=count+1
+    batch[count]=group
+  end
+  for i=1,count do
+    sample(batch[i])
+    batch[i]=nil
+  end
   ui.refresh()
   listen()
 end

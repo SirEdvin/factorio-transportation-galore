@@ -202,18 +202,30 @@ script.on_event(defines.events.on_tick,function(event)
   pulse(l);pulse(r);pulse(storage.locked)
   if age and t==12 then
     f.technologies[child].researched=true
-    storage.x=make(s,5,0,427,true,iron,10)
-    storage.y=make(game.planets.vulcanus.surface,5,0,427,true,copper,10)
+    -- Revoking several frequencies at once creates new groups in the same bucket.
+    storage.revoked={}
+    for i=0,8 do
+      local x,y=i==0 and 5 or 6*i-27,i==0 and 0 or 14
+      storage.revoked[i+1]={make(s,x,y,427+2*i,true,iron,10),
+        make(game.planets.vulcanus.surface,x,y,427+2*i,true,copper,10)}
+    end
   elseif age and t==31 then
-    assert(signal(storage.x,copper)==10 and signal(storage.y,iron)==10)
+    for _,pair in ipairs(storage.revoked) do
+      assert(signal(pair[1],copper)==10 and signal(pair[2],iron)==10)
+    end
     f.technologies[child].researched=false
   elseif age and t==49 then
     -- The first odd-frequency sample after reversal is tick 45.
-    local x,y=storage.x,storage.y
-    assert(signal(x,copper)==0 and signal(y,iron)==0,'stale partner after research reversal')
-    status(x,'locked');status(y,'locked')
-    assert(x.e.get_item_count(iron)==10 and y.e.get_item_count(copper)==10)
-    remove(x);remove(y);unlock(s,f)
+    for _,pair in ipairs(storage.revoked) do
+      local x,y=pair[1],pair[2]
+      assert(signal(x,copper)==0 and signal(y,iron)==0,'stale partner after research reversal')
+      status(x,'locked');status(y,'locked')
+      assert(x.e.get_item_count(iron)==10 and y.e.get_item_count(copper)==10)
+      assert(x.bank.energy==10000000 and y.bank.energy==10000000)
+      remove(x);remove(y)
+    end
+    storage.revoked=nil
+    unlock(s,f)
   end
   if t==40 then
     status(storage.locked,'locked');status(l,'sync');status(r,'sync')
