@@ -27,14 +27,33 @@ function net.detach(n)
   n.output=nil
 end
 
+function net.reports(c)
+  return c.occupied or c.spring or c.cargo or c.fleet or c.flywheel or c.reserve
+end
+
+-- Only reporting stations need to wake without a visitor or an open window.
+function net.refresh(n)
+  if n.connected~=cfg.wired(n) then net.update(n) end
+end
+
 function net.update(n)
   local e,c=n.entity,n.cfg
   if not e.valid or not n.inv then return end
   local live=storage.couriers.enabled and not e.to_be_deconstructed() and cfg.wired(n)
-  local native=e.get_or_create_control_behavior()
-  native.read_contents=live and c.contents
-  native.read_empty_slots=false
-  if not live or not (c.occupied or c.spring or c.cargo or c.fleet or c.flywheel or c.reserve) then
+  n.connected=live
+  -- The public chest owns Read contents. Never overwrite a player's native edits.
+  local available=storage.couriers.enabled and e.force.technologies['circuit-network'].researched
+  if not available or n.suspended then
+    local native=e.get_or_create_control_behavior()
+    if available then
+      native.read_contents,native.read_empty_slots=n.suspended.contents,n.suspended.empty
+      n.suspended=nil
+    elseif not n.suspended then
+      n.suspended={contents=native.read_contents,empty=native.read_empty_slots}
+      native.read_contents,native.read_empty_slots=false,false
+    end
+  end
+  if not live or not net.reports(c) then
     net.detach(n); return
   end
   n.scope.readers[n.id]=c.fleet and n or nil

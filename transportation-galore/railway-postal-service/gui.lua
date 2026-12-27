@@ -15,11 +15,28 @@ local function allowed(player, action)
 end
 ui.allowed = allowed
 
+local function refresh_wires()
+  for index,v in pairs(storage.postal.views) do
+    if v.circuit then
+      local p,n = game.get_player(index),v.node
+      if not v.root.valid or not n.entity.valid or p.opened~=n.entity or p.force~=n.entity.force then ui.close(p)
+      else v.circuit.visible = track.wired(n.entity) end
+    end
+  end
+end
+function ui.listen()
+  local views = storage.postal and storage.postal.views
+  for _,v in pairs(views or {}) do
+    if v.circuit then script.on_nth_tick(17,refresh_wires);return end
+  end
+  script.on_nth_tick(17,nil)
+end
 function ui.close(player)
   local views = storage.postal.views
   local v = views[player.index]
   views[player.index] = nil
   if v and v.root.valid then v.root.destroy() end
+  if v and v.circuit then ui.listen() end
 end
 
 local function choices(parent, list, selected, title)
@@ -41,7 +58,7 @@ local function panel(player,n)
     spec.anchor = {gui=gui,position=defines.relative_gui_position.right,name=e.name}
   end
   local frame = (companion and player.gui.screen or player.gui.relative).add(spec)
-  local v = {root=frame,node=n,scope=scope,force=player.force.index,revision=n.revision,
+  local v = {root=frame,node=n,scope=scope,force=player.force.index,revision=n.revision,settings_revision=n.settings_revision,
     opened=companion and frame or e}
   storage.postal.views[player.index] = v
   if not storage.postal.enabled then label(frame,text('off')) end
@@ -78,14 +95,17 @@ local function panel(player,n)
     local line = row(frame)
     label(line,text('filter'))
     v.filter = line.add{type='choose-elem-button',elem_type='item',item=n.filter}
-    v.green = frame.add{type='checkbox',caption=text('green'),state=n.green or false}
-    label(frame,text('red'))
+    v.circuit = frame.add{type='frame',style='inside_shallow_frame',direction='vertical'}
+    v.circuit.style.padding=8
+    v.circuit.visible = track.wired(e)
+    v.green = v.circuit.add{type='checkbox',caption=text('green'),state=n.green or false}
+    label(v.circuit,text('red'))
+    ui.listen()
     if prototypes.entity['elevated-straight-rail'] then
       v.high = frame.add{type='checkbox',caption=text('high'),state=n.high}
     end
   end
   local line = row(frame)
-  button(line,'apply').enabled = storage.postal.enabled
   button(line,'refresh')
   button(line,'manage')
   if companion then
@@ -116,6 +136,7 @@ local function manager(player, surface, route)
   local add = row(frame)
   v.new = add.add{type='textfield',text=''}
   button(add,'new-address'); button(add,'new-route')
+  v.notice = label(frame,'')
   local scroll = frame.add{type='scroll-pane',direction='vertical'}
   scroll.style.maximal_height = 375
   scroll.style.minimal_width = 530
@@ -124,20 +145,17 @@ local function manager(player, surface, route)
     v.names[kind] = {}
     for id, item in ipairs(scope[kind]) do
       local r = row(scroll)
-      v.names[kind][id] = r.add{type='textfield',text=item.name}
-      button(r,'rename',id).tags = {action='rename',index=id,kind=kind}
+      v.names[kind][id] = r.add{type='textfield',text=item.name,tooltip=text('rename'),
+        tags={kind=kind,index=id,previous=item.name}}
       label(r,text(kind..'-count',item.count))
       if kind=='routes' then button(r,'edit',id)
       elseif route then
-        v.members[id] = r.add{type='checkbox',caption=text('covered'),state=route.members[id] or false}
+        v.members[id] = r.add{type='checkbox',caption=text('covered'),state=route.members[id] or false,
+          tags={index=id,previous=route.members[id] or false}}
       end
     end
   end
-  if route then
-    local save = row(frame)
-    label(save,text('editing',route.name))
-    button(save,'save')
-  end
+  if route then v.coverage = label(frame,text('editing',route.name)) end
   player.opened = frame
   frame.force_auto_center()
 end
@@ -152,42 +170,76 @@ local function valid_view(event)
   if v.node then
     local n=v.node
     if not n.entity.valid or v.opened~=player.opened or n.entity.force~=player.force
-      or storage.postal.nodes[n.id]~=n or n.scope~=v.scope then return end
+      or storage.postal.nodes[n.id]~=n or n.scope~=v.scope or n.entity.surface~=v.scope.surface then return end
   elseif player.opened~=v.root then return end
   return v,player
 end
 
-local function edit(player,v,tags)
-  local scope, action, i = v.scope, tags.action, tags.index
-  if action=='close' then ui.close(player); return end
-  local surface = scope.surface
-  if action=='refresh' then manager(player,surface,v.editing); return end
-  if action=='edit' then manager(player,surface,scope.routes[i]); return end
-  if not storage.postal.enabled or not allowed(player,'paste_entity_settings') then return end
-  if action=='save' then
-    for id, box in pairs(v.members) do v.editing.members[id]=box.state or nil end
-  elseif action=='new-address' or action=='new-route' or action=='rename' then
-    local kind = tags.kind or (action=='new-address' and 'addresses' or 'routes')
-    local list = scope[kind]
-    local name = (i and v.names[kind][i] or v.new).text:match('^%s*(.-)%s*$')
-    if not net.valid(name) or net.named(list,name) then player.print(text('bad-name')); return end
-    if i then list[i].name=name
-    else
-      local entry = net.add(list,name)
-      if kind=='routes' then v.editing=entry end
-    end
-  else return end
-  net.refresh(scope)
-  track.listen()
-  manager(player,surface,v.editing)
+local function rename(v)
+  local field = v.draft
+  v.draft = nil
+  local tags = field.tags
+  local list = v.scope[tags.kind]
+  local item = list[tags.index]
+  local name = field.text:match('^%s*(.-)%s*$')
+  if tags.previous~=item.name then v.notice.caption=text('changed')
+  elseif name==item.name then v.notice.caption=''
+  elseif not net.valid(name) or net.named(list,name) then v.notice.caption=text('bad-name')
+  else
+    item.name = name
+    if item==v.editing then v.coverage.caption=text('editing',name) end
+    net.refresh(v.scope)
+    track.listen()
+    v.notice.caption=''
+  end
+  tags.previous=item.name;field.tags=tags;field.text=item.name
 end
 
-script.on_event(ev.on_gui_click,function(event)
+local function edit(player,v,event)
+  local e,scope = event.element,v.scope
+  local tags = e.tags
+  local action = event.name==ev.on_gui_click and tags.action
+  local surface = scope.surface
+  if action=='close' then ui.close(player);return end
+  if e==v.surface and event.name==ev.on_gui_selection_state_changed then
+    local selected = v.surfaces[e.selected_index]
+    if selected and selected.valid then manager(player,selected) end
+    return
+  end
+  if action=='refresh' then manager(player,surface,v.editing);return end
+  if not storage.postal.enabled or not allowed(player,'paste_entity_settings') then
+    manager(player,surface,v.editing);return
+  end
+  if v.draft and (e~=v.draft or event.name==ev.on_gui_confirmed) then rename(v) end
+  if event.name==ev.on_gui_text_changed then
+    if tags.kind then v.draft=e;v.notice.caption=text('rename') end
+  elseif event.name==ev.on_gui_checked_state_changed then
+    if v.high==e then storage.postal.elevated[player.index]=e.state or nil
+    elseif v.editing and v.members[tags.index]==e then
+      local members,id = v.editing.members,tags.index
+      if (members[id] or false)~=tags.previous then manager(player,surface,v.editing);return end
+      members[id]=e.state or nil
+      tags.previous=e.state;e.tags=tags
+      net.refresh(scope);track.listen()
+    end
+  elseif action=='edit' then manager(player,surface,scope.routes[tags.index])
+  elseif action=='new-address' or action=='new-route' then
+    local list = action=='new-address' and scope.addresses or scope.routes
+    local name = v.new.text:match('^%s*(.-)%s*$')
+    if not net.valid(name) or net.named(list,name) then v.notice.caption=text('bad-name');return end
+    local entry = net.add(list,name)
+    manager(player,surface,action=='new-route' and entry or v.editing)
+  end
+end
+
+local function changed(event)
   local v,player = valid_view(event)
   if not v then return end
-  local tags = event.element.tags
-  if not tags.action then return end
-  if not v.node then edit(player,v,tags); return end
+  if not v.node then edit(player,v,event);return end
+  local el,tags = event.element,event.element.tags
+  if event.name==ev.on_gui_click then
+    if not tags.action then return end
+  elseif el~=v.route and el~=v.mode and el~=v.high and el~=v.filter and el~=v.address and el~=v.green then return end
   local n = v.node
   if tags.action=='manage' then manager(player,v.scope.surface,n.route); return end
   if tags.action=='refresh' then panel(player,n); return end
@@ -197,7 +249,7 @@ script.on_event(ev.on_gui_click,function(event)
   if not character or player.physical_surface~=n.entity.surface or not character.can_reach_entity(n.entity)
     or (player.controller_type==defines.controllers.remote and n.entity.type~='locomotive')
     or not n.entity.operable or not allowed(player,'open_gui') then
-    player.print(text('reach')); return
+    player.print(text('reach')); panel(player,n); return
   end
   if tags.action=='remove' and n.rack then
     if not allowed(player,'begin_mining') or not allowed(player,'inventory_transfer') or not allowed(player,'stack_transfer')
@@ -208,35 +260,38 @@ script.on_event(ev.on_gui_click,function(event)
   elseif tags.action=='take' and n.rack then
     if not allowed(player,'inventory_transfer') or not allowed(player,'stack_transfer')
       or not cargo.retrieve(player,n,tags,v.revision) then player.print(text('refused')) end
-  elseif tags.action=='apply' and storage.postal.enabled and allowed(player,'paste_entity_settings') then
+  elseif not tags.action then
+    if not storage.postal.enabled or not allowed(player,'paste_entity_settings') or v.settings_revision~=n.settings_revision then
+      player.print(text('changed'));panel(player,n);return
+    end
     if n.rack then
       net.assign(n,v.scope.routes[v.route.selected_index-1])
       net.warn(n)
+      panel(player,n)
     else
-      local addr = v.scope.addresses[v.address.selected_index-1]
-      local high = v.high and v.high.state or false
-      local target = track.target(n.entity,high)
-      if not target then player.print(text('no-rail')); return end
-      net.assign(n,{mode=v.mode.switch_state=='left' and 'send' or 'receive',address=addr and addr.name,
-        green=v.green.state,high=high,filter=v.filter.elem_value})
+      local cfg = net.export(n)
+      if el==v.mode then cfg.mode=el.switch_state=='left' and 'send' or 'receive'
+      elseif el==v.address then
+        local addr = v.scope.addresses[el.selected_index-1]
+        cfg.address=addr and addr.name
+      elseif el==v.high then cfg.high=el.state
+      elseif el==v.filter then cfg.filter=el.elem_value
+      elseif el==v.green and track.wired(n.entity) then cfg.green=el.state
+      else panel(player,n);return end
+      local target = track.target(n.entity,cfg.high)
+      if not target then player.print(text('no-rail'));panel(player,n);return end
+      net.assign(n,cfg)
       track.place(n,target)
       net.refresh(v.scope)
     end
+    v.settings_revision=n.settings_revision
+    track.listen();return
   end
   track.listen()
   panel(player,n)
-end)
-script.on_event(ev.on_gui_selection_state_changed,function(event)
-  local v,player = valid_view(event)
-  if v and v.surface==event.element then
-    local surface = v.surfaces[v.surface.selected_index]
-    if surface and surface.valid then manager(player,surface) end
-  end
-end)
-script.on_event(ev.on_gui_checked_state_changed,function(event)
-  local v,player = valid_view(event)
-  if v and not v.node and v.high==event.element then storage.postal.elevated[player.index]=v.high.state or nil end
-end)
+end
+script.on_event({ev.on_gui_click,ev.on_gui_checked_state_changed,ev.on_gui_selection_state_changed,
+  ev.on_gui_switch_state_changed,ev.on_gui_elem_changed,ev.on_gui_confirmed,ev.on_gui_text_changed},changed)
 script.on_event(ev.on_lua_shortcut,function(event)
   if event.prototype_name=='tg-postal-manager' then
     local p = game.get_player(event.player_index)
@@ -270,5 +325,6 @@ script.on_event({ev.on_player_left_game,ev.on_player_died,ev.on_player_changed_s
 end)
 script.on_event(ev.on_player_removed,function(event)
   storage.postal.views[event.player_index],storage.postal.elevated[event.player_index]=nil,nil
+  ui.listen()
 end)
 return ui

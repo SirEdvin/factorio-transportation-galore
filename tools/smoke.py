@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,6 +26,12 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
     changeover = fixture.resolve() == ROOT / 'tests/flume-changeover.lua'
     if demo and changeover:
         warm_setup = None
+    suspension = fixture.resolve() == ROOT / 'tests/transport-suspension.lua'
+    routes = suspension or fixture.resolve() == ROOT / 'tests/transport-routes.lua'
+    if routes:
+        if legacy or demo or direct_ticks:
+            raise ValueError('Route fixtures use the current ZIP in headless mode')
+        warm_setup = ('railway-postal-service', 'postal-setup.lua')
     benchmark = fixture.name == 'transport-benchmark.lua'
     transfer = fixture.name == 'flume-transfer.lua'
     released = legacy and legacy.is_file()
@@ -41,7 +48,7 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         shutil.copyfile(archive, mods / archive.name)
     elif legacy:
         # Keep the original ZIP and saves immutable; load only the built candidate.
-        assert (benchmark or fixture.name in ('flume-migration.lua', 'courier-upgrade.lua', 'biter-upgrade.lua', 'brigade-conflict.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua')) and INFO['version'] != '0.1.1'
+        assert (benchmark or fixture.name in ('flume-migration.lua', 'courier-upgrade.lua', 'biter-upgrade.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua')) and INFO['version'] != '0.1.1'
         old = legacy / mode
         source = old / 'mods' / 'transportation-galore_0.1.1.zip'
         assert hashlib.sha256(source.read_bytes()).hexdigest() in (
@@ -57,20 +64,37 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         source, end = controller.read_text().rsplit('\nreturn ', 1)
         setup = (ROOT / 'tests' / setup_file).read_text()
         controller.write_text(f'{source}\n{setup}\nreturn {end}')
+    elif fixture.name == 'transport-plans.lua':
+        with ZipFile(archive) as package:
+            package.extractall(mods)
+        with (mods / archive.stem / 'control.lua').open('a') as controller:
+            controller.write('''
+remote.add_interface('tg-plan-test',{export=function(plan,map)
+  local indices={}
+  for i,e in pairs(map) do indices[e.unit_number]=i end
+  for i,e in pairs(map) do
+    for _,method in ipairs(methods) do method.blueprint(e,plan,i,indices) end
+  end
+end})
+''')
     else:
         shutil.copyfile(archive, mods / archive.name)
     shutil.copyfile(fixture, probe / 'control.lua')
-    if fixture.name.startswith('flume'):
+    if suspension:
+        shutil.copyfile(ROOT / 'tests/transport-routes.lua', probe / 'transport-routes.lua')
+    automation = fixture.name == 'biter-legacy-automation.lua'
+    if fixture.name.startswith('flume') or automation:
         shutil.copyfile(ROOT / 'tests/flume-scene.lua', probe / 'flume-scene.lua')
-    if fixture.name.startswith('biter-'):
+    if routes or fixture.name.startswith('biter-'):
         shutil.copyfile(ROOT / 'tests/biter-scene.lua', probe / 'biter-scene.lua')
-    if benchmark or fixture.name.startswith('courier-'):
+    windows = fixture.name in ('transport-windows.lua', 'transport-shortcuts.lua')
+    if routes or benchmark or windows or fixture.name == 'transport-plans.lua' or fixture.name.startswith('courier-'):
         shutil.copyfile(ROOT / 'tests/courier-scene.lua', probe / 'courier-scene.lua')
     if fixture.name == 'flume-cargo.lua':
         shutil.copyfile(ROOT / 'tests/flume-spoil.lua', probe / 'data.lua')
     if fixture.name == 'courier-service.lua':
         shutil.copyfile(ROOT / 'tests/courier-fuel.lua', probe / 'data.lua')
-    if fixture.name.startswith('brigade-') or transfer:
+    if fixture.name.startswith('brigade') or transfer or automation:
         shutil.copyfile(ROOT / 'tests/brigade-scene.lua', probe / 'brigade-scene.lua')
     if fixture.name in ('brigade-direct.lua', 'brigade-sort.lua', 'brigade-recovery.lua',
                         'item-contacts.lua', 'flume-fleet.lua'):
@@ -99,6 +123,10 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
     config.write_text(f'[path]\nread-data={engine}/data\nwrite-data={case}\n'
                       '[other]\ncheck-updates=false\nautosave-interval=0\n'
                       '[graphics]\ncache-sprite-atlas=false\n')
+    if windows and demo:
+        with config.open('a') as out:
+            out.write('[interface]\nui-scale-mode=manual-pixels\ncustom-ui-scale=' +
+                      ('0.75' if os.getenv('TG_COMPACT') == '1' else '1') + '\n')
     cmd = [engine / 'bin/x64/factorio', '--config', config, '--mod-directory', mods]
     if f'Version: {VERSION} ' not in subprocess.check_output([cmd[0], '--version'], text=True):
         raise ValueError(f'Expected Factorio {VERSION}')
@@ -121,7 +149,7 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
                         proc.stdin.flush()
                     proc.wait(timeout=20)
                 else:
-                    proc.wait(timeout=180)
+                    proc.wait(timeout=300 if windows and demo else 180)
             finally:
                 if proc.poll() is None:
                     proc.kill()
@@ -160,9 +188,18 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         (mods / source.name).unlink()
         shutil.copyfile(archive, mods / archive.name)
         profile.write_text(current)
+        # Migrate real 0.1.2 channels both ways. Only the candidate has the supported crane.
+        for state in ('enabled', 'hydraulic-flumes'):
+            scene = case / f'{state}-upgrade.zip'
+            shutil.copyfile(original, scene)
+            startup('hydraulic-flumes', state == 'enabled')
+            snapshot(state + '-paid')
+            cold.rename(cold.with_name(state + '-paid.zip'))
+        startup('hydraulic-flumes', True)
         for state in ('enabled', 'hydraulic-flumes', 'mechanical-bucket-brigade'):
             scene = case / f'{state}-input.zip'
-            shutil.copyfile(original, scene)
+            paid = 'hydraulic-flumes' if state == 'hydraulic-flumes' else 'enabled'
+            shutil.copyfile(cold.with_name(paid + '-paid.zip'), scene)
             method = 'hydraulic-flumes' if state == 'enabled' else state
             startup(method, state == 'enabled')
             snapshot(state)
@@ -185,6 +222,89 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
             phase(method + '-restart', ['--test-save', saved, '--test-arg', 'resume', '--test-ticks', '1500'], 'TG_DELIVERED')
         return
 
+    def measure(label, save):
+        text = phase(label, ['--benchmark', save, '--benchmark-ticks', '9001',
+                            '--benchmark-runs', '3', '--benchmark-verbose', 'wholeUpdate'],
+                     'TG_BENCH_OK', expected=3)
+        samples = [line.split(',') for line in text.splitlines() if line.startswith('t') and line[1:2].isdigit()]
+        assert [row[0] for row in samples] == [f't{i}' for i in range(9001)] * 3
+        times = [sum(int(row[1]) for row in samples[i+3001:i+9001]) / 6000 / 1e6
+                 for i in range(0, len(samples), 9001)]
+        print(mode, label, 'ms/tick', *times, flush=True)
+        return text
+
+    if suspension:
+        switches = {'postal': 'railway-postal-service', 'biters': 'cargo-biters',
+                    'magnetic': 'magnetic-freight-rails', 'quantum': 'quantum-exchange-chambers'}
+        for method, switch in switches.items():
+            (probe / 'case.lua').write_text(f"return {{method='{method}', active=true, suspend='{switch}'}}")
+            startup(switch, True)
+            scene = case / f'{method}-new.zip'
+            phase(method + '-map', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+            snapshot(method + '-loaded')
+            if method == 'postal':
+                (mods / archive.stem).rename(case / 'warm-mod')
+                shutil.copyfile(archive, mods / archive.name)
+            original = cold.rename(case / f'{method}-loaded.zip')
+            startup(switch, False)
+            phase(method + '-disabled', ['--test-save', original, '--test-arg', 'check',
+                                         '--test-ticks', '300'], 'TG_DISABLED')
+            scene = case / f'{method}-recover.zip'
+            shutil.copyfile(original, scene)
+            if method == 'magnetic':
+                # The playerless recovery server needs a caller for the real claim action.
+                (mods / archive.name).rename(case / archive.name)
+                with ZipFile(archive) as package:
+                    package.extractall(mods)
+                with (mods / archive.stem / 'control.lua').open('a') as controller:
+                    controller.write('''
+local cargo=require('magnetic-freight-rails.cargo')
+remote.add_interface('tg-recover-test',{claim=function(box,bag)
+  cargo.claim(nil,assert(storage.mag.wrecks[box.unit_number]),bag)
+  assert(not box.valid and not next(storage.mag.wrecks))
+end})
+''')
+            snapshot(method + '-recover')
+            if method == 'magnetic':
+                (mods / archive.stem).rename(case / 'claim-mod')
+                (case / archive.name).rename(mods / archive.name)
+            startup(switch, True)
+            saved = cold.rename(case / f'{method}-off.zip')
+            phase(method + '-resumed', ['--test-save', saved, '--test-arg', 'resume',
+                                        '--test-ticks', '1400'], 'TG_DELIVERED')
+        return
+
+    if routes:
+        methods = ('postal', 'biters', 'magnetic', 'quantum')
+        config_file = probe / 'case.lua'
+        for method in methods:
+            config_file.write_text(f"return {{method='{method}', active=false}}")
+            scene = case / f'{method}.zip'
+            phase(method + '-map', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+            snapshot(method + '-warm')
+            if method == 'postal':
+                # Only fitting the rack needs a player stand-in. Never time the instrumented build.
+                (mods / archive.stem).rename(case / 'warm-mod')
+                shutil.copyfile(archive, mods / archive.name)
+            saved = cold.rename(case / f'{method}-ready.zip')
+            for state in ('idle', 'active'):
+                config_file.write_text(f"return {{method='{method}', active={str(state == 'active').lower()}}}")
+                text = measure(method + '-' + state, saved)
+                receipts = [line.split(' received=')[1] for line in text.splitlines() if 'TG_BENCH_OK ' in line]
+                assert len(set(receipts)) == 1, receipts
+                print(mode, method, state, 'items', receipts[0], flush=True)
+        # Observe subscriptions only on separate, untimed replays.
+        (mods / archive.name).rename(case / archive.name)
+        with ZipFile(archive) as package:
+            package.extractall(mods)
+        with (mods / archive.stem / 'control.lua').open('a') as controller:
+            controller.write('\n' + (ROOT / 'tests/transport-drain.lua').read_text())
+        for method in methods:
+            config_file.write_text(f"return {{method='{method}', active=true, drain=true}}")
+            phase(method + '-drain', ['--test-save', case / f'{method}-ready.zip',
+                                      '--test-ticks', '12500'], 'TG_DRAINED')
+        return
+
     if benchmark:
         profile = probe / 'profile.lua'
         current = profile.read_text()
@@ -194,11 +314,12 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         if released:
             states = ['disabled', 'empty', 'idle', 'circulating', 'active', 'off-hydraulic-flumes', 'off-mechanical-bucket-brigade']
         for state in states:
-            (probe / 'case.lua').write_text(f"return {{name='{state}', direct={str(released).lower()}}}")
             (probe / 'settings-final-fixes.lua').write_text('\n'.join(
                 f"do local s=data.raw['bool-setting']['tg-enable-{m}'];s.hidden=true;"
                 f"s.forced_value={str(state not in ('disabled', 'off-' + m)).lower()} end" for m in methods))
             for package in (source, archive):
+                (probe / 'case.lua').write_text(
+                    f"return {{name='{state}', direct={str(released).lower()}, legacy={str(package == source).lower()}}}")
                 version = package.stem.split('_')[-1]
                 label = f'{version}-{state}' if not released else ('released-' if package == source else 'candidate-') + state
                 profile.write_text(current.replace(INFO['version'], version))
@@ -206,17 +327,27 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
                 shutil.copyfile(package, mods / package.name)
                 scene = case / f'{label}.zip'
                 phase(label + '-map', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
-                text = phase(label, ['--benchmark', scene, '--benchmark-ticks', '9001',
-                                    '--benchmark-runs', '3', '--benchmark-verbose', 'wholeUpdate'],
-                             'TG_BENCH_OK', expected=3)
-                samples = [line.split(',') for line in text.splitlines() if line.startswith('t') and line[1:2].isdigit()]
-                assert [row[0] for row in samples] == [f't{i}' for i in range(9001)] * 3
-                times = [sum(int(row[1]) for row in samples[i+3001:i+9001]) / 6000 / 1e6
-                         for i in range(0, len(samples), 9001)]
-                print(mode, label, 'ms/tick', *times, flush=True)
+                measure(label, scene)
+        if released:
+            # Inspect the real fast-listener flags in a disposable, untimed replay.
+            (mods / archive.name).rename(case / archive.name)
+            with ZipFile(archive) as package:
+                package.extractall(mods)
+            for method, flag in [('clockwork-couriers', 'fast'), ('hydraulic-flumes', 'watching')]:
+                controller = mods / archive.stem / method / 'control.lua'
+                prefix, marker, tail = controller.read_text().rpartition('\nreturn {')
+                assert marker
+                controller.write_text(prefix + f"\nremote.add_interface('{method}-probe',"
+                                      f"{{live=function() return not not {flag} end}})" + marker + tail)
+            with (mods / archive.stem / 'control.lua').open('a') as controller:
+                controller.write('\n' + (ROOT / 'tests/transport-drain.lua').read_text())
+            (probe / 'settings-final-fixes.lua').unlink()
+            (probe / 'case.lua').write_text("return {name='active', direct=true, legacy=false, drain=true}")
+            phase('factory-drain', ['--test-save', case / 'candidate-active.zip',
+                                    '--test-ticks', '10500'], 'TG_DRAINED')
         return
 
-    if legacy and fixture.name in ('courier-upgrade.lua', 'biter-upgrade.lua', 'brigade-conflict.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua'):
+    if legacy and fixture.name in ('courier-upgrade.lua', 'biter-upgrade.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua'):
         # Generate live work on the actual old player ZIP, not the candidate.
         (mods / archive.name).unlink()
         shutil.copyfile(source, mods / source.name)
@@ -274,11 +405,15 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
             phase('refill', ['--load-game', scene, *args], 'TG_DELIVERED')
             return
         if fixture.name == 'biter-editor.lua':
-            print('Keep the nest open. Enable the route, move plates up after pickup, disable after the next pickup. Apply each edit.')
+            print('Keep the nest open. Enable the route, move plates up after pickup, disable after the next pickup. Each complete edit takes effect immediately.')
         if fixture.name == 'quantum-panel.lua':
-            print('Set 0427 and 40 kg in both panels. Check Interplanetary on both in Space Age. Apply each.')
+            print('On each end: Interplanetary first in Space Age only, then 40 kg, then 0427. Press Enter to finish.')
         if fixture.name == 'quantum-copy.lua':
             print('Follow the prompts: Shift-right-click the source, then Shift-left-click the middle chamber.')
+        if fixture.name == 'transport-shortcuts.lua':
+            print('Follow TG_SHORTCUT in demo.log: Ctrl+Shift+G for loader, Ctrl+Shift+M for coil, switch and empty ground, then postal and link shortcuts. Escape after TG_CANCEL; Q clears the link tool.')
+        elif windows:
+            print('Click each building four tiles north of the player. Close each window on TG_CLOSE in demo.log.')
         print('Close Factorio after the delivery.', flush=True)
         phase('demo', ['--load-game', scene, '--disable-audio', '--window-size', '1280x720'],
               'TG_DELIVERED')
@@ -329,13 +464,14 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         shutil.copyfile(archive, mods / archive.name)
     with ZipFile(cold) as save:
         assert save.testzip() is None
-    ticks = {'courier-power.lua': '2600', 'flumes.lua': '2500', 'biters.lua': '3500', 'biter-returns.lua': '4000'}.get(fixture.name, '800')
+    ticks = {'courier-power.lua': '2600', 'flumes.lua': '2500', 'flume-fleet.lua': '3900',
+             'flume-wires.lua': '2900', 'biters.lua': '3500', 'biter-returns.lua': '4000'}.get(fixture.name, '800')
     replay = phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
-    if fixture.name == 'biter-legacy-automation.lua':
+    if automation:
         def ledger(text):
             row, = [line.split('TG_REOPEN ')[1] for line in text.splitlines() if 'TG_REOPEN ' in line]
             return row
-        assert ledger(warm) == ledger(replay), 'legacy state diverged on reload'
+        assert ledger(warm) == ledger(replay), 'automation state diverged on reload'
         print(mode, ledger(replay))
 
 
@@ -354,7 +490,8 @@ def main():
         parser.error('Store the preceding ZIP outside the build output path')
     root = Path(tempfile.mkdtemp(prefix='tg-smoke-'))
     print(root, flush=True)
-    archive = build()
+    # Concurrent clients and headless replays must not overwrite each other's ZIP.
+    archive = build(root)
     demo = args.demo or args.demo_space_age
     profiles = ['space-age' if args.demo_space_age else 'base'] if demo else ['base', 'space-age']
     for mode in profiles:

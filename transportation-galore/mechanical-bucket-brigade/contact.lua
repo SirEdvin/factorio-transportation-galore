@@ -1,4 +1,5 @@
 local resolve = require('item-contact')
+local wanted = require('item-demand')
 local cfg = require('mechanical-bucket-brigade.settings')
 local clearance = require('mechanical-bucket-brigade.clearance')
 local contact = {}
@@ -69,10 +70,10 @@ function contact.load(n,inv,first)
   end
 end
 
-local function item_port(slot, inv, pick, accept, booked, e)
+local function item_port(slot, inv, pick, accept, booked, e, recipe, q)
   if not inv then return end
   if not pick then
-    if slot and slot.valid_for_read and inv.can_insert(slot) then return true,slot end
+    if slot and slot.valid_for_read and wanted(e,inv,slot,recipe,q) then return true,slot end
     return
   end
   local limit = inv.supports_bar() and inv.get_bar()-1 or #inv
@@ -89,19 +90,18 @@ end
 -- A booking owns no goods. Resolve the same live building, recipe and port twice.
 function contact.plan(n, pick, booked, point, accept, sample)
   point=point or booked and booked.point
-  if point and not cfg.index(pick and n.cfg.take or n.cfg.put,point) then return end
-  local pos = cfg.tile(n,point or (pick and n.cfg.pick or n.cfg.drop))
-  if point and clearance.blocker(n.entity,pos) then return end
+  if not point or not cfg.index(pick and n.cfg.take or n.cfg.put,point) then return end
+  local pos = cfg.tile(n,point)
+  if clearance.blocker(n.entity,pos) then return end
   local e,inv,recipe,q = contact.resolve(n.entity,pos,pick)
   if not e then return end
   local plan = {e=e, pos=pos, pick=pick, point=point, capacity=cfg.capacity, recipe=recipe and recipe.name, quality=q and q.name}
   if booked and (booked.e ~= e or booked.recipe ~= plan.recipe or booked.quality ~= plan.quality
       or booked.pos.x ~= pos.x or booked.pos.y ~= pos.y) then return end
   local load=sample or n
-  local liquid = not pick and load.fluid or pick and n.prefer_fluid
-  if pick and point then liquid=n.prefer and n.prefer[point.f..':'..point.r] end
+  local liquid = not pick and load.fluid or pick and n.prefer and n.prefer[point.f..':'..point.r]
   if booked then liquid = booked.fluid end
-  if not liquid then plan.item,plan.stack = item_port(load.slot,inv,pick,accept,booked,e) end
+  if not liquid then plan.item,plan.stack = item_port(load.slot,inv,pick,accept,booked,e,recipe,q) end
   if not plan.item and (pick or load.fluid) then
     plan.port,plan.fluid = fluid_port(e,recipe,pick,load.fluid,false,accept,booked)
   end
@@ -128,15 +128,13 @@ function contact.transfer(n, booked)
   if not p then return false end
   if p.pick then
     if p.port then
-      n.fluid = p.e.remove_fluid(p.port,booked.capacity or 50)
+      n.fluid = p.e.remove_fluid(p.port,booked.capacity)
     else
       contact.load(n,inv,p.item)
     end
     if not n.fluid and not n.slot.valid_for_read then return false end
-    if p.point then
-      n.prefer=n.prefer or {}
-      n.prefer[p.point.f..':'..p.point.r]=not n.fluid
-    else n.prefer_fluid = not n.fluid end
+    n.prefer=n.prefer or {}
+    n.prefer[p.point.f..':'..p.point.r]=not n.fluid
     return true
   elseif p.port then
     local ok = pour(p.e,p.port,n.fluid)

@@ -2,6 +2,7 @@ local net=require('hydraulic-flumes.network')
 local view=require('hydraulic-flumes.display')
 local cfg=require('hydraulic-flumes.settings')
 local circuit=require('hydraulic-flumes.circuit')
+local cargo=require('hydraulic-flumes.cargo')
 local ui={}
 local quality=script.feature_flags.quality
 local services={'pass','pickup','delivery'}
@@ -13,16 +14,20 @@ local function access(p,n)
   return storage.flumes.enabled and (n.motor or n.role=='channel') and n.live and n.entity.valid and n.entity.operable
     and n.entity.force==p.force and n.force==p.force and n.surface==p.surface and p.controller_type~=defines.controllers.spectator
     and allowed(p,'open_gui') and p.can_reach_entity(n.entity)
+    and (not n.motor or n.reserve.valid and n.reserve.operable and n.reserve.force==p.force and n.inv.valid)
 end
 function ui.close(index)
   local v=storage.flumes.views[index]
   if not v then return end
   storage.flumes.views[index]=nil
+  local p=game.get_player(index)
+  if p and v.reserve and v.reserve.valid and p.opened==v.reserve then p.opened=nil end
   if v.root.valid then v.root.destroy() end
 end
 local function current(p,v)
   local n=v.node
-  return v.root.valid and p.opened==v.root and access(p,n) and storage.flumes.nodes[n.id]==n
+  return v.root.valid and access(p,n) and v.reserve==n.reserve and p.opened==(v.reserve or v.root)
+    and storage.flumes.nodes[n.id]==n
     and v.original==n.cfg and v.direction==n.dir and v.mirror==n.entity.mirroring and v.mode==n.mode
     and (not v.confirm or v.confirm==n.group)
 end
@@ -51,16 +56,26 @@ local function pump(v,left,right)
   v.draining.style.single_line=false
   local row=left.add{type='flow',name='fleet'}
   label(row,'target');v.target=number(row,'target',c.target,false)
-  v.stock=label(left)
-  row=left.add{type='flow'}
-  button(row,'deposit');button(row,'withdraw')
+  v.stock=label(left);v.stock.name='stock'
+  v.shortage=label(left,'shortage')
   left.add{type='line'}
-  v.fluid=label(left);v.rate=label(left)
-  row=left.add{type='flow'}
+  v.fluid=label(left);v.fill=label(left);v.rate=label(left)
+  row=left.add{type='flow',name='fluids'}
   v.water=button(row,'water');v.lubricant=button(row,'lubricant')
   v.flush=button(left,'flush')
-  v.wired=check(right,'wired',c.wired)
-  right.add{type='line'};label(right,'report').style.single_line=false
+  row=right.add{type='flow',name='override'}
+  v.wired=check(row,'wired',c.wired)
+  v.read_fleet=check(right,'read_fleet',c.read_fleet)
+  v.mapping={}
+  for _,key in ipairs(cfg.signals) do
+    if key~='input' then row=right.add{type='flow'} end
+    local chooser=row.add{type='choose-elem-button',name=key,elem_type='signal'}
+    chooser.elem_value=c[key];v.mapping[key]=chooser
+    if key~='input' then label(row,key) end
+  end
+  v.read_cargo=check(right,'read_cargo',c.read_cargo)
+  v.error=label(right);v.error.style.font_color={1,.72,.28}
+  v.error.style.single_line=false;v.error.style.width=240
 end
 local function channel(v,left,right)
   local n,c=v.node,v.node.cfg
@@ -107,20 +122,21 @@ local function update(p,v)
   local n=v.node
   local c,g=n.cfg,n.group
   v.status.caption=n.entity.custom_status.label
-  local function wire(id)
-    local w=n.entity.get_wire_connector(id,false)
-    return w and w.real_connection_count>(n.motor and 1 or 0) and w.network_id or '—'
-  end
-  local ids=defines.wire_connector_id
-  local r,b=wire(ids.circuit_red),wire(ids.circuit_green)
-  v.network.caption=r=='—' and b=='—' and text('disconnected') or text('connected',r,b)
+  local r,b=circuit.networks(n)
+  local connected=not not (r or b)
+  v.circuit.visible=connected
+  if connected then v.network.caption=text('connected',r or '—',b or '—') end
   if n.motor then
     local cap=math.max(0,g.capacity-1)
     local requested=circuit.request(n)
     v.fleet.caption=text('fleet',g.conflict and '—' or g.afloat,requested,cap)
     v.draining.visible=not g.conflict and g.afloat>math.min(requested,cap)
-    v.stock.caption=text('stock',n.inv.get_item_count())
-    v.target.enabled=not c.wired
+    local _,stock=cargo.stock(n.inv)
+    v.stock.caption=text('stock',stock)
+    v.shortage.visible=not g.conflict and g.afloat+stock<math.min(requested,cap)
+    v.fill.visible=g.capacity>0
+    v.fill.caption=text('fill',string.format('%.2f',g.capacity*4-g.need),g.capacity*4)
+    v.target.enabled=not (connected and c.wired)
     v.fluid.caption=n.mode and text('mode',{'fluid-name.'..n.mode}) or text('select')
     v.rate.caption=text('rate',n.fault and 0 or 1)
     for _,mode in ipairs{'water','lubricant'} do
@@ -131,17 +147,18 @@ local function update(p,v)
     v.flush.enabled=g.fluid~=nil and allowed(p,'flush_opened_entity_fluid_system')
   else
     for _,k in ipairs(services) do v.services[k].toggled=k==(c.service or 'pass') end
-    v.use.enabled=not c.set_filters
-    v.use.state=c.set_filters or c.use_filters or false
-    if c.set_filters or v.manual~=c.filters then
-      local slots=c.set_filters and circuit.filters(n) or c.filters or {}
+    local live=connected and c.set_filters or false
+    v.use.enabled=not live
+    v.use.state=live or c.use_filters or false
+    if live or v.manual~=c.filters then
+      local slots=live and circuit.filters(n) or c.filters or {}
       for i,e in ipairs(v.slots) do
         local f=slots[i]
-        e.locked=c.set_filters or false
+        e.locked=live
         e.elem_value=f and (quality and {name=f.name,quality=f.quality or 'normal'} or f.name) or nil
-        if quality then v.any[i].state=not (f and f.quality);v.any[i].enabled=not c.set_filters end
+        if quality then v.any[i].state=not (f and f.quality);v.any[i].enabled=not live end
       end
-      v.manual=c.set_filters and false or c.filters
+      v.manual=not live and c.filters
     end
     v.right.visible=v.source.switch_state=='right';v.limit.visible=not v.right.visible
     v.permits.caption=text(circuit.permits(n) and 'running' or 'blocked')
@@ -162,23 +179,34 @@ function ui.open(event)
   p.opened=nil
   if not p.is_cursor_empty() or not access(p,n) then return end
   ui.close(p.index)
-  local root=p.gui.screen.add{type='frame',name='tg_flume',caption=e.localised_name,direction='vertical'}
-  local v={node=n,root=root,original=n.cfg,direction=n.dir,mirror=e.mirroring,mode=n.mode,manual=false}
-  local panels=root.add{type='flow',name='panels'}
+  local args={type='frame',name='tg_flume',caption=e.localised_name,direction='vertical'}
+  if n.motor then
+    p.opened=n.reserve
+    if p.opened~=n.reserve then return end
+    args.anchor={gui=defines.relative_gui_type.container_gui,position=defines.relative_gui_position.right,name=n.reserve.name}
+  end
+  local root=(n.motor and p.gui.relative or p.gui.screen).add(args)
+  local v={node=n,root=root,reserve=n.reserve,original=n.cfg,direction=n.dir,mirror=e.mirroring,mode=n.mode,manual=false}
+  -- The native character and chest panes already occupy about 880 GUI pixels.
+  local narrow=n.motor and p.display_resolution.width/p.display_scale<1620
+  local panels=root.add{type=narrow and 'scroll-pane' or 'flow',name='panels',direction=narrow and 'vertical' or 'horizontal'}
+  if narrow then panels.style.maximal_height=math.floor(p.display_resolution.height/p.display_scale)-110 end
   local left=panels.add{type='frame',name='main',style='inside_shallow_frame',direction='vertical'}
   local right=panels.add{type='frame',name='circuit',style='inside_shallow_frame',direction='vertical'}
-  left.style.width=400;right.style.width=270
+  v.circuit=right
+  left.style.width=narrow and 340 or 400;right.style.width=narrow and 340 or 270
   left.style.padding=12;right.style.padding=12
   v.status=label(left)
   local preview=left.add{type='camera',position=e.position,surface_index=e.surface.index,zoom=1.6}
-  preview.style.size={372,126};preview.ignored_by_interaction=true
+  preview.style.size=narrow and {312,72} or {372,126};preview.ignored_by_interaction=true
   label(right,'network').style.font='default-bold';v.network=label(right);right.add{type='line'}
   if n.motor then pump(v,left,right) else channel(v,left,right) end
   local bottom=root.add{type='flow'}
-  v.pending=label(bottom);v.pending.style.width=520;v.pending.style.font_color={1,.72,.28}
-  button(bottom,'close')
+  v.pending=label(bottom);v.pending.style.font_color={1,.72,.28}
+  if not n.motor then v.pending.style.width=252;v.pending.style.single_line=false;button(bottom,'close') end
   storage.flumes.views[p.index]=v
-  update(p,v);root.auto_center=true;p.opened=root
+  update(p,v)
+  if not n.motor then root.auto_center=true;p.opened=root end
 end
 function ui.moved(event)
   local v=storage.flumes.views[event.player_index]
@@ -192,7 +220,17 @@ local function commit(v,e)
       local value=tonumber(e.text)
       if not value or value<0 or value>2147483647 then return false end
       tag.target=value
-    else tag.wired=v.wired.state end
+    else
+      if v.mapping[e.name]==e then tag[e.name]=e.elem_value or false
+      elseif e==v.wired or e==v.read_fleet or e==v.read_cargo then tag[e.name]=e.state
+      else return false end
+      if not cfg.pump(tag) then
+        if v.mapping[e.name]==e then e.elem_value=n.cfg[e.name] else e.state=n.cfg[e.name] end
+        v.error.caption=text('mapping-conflict')
+        return false
+      end
+      v.error.caption=''
+    end
   else
     tag.side=tag.side or 3
     if e.parent==v.services then
@@ -205,7 +243,7 @@ local function commit(v,e)
     elseif e==v.deny then tag.deny=e.switch_state=='right'
     elseif e==v.set then tag.set_filters=e.state;v.manual=false
     elseif e.type=='choose-elem-button' and e~=v.signal and e~=v.right or e.name=='any' then
-      if tag.set_filters then return false end
+      if tag.set_filters and circuit.connected(n) then return false end
       tag.filters,tag.use_filters={},v.use.state
       for i,slot in ipairs(v.slots) do
         local f=slot.elem_value
@@ -224,7 +262,7 @@ local function commit(v,e)
   local next_cfg=cfg.read(n,tag)
   if not n.motor and not next_cfg.side then return false end
   n.cfg,v.original=next_cfg,next_cfg
-  if not n.motor then n.refused=nil;view.section(n) end
+  if n.motor then circuit.flush(n.group) else n.refused=nil;view.section(n) end
   return true
 end
 function ui.edit(event)
@@ -232,27 +270,36 @@ function ui.edit(event)
   if not v then return end
   local p,n,e=game.get_player(event.player_index),v.node,event.element
   if not current(p,v) or not allowed(p,'gui_click') then return ui.close(p.index) end
-  if not e.valid or not e.enabled or (event.name==defines.events.on_gui_click)~=(e.type=='button') then return end
+  if not e or not e.valid or not e.enabled then return end
   local parent=e.parent
-  while parent and parent~=v.root do parent=parent.parent end
+  while parent and parent~=v.root do
+    if parent==v.circuit and not circuit.connected(n) then return update(p,v) end
+    parent=parent.parent
+  end
   if not parent then return end
+  if event.name==defines.events.on_gui_text_changed then
+    v.editing=e
+    v.pending.caption=text('pending')
+    return
+  end
+  if v.editing and (e~=v.editing or event.name==defines.events.on_gui_confirmed) then
+    if not allowed(p,'paste_entity_settings') then return ui.close(p.index) end
+    local field=v.editing
+    v.editing=nil
+    local valid=field.enabled and (field~=v.limit or circuit.connected(n)) and commit(v,field)
+    v.pending.caption=valid and '' or text('invalid')
+    update(p,v)
+    if not valid then return end
+  end
+  if event.name==defines.events.on_gui_confirmed or (event.name==defines.events.on_gui_click)~=(e.type=='button') then return end
   local k=e.name
   if k=='close' then return ui.close(p.index) end
-  if k=='deposit' or k=='withdraw' then
-    if not allowed(p,'inventory_transfer') then return end
-    local main=p.get_main_inventory()
-    if not main or not n.inv.valid then return end
-    local from,to=main,n.inv
-    if k=='withdraw' then from,to=to,from end
-    for i=1,#from do
-      local slot=from[i]
-      if slot.valid_for_read and to.transfer_from_stack(slot)>0 then break end
-    end
-  elseif k=='flush' then
+  if k=='flush' then
     if not allowed(p,'flush_opened_entity_fluid_system') then return end
     v.confirm=n.group;v.root.panels.visible=false
     local box=v.root.add{type='flow',name='warning',direction='vertical'}
-    box.add{type='label',caption=text('warning',#n.group.nodes)}
+    local warning=box.add{type='label',caption=text('warning',#n.group.nodes)}
+    warning.style.single_line=false;warning.style.width=312
     local row=box.add{type='flow'};button(row,'cancel');button(row,'confirm')
   elseif k=='cancel' or k=='confirm' then
     if k=='confirm' and v.confirm==n.group and allowed(p,'flush_opened_entity_fluid_system') then net.flush(n) end
@@ -261,7 +308,8 @@ function ui.edit(event)
   elseif k=='water' or k=='lubricant' then net.select(n,k);v.mode=n.mode
   else
     local valid=commit(v,e)
-    if not valid then v.draft=n.motor and 'target' or 'gate'
+    if n.motor then return update(p,v) end
+    if not valid then v.draft='gate'
     elseif e==v.target or e==v.enable or e==v.source or e==v.op or e==v.limit or e==v.signal or e==v.right then v.draft=nil end
     v.pending.caption=v.draft and text('pending') or ''
   end

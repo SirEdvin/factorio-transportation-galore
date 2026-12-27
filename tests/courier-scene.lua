@@ -1,6 +1,6 @@
 local check=require('profile')
 local scene={}
-function scene.prepare(right,bottom)
+function scene.prepare(right,bottom,init)
   script.on_init(function()
     check()
     remote.call('freeplay','set_skip_intro',true)
@@ -13,6 +13,7 @@ function scene.prepare(right,bottom)
     for x=-12,right do for y=-12,bottom do tiles[#tiles+1]={name='stone-path',position={x,y}} end end
     s.set_tiles(tiles,true,true,true)
     for _,e in pairs(s.find_entities_filtered{area={{-12,-12},{right+1,bottom+1}},type={'tree','resource','simple-entity','cliff','unit-spawner','turret','unit'}}) do e.destroy() end
+    if init then init(game.forces.player) end
     log('TG_SCENE_READY '..serpent.line(script.active_mods))
   end)
 end
@@ -32,6 +33,14 @@ function scene.tech(force,kind,tier)
   if tier>1 then force.technologies['logistic-science-pack'].researched=true end
   for i=1,tier do force.technologies['tg-beetle-'..kind..'-'..i].researched=true end
 end
+function scene.probe(e,colour)
+  local position=e.position
+  local probe=assert(e.surface.create_entity{name='constant-combinator',force=e.force,
+    position={position.x,position.y-1}})
+  local id=colour or defines.wire_connector_id.circuit_red
+  assert(probe.get_wire_connector(id,true).connect_to(e.get_wire_connector(id,true)))
+  return probe
+end
 function scene.signal(e,letter)
   return e.get_signal({type='virtual',name='signal-'..letter},defines.wire_connector_id.circuit_red)
 end
@@ -47,5 +56,16 @@ function scene.no_captions()
         and o.sprite~='virtual-signal/signal-P','floating courier marker')
     end
   end
+end
+function scene.witness(s,r)
+  game.forces.player.technologies['tg-mechanical-bucket-brigade'].researched=true
+  local function chest(x) return assert(s.create_entity{name='steel-chest',position={x,20.5},force='player'}) end
+  r.input,r.output=chest(24.5),chest(35.5)
+  local g=assert(s.create_entity{name='entity-ghost',inner_name='tg-brigade-crane',force='player',
+    direction=4,position={30,20},tags={tg_brigade={version=1,take={{f=-5.5,r=.5}},put={{f=5.5,r=.5}}}}})
+  local _,arm=g.revive{raise_revive=true};assert(arm)
+  r.drive=assert(s.find_entity('tg-brigade-drive',arm.position))
+  r.bucket=assert(s.find_entity('tg-brigade-bucket',arm.position))
+  r.drive.energy=0
 end
 return scene

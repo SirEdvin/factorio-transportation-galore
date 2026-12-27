@@ -1,6 +1,7 @@
 local check=require('profile')
 local place=require('flume-scene')
 local ore,crate='iron-ore','tg-flume-crate'
+local steel,plate,copper='tg-flume-steel-crate','iron-plate','copper-plate'
 script.on_init(function()
   check()
   remote.call('freeplay','set_skip_intro',true)
@@ -40,8 +41,41 @@ local function setup(s)
   storage.mixed=at('steel-chest',-16.5,-.5);storage.sink=at('steel-chest',-10.5,-.5)
   storage.extra=at('steel-chest',1.5,6.5);storage.endpoint=at('steel-chest',7.5,6.5)
   storage.src=at('steel-chest',1.5,-.5);storage.dst=at('wooden-chest',7.5,-.5)
+  -- Two wood loads followed by steel: overshoot, bypass, then feed again.
+  at('substation',4,-3)
+  for x=0,8 do
+    local service=x==1 and 'pickup' or (x==4 or x==7) and 'delivery' or nil
+    place(s,'player',x,-7,x==8 and 8 or 4,'channel',service and {service=service,side=3})
+    place(s,'player',x,-5,x==0 and 0 or 12)
+  end
+  place(s,'player',8,-6,8)
+  local _,reserve=place(s,'player',0,-6,0,'pump',{target=3})
+  assert(at('pipe',-.5,-5.5).add_fluid_segment_fluid(1,{name='water',amount=180})==180)
+  assert(reserve.insert{name=crate,count=2}==2 and reserve.insert{name=steel,count=1}==1)
+  storage.feed=at('steel-chest',1.5,-7.5);assert(storage.feed.insert{name=copper,count=192}==192)
+  storage.bypass=at('steel-chest',7.5,-7.5)
+  local machine=at('assembling-machine-2',4.5,-8.5)
+  machine.disabled_by_script=true;machine.set_recipe('copper-cable')
+  storage.cable=machine.get_inventory(defines.inventory.crafter_input)
+  assert(storage.cable.insert{name=copper,count=2}==2)
 end
-local steel,plate='tg-flume-steel-crate','iron-plate'
+local function demand()
+  local stock=storage.cable.get_item_count()
+  local passed=storage.bypass.get_item_count(copper)
+  if not storage.consumed then
+    assert(stock==2 or stock==50)
+    if passed>0 then
+      assert(stock==50 and passed==48)
+      assert(storage.cable.remove{name=copper,count=48}==48);storage.consumed=true
+    end
+  else
+    assert(passed==48 and (stock==2 or stock==98))
+    if stock==98 then
+      assert(storage.feed.get_item_count()==0);storage.demandDone=true
+      log('TG_DEMAND wood=48 bypass=48 steel=96')
+    end
+  end
+end
 local function mixed(s,t,age)
   local src=storage.mixed
   local inv=src.get_inventory(defines.inventory.chest)
@@ -96,6 +130,7 @@ script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
   if t<2 then return end
   if t==2 then setup(s) end
+  if not storage.demandDone then demand() end
   if t<150 then return end
   local src,dst=storage.src,storage.dst
   local inv=src.get_inventory(defines.inventory.chest)
@@ -188,7 +223,7 @@ script.on_event(defines.events.on_tick,function(event)
       local salvage=s.find_entities_filtered{name='tg-flume-salvage'}
       assert(#salvage==1 and salvage[1].get_item_count(ore)==48 and salvage[1].get_item_count(crate)==1)
       assert(#s.find_entities_filtered{name='tg-flume-float',area={{0,0},{9,3}}}==4)
-      assert(storage.mixedDone and storage.limit and storage.endpoint.get_item_count('nuclear-reactor')==10)
+      assert(storage.demandDone and storage.mixedDone and storage.limit and storage.endpoint.get_item_count('nuclear-reactor')==10)
       assert(not age or storage.aged and storage.endpoint.get_item_count('spoilage')==12)
       log('TG_DELIVERED reuse, queue, power, removal, stack limit; quality and aging='..tostring(age))
       script.finish_test(true)

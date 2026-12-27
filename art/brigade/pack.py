@@ -6,7 +6,7 @@ import struct
 import subprocess
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 
 raw = Path(sys.argv[1])
 assets = Path('transportation-galore/mechanical-bucket-brigade/art')
@@ -19,41 +19,6 @@ def read(name):
     assert x and y and w < im.width and h < im.height, name
     return im
 
-
-def shadow(im, x, y):
-    alpha = im.getchannel('A').filter(ImageFilter.GaussianBlur(2))
-    layer = Image.new('RGBA', im.size)
-    layer.putalpha(alpha.point(lambda v: v*.41))
-    result = Image.new('RGBA', im.size)
-    result.alpha_composite(layer, (x, y))
-    result.alpha_composite(im)
-    return result
-
-
-def save(im, name):
-    im.save(assets / (name+'.png'), optimize=True)
-
-
-def sheet(images, columns):
-    w, h = images[0].size
-    output = Image.new('RGBA', (columns*w, (len(images)//columns)*h))
-    for i, image in enumerate(images):
-        output.paste(image, ((i % columns)*w, (i//columns)*h))
-    return output
-
-
-for role in ('arm', 'station', 'junction'):
-    save(sheet([shadow(read(role+'-'+d), 24, 11) for d in 'nesw'], 4), role)
-
-reach = Image.new('RGBA', (1600, 1600))
-for i in range(4):
-    draw = ImageDraw.Draw(reach)
-    for y in (32, 416):
-        draw.rounded_rectangle((770, y-30, 830, y+30), radius=8, outline='#ffcd4fe0', width=5)
-        for dash in range(y+46, min(y+340, 720), 23):
-            draw.line((800, dash, 800, dash+12), fill='#ffcd4fbb', width=4)
-    reach = reach.rotate(90)
-save(reach, 'reach')
 
 for name in ('heel', 'jib', 'knuckle', 'bail', 'bundle', 'ladle0', 'ladle1', 'ladle2', 'ladle3', 'liquid', 'glint', 'jet'):
     im = read(name)

@@ -98,6 +98,17 @@ local function setup(s,p)
   storage.launch=assert(s.find_entity('tg-mag-launch',storage.src.position))
   storage.returning=assert(s.find_entity('tg-mag-launch',storage.dst.position))
   storage.price=E.fee==162500 and 1 or 2
+  p.zoom=1
+  storage.spare=at('station',-6.5,.5,4,{address=3,target=4})
+  assert(storage.spare.insert{name=shell,count=1}==1 and storage.spare.insert{name=ore,count=7}==7)
+  storage.public=at('station',-6.5,6.5,4,{receiver=true,address=5})
+  assert(#storage.public.get_inventory(defines.inventory.chest)==8)
+  local red=defines.wire_connector_id.circuit_red
+  storage.reader=assert(s.create_entity{name='small-electric-pole',position={-3.5,-2.5},force=f})
+  storage.port=storage.reader.get_wire_connector(red,true)
+  storage.input=storage.src.get_wire_connector(red,true)
+  assert(storage.port.connect_to(storage.input))
+  assert(storage.src.insert{name=shell,count=2}==2)
 end
 local function service(s,t,a)
   if t==210 then
@@ -160,12 +171,32 @@ script.on_event(defines.events.on_tick,function(event)
   if t==2 then setup(s,p) end
   service(s,t,storage.loop)
   local a=storage
+  if t==140 then
+    local red=defines.wire_connector_id.circuit_red
+    local box=assert(s.find_entity('tg-mag-hold',a.src.position))
+    assert(box.get_item_count(ore)==50 and box.get_item_count(shell)==1)
+    assert(a.reader.get_signal({name=ore},red)==0 and a.reader.get_signal({name=shell},red)==2)
+    assert(a.port.disconnect_from(a.input) and a.src.remove_item{name=shell,count=2}==2)
+    a.wreck=assert(s.find_entity('tg-mag-hold',a.spare.position))
+    assert(a.spare.destroy{raise_destroy=true})
+  elseif t==160 then
+    assert(a.wreck.valid and a.wreck.get_item_count(ore)==7 and a.wreck.get_item_count(shell)==1)
+    assert(#s.find_entities_filtered{position={-6.5,.5},name={'tg-mag-hold','tg-mag-salvage'}}==1)
+    log('TG_PUBLIC sealed hold excluded, recovered one shell')
+  end
   if not a.begin then
     if t<180 then return end
     if not script.test_arg then
-      if t==180 then p.opened=a.src;log('TG_PANEL') end
+      if t==180 then log('TG_PANEL') end
+      if a.public.get_item_count('iron-plate')>0 and not a.moved then a.moved=true;log('TG_NATIVE') end
+      if not a.wreck.valid and not a.claimed then
+        assert(p.get_item_count(shell)==1 and p.get_item_count(ore)==7)
+        a.claimed=true;log('TG_CLAIM')
+      end
+      local live=assert(s.find_entity('tg-mag-hold',a.src.position))
+      assert(live.get_item_count(ore)==50 and live.get_item_count(shell)==1 and a.launch.energy==0)
       inspect(p)
-      if not (a['tg-mag.caught:50'] and a['tg-mag.caught:150'] and a['tg-mag.safe:150']) then return end
+      if not (a.moved and a.claimed and a['tg-mag.caught:50'] and a['tg-mag.caught:150'] and a['tg-mag.safe:150']) then return end
       a.delay=a.delay or t+90
       if t<a.delay then return end
       if not a.inspecting then

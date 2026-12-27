@@ -7,17 +7,14 @@ local function icon(role) return art..role..'-icon.png' end
 local function part(role,input,count)
   local name=prefix..role
   local place=role~='crate' and role~='steel-crate'
-  local legacy=role=='loader' or role=='collector'
   local ingredients={}
   for _,v in ipairs(input) do ingredients[#ingredients+1]={type='item',name=v[1],amount=v[2]} end
   data:extend{{type='item',name=name,icon=icon(role),icon_size=64,stack_size=100,subgroup='transport',
-    hidden=legacy or not enabled,order='z[flume]-'..role,localised_name=place and {'entity-name.'..name} or nil,
-    place_result=place and enabled and (legacy and prefix..'channel' or name) or nil}}
-  if not legacy then
-    data:extend{{type='recipe',name=name,hidden=not enabled,enabled=false,ingredients=ingredients,
-      results={{type='item',name=name,amount=count or 1}},allow_productivity=false}}
-    if role~='advanced-pump' and role~='steel-crate' then unlocks[#unlocks+1]={type='unlock-recipe',recipe=name} end
-  end
+    hidden=not enabled,order='z[flume]-'..role,localised_name=place and {'entity-name.'..name} or nil,
+    place_result=place and enabled and name or nil}}
+  data:extend{{type='recipe',name=name,hidden=not enabled,enabled=false,ingredients=ingredients,
+    results={{type='item',name=name,amount=count or 1}},allow_productivity=false}}
+  if role~='advanced-pump' and role~='steel-crate' then unlocks[#unlocks+1]={type='unlock-recipe',recipe=name} end
   if not place then return end
   local picture={sheet={filename=art..role..'-base.png',size=128,scale=.5,frames=4}}
   local body={name=name,icon=icon(role),icon_size=64,max_health=160,
@@ -35,15 +32,9 @@ local function part(role,input,count)
     body.pictures={picture=util.empty_sprite()}
   else
     body.type,body.picture,body.direction_count='container',util.empty_sprite(),4
-    -- Retain old slot capacity until the configuration migration can stage every stack.
-    body.inventory_size=legacy and 8 or 0
-    if legacy then
-      body.hidden=true
-      body.minable.result=prefix..'channel'
-      table.insert(body.flags,'no-automated-item-removal')
-    end
+    body.inventory_size=0
     body.inventory_type,body.quality_affects_inventory_size='with_bar',false
-    if legacy or not enabled then table.insert(body.flags,'no-automated-item-insertion') end
+    if not enabled then table.insert(body.flags,'no-automated-item-insertion') end
   end
   if role=='sluice' or role=='channel' or body.type=='storage-tank' then
     body.circuit_wire_max_distance,body.circuit_connector=9,{}
@@ -62,8 +53,6 @@ end
 part('channel',{{'iron-plate',1}},2)
 part('pump',{{'pipe',4},{'iron-plate',55},{'iron-gear-wheel',66},{'electronic-circuit',12}})
 part('advanced-pump',{{'tg-flume-pump',1},{'electric-engine-unit',2},{'advanced-circuit',4}})
-part('loader',{})
-part('collector',{})
 part('sluice',{{'iron-gear-wheel',2},{'electronic-circuit',2}})
 for _,role in ipairs{'entrance','exit'} do part(role,{{'tg-flume-channel',1},{'iron-plate',2}}) end
 part('crate',{{'wood',1},{'iron-plate',1}},2)

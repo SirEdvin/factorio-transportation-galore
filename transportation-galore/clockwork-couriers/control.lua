@@ -29,6 +29,7 @@ local function tick()
 end
 local function slow(event)
   traffic.slow(event.tick,build)
+  ui.refresh()
   listen()
 end
 local function maintain()
@@ -45,7 +46,7 @@ listen=function()
   local c=storage.couriers
   if not c then return end
   local f=not not (enabled and (next(c.active) or next(c.dirty) or next(c.due)))
-  local s=false
+  local s=not not next(c.views)
   if enabled then for _,bucket in ipairs(c.slow) do if next(bucket) then s=true; break end end end
   local u=not not (next(c.salvage) or enabled and next(c.alerts))
   if fast~=f then fast=f; script.on_nth_tick(1,f and tick or nil) end
@@ -130,15 +131,19 @@ build=function(e,launch,event)
     if n.role=='junction' then n.last,n.turns=3,{} end
     if n.role~='junction' and n.role~='arrow' then
       n.inv=e.get_inventory(defines.inventory.chest)
+      -- Old blueprint tags predate the native stock checkbox.
+      if type(tag)=='table' and type(tag.contents)=='boolean' then
+        e.get_or_create_control_behavior().read_contents=tag.contents
+      elseif not tag then e.get_or_create_control_behavior().read_contents=false end
       n.winder=n.role=='burner' or n.role=='electric'
       if n.role=='loader' then upgrade(n) end
       if n.winder then
         n.energy,n.fuel=0,0
         n.inv.set_filter(1,{name='tg-beetle'})
         upgrade(n)
-        c.slow[id%5+1][id]=n
       end
       net.update(n)
+      traffic.watch(n)
     end
     display.station(n)
   end
@@ -200,6 +205,7 @@ local function configure()
         if n.cause then display.alert(n,not enabled) end
       else
         traffic.plate(n)
+        if n.inv and n.cfg.contents~=nil then n.entity.get_or_create_control_behavior().read_contents=n.cfg.contents end
         if n.cfg then n.cfg=cfg.read(n,n.cfg) end
         if n.winder or n.role=='loader' then upgrade(n) end
         display.station(n)
@@ -290,15 +296,19 @@ end
 for _,event in ipairs{ev.on_player_rotated_entity,ev.on_player_flipped_entity,ev.on_entity_settings_pasted} do register(event,changed) end
 register(ev.on_gui_opened,function(event)
   local e=event.entity
-  if e and e.valid then ui.open(game.get_player(event.player_index),storage.couriers.nodes[e.unit_number]) end
+  if e and e.valid then ui.open(game.get_player(event.player_index),storage.couriers.nodes[e.unit_number]);listen() end
 end)
-register(ev.on_gui_click,function(event)
-  local n=ui.click(event)
-  if n then traffic.watch(n); listen() end
-end)
+local function edit(event)
+  local n=ui.edit(event)
+  if n then traffic.watch(n);listen() end
+end
+for _,event in ipairs{ev.on_gui_click,ev.on_gui_text_changed,ev.on_gui_confirmed,ev.on_gui_checked_state_changed,
+    ev.on_gui_selection_state_changed,ev.on_gui_elem_changed} do register(event,edit) end
 for _,event in ipairs{ev.on_gui_closed,ev.on_player_changed_force,ev.on_player_changed_surface,ev.on_player_left_game} do
   register(event,function(data)
-    if storage.couriers.views[data.player_index] then ui.close(game.get_player(data.player_index)) end
+    if storage.couriers.views[data.player_index] then
+      ui.close(game.get_player(data.player_index));listen()
+    end
   end)
 end
 for _,action in ipairs{'wind','turn','panel'} do
@@ -308,7 +318,7 @@ for _,action in ipairs{'wind','turn','panel'} do
     local e=p.selected
     if not e then return end
     local n=storage.couriers.nodes[e.unit_number]
-    if action=='panel' then ui.open(p,n,true); return end
+    if action=='panel' then ui.open(p,n);listen();return end
     if n and n.visitor then n=n.visitor end
     if not n or not n.slot then
       local pos=event.cursor_position

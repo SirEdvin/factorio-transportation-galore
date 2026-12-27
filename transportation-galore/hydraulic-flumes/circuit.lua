@@ -1,16 +1,27 @@
 local cfg=require('hydraulic-flumes.settings')
 local circuit={}
 local ids=defines.wire_connector_id
-local function signal(key) return {type='virtual',name='signal-'..key,quality='normal'} end
-local target,total,empty,loaded=signal('T'),signal('C'),signal('E'),signal('L')
+local function external(n,id)
+  local wire=n.entity.get_wire_connector(id,false)
+  if not wire or wire.real_connection_count==0 then return end
+  local port=n.ports and n.ports[id]
+  if port and wire.real_connection_count==1 and wire.real_connections[1].target.owner==port then return end
+  return wire.network_id
+end
+function circuit.networks(n)
+  return external(n,ids.circuit_red),external(n,ids.circuit_green)
+end
+function circuit.connected(n)
+  return external(n,ids.circuit_red) or external(n,ids.circuit_green)
+end
 local function read(n,s)
   return n.entity.get_signal(s,ids.circuit_red,ids.circuit_green)
 end
 function circuit.request(n)
-  return n.cfg.wired and math.max(0,read(n,target)) or n.cfg.target
+  return n.cfg.wired and circuit.connected(n) and math.max(0,read(n,n.cfg.input)) or n.cfg.target
 end
 function circuit.permits(n)
-  if not n.cfg.enabled then return true end
+  if not n.cfg.enabled or not circuit.connected(n) then return true end
   local c=n.cfg.condition
   return cfg.compare[c.op](read(n,c.signal),c.right and read(n,c.right) or c.limit)
 end
@@ -18,7 +29,7 @@ end
 -- Keep just the first five combined signals, even on a large bus.
 function circuit.filters(n)
   local c=n.cfg
-  if not c.set_filters then return c.use_filters and c.filters or nil end
+  if not c.set_filters or not circuit.connected(n) then return c.use_filters and c.filters or nil end
   local slots={}
   for _,entry in ipairs(n.entity.get_signals(ids.circuit_red,ids.circuit_green) or {}) do
     local s=entry.signal
@@ -55,9 +66,10 @@ function circuit.remove(n)
   for _,port in pairs(n.ports or {}) do if port.valid then port.destroy() end end
   n.ports=nil
 end
-local function publish(n,values)
-  for _,port in pairs(n.ports) do
-    port.get_or_create_control_behavior().get_section(1).filters=values
+local function publish(n,values,red,green)
+  for id,port in pairs(n.ports) do
+    local connected=id==ids.circuit_red and red or id==ids.circuit_green and green
+    port.get_or_create_control_behavior().get_section(1).filters=connected and values or {}
   end
 end
 
@@ -87,10 +99,20 @@ function circuit.changed(g,b)
   g.dirty=true
 end
 function circuit.flush(g)
-  if not g.dirty then return end
-  local values={{value=total,min=g.afloat},{value=empty,min=g.afloat-g.loaded},{value=loaded,min=g.loaded}}
-  for _,v in pairs(g.items) do values[#values+1]=v end
-  publish(g.pump,values)
+  if not g.items then return end
+  local n=g.pump
+  local c=n.cfg
+  local red,green=circuit.networks(n)
+  if not g.dirty and g.red==red and g.green==green and g.mapping==c then return end
+  local values={}
+  if red or green then
+    if c.read_fleet then
+      values={{value=c.total,min=g.afloat},{value=c.empty,min=g.afloat-g.loaded},{value=c.loaded,min=g.loaded}}
+    end
+    if c.read_cargo then for _,v in pairs(g.items) do values[#values+1]=v end end
+  end
+  publish(n,values,red,green)
+  g.red,g.green,g.mapping=red,green,c
   g.dirty=nil
 end
 function circuit.rebuild(g)

@@ -245,4 +245,4 @@ local function blueprint(e,plan,index)
   local tag = n and net.export(n)
   if tag then plan.set_blueprint_entity_tag(index,'tg_postal',tag) end
 end
-return {configure=configure,load=track.listen,blueprint=blueprint}
+return {configure=configure,load=function() track.listen();ui.listen() end,blueprint=blueprint}

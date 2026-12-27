@@ -1,5 +1,5 @@
 local cfg=require('mechanical-bucket-brigade.settings')
-local clearance={names={'big-electric-pole','substation','tg-brigade-arm',cfg.crane}}
+local clearance={names={'big-electric-pole','substation',cfg.crane}}
 
 -- Intersect open parameter intervals. A corner or a run along an edge is clear.
 local function clip(lo,hi,start,delta,center,half)

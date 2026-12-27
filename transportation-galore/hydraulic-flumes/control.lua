@@ -7,7 +7,6 @@ local circuit=require('hydraulic-flumes.circuit')
 local ui=require('hydraulic-flumes.gui')
 local enabled=settings.startup['tg-enable-hydraulic-flumes'].value
 local ev=defines.events
-local legacy=require('hydraulic-flumes.legacy')
 local roles={}
 roles['tg-flume-advanced-pump']='pump'
 for _,role in ipairs{'pump','channel','sluice','entrance','exit'} do roles['tg-flume-'..role]=role end
@@ -33,7 +32,7 @@ local function beat()
   for _,g in pairs(state.pumps) do
     if game.tick>=g.due then
       g.due=game.tick+g.period
-      if net.pulse(g) then traffic.step(g) end
+      if not g.report_only and net.pulse(g) then traffic.step(g) else circuit.flush(g) end
     end
   end
   listen()
@@ -80,12 +79,6 @@ local function build(event)
       e.tags=tags
     end
     return
-  end
-  if legacy.station(e) then
-    if event.source and e.type~='entity-ghost' then e.get_inventory(defines.inventory.chest).clear() end
-    e=legacy.replace(e)
-    if e.type=='entity-ghost' then return end
-    id=e.unit_number
   end
   local role=roles[e.name]
   if not role or state.nodes[id] then return end
@@ -154,15 +147,19 @@ local function configure()
   state.views,state.reflections={},{}
   state.enabled,state.grid,state.pumps=enabled,{},{}
   state.expiry={}
-  if not state.converted then
-    for _,n in pairs(state.nodes) do if n.motor and n.entity.valid then cargo.reserve(n) end end
-    legacy.upgrade(state)
-  end
   for id,n in pairs(state.nodes) do
     if n.entity.valid then
       n.force=n.entity.force
       n.entity.operable=enabled
       orient(n)
+      -- Pumps predating manual targets retain the fleet on surviving seats.
+      if n.motor and not n.cfg then
+        local count=0
+        for _,seat in ipairs(n.group.nodes) do
+          if seat.boat and (not seat.entity or seat.entity.valid) then count=count+1 end
+        end
+        n.cfg={target=count}
+      end
       n.cfg=cfg.read(n,n.cfg)
       if n.motor then cargo.reserve(n);circuit.bind(n,cargo.helper) end
       if n.motor and n.mode==nil then n.mode='water' end
@@ -212,19 +209,13 @@ local function register(event,fn,filtered)
         if role~='entrance' and role~='exit' then filters[#filters+1]={filter='ghost_name',name=name} end
       end
     end
-    if fn==build then
-      for _,name in ipairs(legacy.names) do
-        filters[#filters+1]={filter='name',name=name}
-        filters[#filters+1]={filter='ghost_name',name=name}
-      end
-    end
   end
   script.on_event(event,function(data)
     if filtered then
       local e=data.source or data.entity
       if not e.valid then return end
       local ghost=event==ev.on_built_entity and e.type=='entity-ghost' and roles[e.ghost_name]
-      if roles[e.name] or private[e.name] or ghost or fn==build and legacy.station(e) then fn(data); listen(); return end
+      if roles[e.name] or private[e.name] or ghost then fn(data); listen(); return end
     end
     if previous then previous(data) end
     if not filtered then fn(data); listen() end
@@ -270,11 +261,12 @@ register(ev.on_entity_settings_pasted,function(event)
   if not src or not dst or src.role~=dst.role then return end
   if src.motor then net.select(dst,src.mode);circuit.bind(dst,cargo.helper) end
   dst.cfg=cfg.read(dst,src.cfg)
+  if dst.motor then circuit.flush(dst.group) end
   view.section(dst)
 end)
 register(ev.on_gui_opened,ui.open)
 for _,event in ipairs{ev.on_gui_click,ev.on_gui_checked_state_changed,ev.on_gui_switch_state_changed,
-    ev.on_gui_selection_state_changed,ev.on_gui_elem_changed,ev.on_gui_text_changed} do
+    ev.on_gui_selection_state_changed,ev.on_gui_elem_changed,ev.on_gui_text_changed,ev.on_gui_confirmed} do
   register(event,ui.edit)
 end
 register(ev.on_player_changed_position,ui.moved)

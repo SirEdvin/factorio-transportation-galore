@@ -113,11 +113,11 @@ local function draft(v)
   return rows
 end
 local function editor(n,v)
-  v.route=n.route
+  v.route,v.repeat_route=n.route,n.route_enabled
   local root=v.root
   root.add{type='line'}
-  v.enabled=root.add{type='checkbox',state=n.route_enabled or false,caption=text('repeat-route'),tooltip=text('route-help')}
-  v.list=root.add{type='scroll-pane',direction='vertical'}
+  v.enabled=root.add{type='checkbox',name='repeat_route',state=n.route_enabled or false,caption=text('repeat-route'),tooltip=text('route-help')}
+  v.list=root.add{type='scroll-pane',name='stops',direction='vertical'}
   v.list.style.maximal_height=270
   render(v,n.route or {})
   local labels={}
@@ -141,14 +141,14 @@ local function route_click(v,p,button)
     if not net.live(target) or target.group~=n.group then p.print(text('invalid'));return end
     local rows=draft(v)
     rows[#rows+1]={id=target.id,role=target.role,item=target.cfg.item,amount=target.cfg.target}
-    render(v,rows);v.list.scroll_to_bottom()
+    render(v,rows);v.list.scroll_to_bottom();return true
   else
     for i,entry in ipairs(v.rows) do
       if button==entry.up or button==entry.remove then
         local rows=draft(v)
         if button==entry.remove then table.remove(rows,i)
         elseif i>1 then rows[i-1],rows[i]=rows[i],rows[i-1] end
-        render(v,rows);return
+        render(v,rows);return true
       end
     end
   end
@@ -159,11 +159,11 @@ function ui.open(p,n)
   local root=p.gui.relative.add{type='frame',name='tg_colony',caption=n.entity.localised_name,direction='vertical',
     anchor={gui=defines.relative_gui_type.container_gui,position=defines.relative_gui_position.right,name=n.entity.name}}
   local cfg=n.cfg
-  local v={art={},node=n,root=root,cfg=cfg,buttons={}}
+  local v={art={},node=n,root=root,cfg=cfg,group=n.group,buttons={}}
   storage.colony.views[p.index]=v
   overlay(p,n,v)
   local function check(k)
-    v[k]=root.add{type='checkbox',state=cfg[k],caption=text(k),tooltip=text(k..'-help')}
+    v[k]=root.add{type='checkbox',name=k,state=cfg[k],caption=text(k),tooltip=text(k..'-help')}
   end
   local function value(k,label)
     local line=root.add{type='flow'}
@@ -179,11 +179,15 @@ function ui.open(p,n)
   end
   if n.role=='trough' then root.add{type='label',caption=text('food')}
   elseif n.role~='vent' then
-    if n.role=='loader' then value('wait','wait'); check('emergency')
+    if n.role=='loader' then value('wait','wait')
     else value('target',n.role=='nest' and 'population' or 'stock') end
-    check('disabled'); check('gate')
+    check('disabled')
+    check('gate')
+    v.gate.visible=net.connected(n)
+    if n.role=='loader' then check('emergency');v.emergency.visible=v.gate.visible end
+    v.notice=root.add{type='label',name='notice',caption=''}
+    v.notice.style.single_line=false;v.notice.style.maximal_width=350
     if n.role=='nest' then editor(n,v) end
-    v.apply=root.add{type='button',style='confirm_button',caption=text('apply')}
   end
   root.add{type='label',caption=text('apron')}
   for id,edge in pairs(n.edges) do
@@ -194,35 +198,90 @@ function ui.open(p,n)
     end
   end
 end
-function ui.click(event)
+local function current(p,v)
+  local n=v.node
+  if not v.root.valid or not access(p,n) or not allowed(p,'open_gui') or p.opened~=n.entity or
+      (p.controller_type~=defines.controllers.remote and not p.can_reach_entity(n.entity)) then
+    ui.close(p);return false
+  end
+  if v.cfg~=n.cfg or v.route~=n.route or v.repeat_route~=n.route_enabled or v.group~=n.group then
+    ui.open(p,n);return false
+  end
+  return true
+end
+function ui.refresh()
+  for index,v in pairs(storage.colony.views) do
+    if current(game.get_player(index),v) and v.gate then
+      v.gate.visible=net.connected(v.node)
+      if v.emergency then v.emergency.visible=v.gate.visible end
+    end
+  end
+end
+
+local function save_route(v)
+  local n,rows=v.node,draft(v)
+  if (#rows>0 or v.enabled.state) and not plans.valid(n,rows) then
+    v.enabled.state=n.route_enabled or false
+    v.notice.caption=text('invalid')
+    return
+  end
+  n.route,n.route_enabled=#rows>0 and rows or nil,v.enabled.state
+  v.route,v.repeat_route=n.route,n.route_enabled
+  v.notice.caption=''
+  plans.check(n);net.wake(n)
+end
+local function commit(v,e)
+  local n=v.node
+  local cfg=plans.settings(n.role,n.cfg)
+  if e==v.wait or e==v.target then
+    local amount=tonumber(e.text)
+    local limit=v.wait and 3600 or n.role=='nest' and 8 or 1000000
+    if not amount or amount>limit or amount<0 or amount%1~=0 then
+      e.text=tostring(cfg.wait or cfg.target);v.notice.caption=text('limit',limit);return
+    end
+    if v.wait then cfg.wait=amount else cfg.target=amount end
+  elseif e==v.item then
+    local item=e.elem_value
+    cfg.item=type(item)=='string' and {name=item,quality='normal'} or item
+  elseif e==v.disabled or e==v.gate or e==v.emergency then
+    if e~=v.disabled and not net.connected(n) then e.state=cfg[e.name];return end
+    cfg[e.name]=e.state
+  else
+    if v.rows then
+      if e==v.enabled and not e.state then
+        -- Even a broken blueprint can stop repeating without losing unresolved rows.
+        n.route_enabled,v.repeat_route=false,false
+        plans.check(n);net.wake(n);return
+      end
+      save_route(v)
+    end
+    return
+  end
+  n.cfg=plans.settings(n.role,cfg);v.cfg=n.cfg
+  v.notice.caption=''
+  net.wake(n)
+end
+function ui.edit(event)
   local c,p=storage.colony,game.get_player(event.player_index)
   local v=c.views[p.index]
-  if not v then return end
-  local n=v.node
-  if not access(p,n) or not allowed(p,'open_gui') or p.opened~=n.entity then ui.close(p); return end
-  if v.cfg~=n.cfg or v.route~=n.route then ui.open(p,n); return end
-  if event.element==v.apply then
-    local field=v.wait or v.target
-    local amount=tonumber(field.text)
-    local limit=v.wait and 3600 or n.role=='nest' and 8 or 1000000
-    if not amount or amount>limit or amount<0 then p.print(text('limit',limit)); return end
-    if v.rows then
-      local rows=draft(v)
-      if (#rows>0 or v.enabled.state) and not plans.valid(n,rows) then
-        if v.enabled.state or not n.route_enabled or plans.valid(n,n.route) then p.print(text('invalid'));return end
-        -- Keep the original rows, including any pending blueprint links.
-        rows=n.route or {}
-      end
-      n.route_enabled,n.route=v.enabled.state,#rows>0 and rows or nil
-      plans.check(n)
-    end
-    local item=v.item and v.item.elem_value
-    if type(item)=='string' then item={name=item,quality='normal'} end
-    n.cfg=plans.settings(n.role,{target=amount,wait=amount,gate=v.gate.state,disabled=v.disabled.state,
-      emergency=v.emergency and v.emergency.state,item=item})
-    net.wake(n); ui.open(p,n); return
+  if not v or not current(p,v) then return end
+  local n,e,ev=v.node,event.element,defines.events
+  if not e or not e.valid or not e.enabled then return end
+  local parent=e.parent
+  while parent and parent~=v.root do parent=parent.parent end
+  if not parent then return end
+  if not allowed(p,'paste_entity_settings') or not allowed(p,'gui_click') then ui.close(p);return end
+  if event.name==ev.on_gui_text_changed then
+    v.editing=e;v.notice.caption=text('pending');return
   end
-  if v.rows then route_click(v,p,event.element) end
+  if v.editing and (e~=v.editing or event.name==ev.on_gui_confirmed) then
+    commit(v,v.editing);v.editing=nil
+  end
+  if event.name==ev.on_gui_checked_state_changed or event.name==ev.on_gui_elem_changed then
+    commit(v,e);return
+  end
+  if event.name~=ev.on_gui_click then return end
+  if v.rows and route_click(v,p,e) then save_route(v);return end
   for _,entry in ipairs(v.buttons) do
     if event.element==entry.button and n.edges[entry.id]==entry.edge and access(p,c.nodes[entry.id]) then
       net.retry(entry.edge); ui.open(p,n); return

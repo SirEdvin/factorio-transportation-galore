@@ -7,12 +7,9 @@ local function clear(object)
   if object and object.valid then object.destroy() end
 end
 
-local icon = {type = 'item', name = 'tg-brigade-arm'}
+local icon = {type = 'item', name = cfg.crane}
 local function warn(e)
-  if e.valid then
-    local n=storage.brigade.nodes[e.unit_number]
-    e.force.add_custom_alert(e,icon,{n and n.obstruction and 'tg-brigade.obstructed' or 'tg-brigade.conflict'},true)
-  end
+  if e.valid then e.force.add_custom_alert(e,icon,{'tg-brigade.obstructed'},true) end
 end
 
 local function renew()
@@ -21,7 +18,6 @@ end
 
 local function alert(node, active)
   local alerts, e = storage.brigade.conflicts, node.entity
-  if not alerts then return end -- Legacy labels are converted together on the first update.
   if active and not alerts[node.id] then
     if not next(alerts) then script.on_nth_tick(120, renew) end
     alerts[node.id] = e
@@ -33,23 +29,9 @@ local function alert(node, active)
   end
 end
 
-function display.init()
-  local b = storage.brigade
-  if b.conflicts then return end
-  b.conflicts = {}
-  for _, n in pairs(b.nodes) do
-    if n.conflict and n.entity.valid then display.ports(n, b.enabled) end
-  end
-end
-
 function display.load()
   local b = storage.brigade
-  if b and not b.conflicts then
-    script.on_nth_tick(7, function()
-      script.on_nth_tick(7, nil)
-      display.init()
-    end)
-  elseif b and next(b.conflicts) then
+  if b and b.conflicts and next(b.conflicts) then
     script.on_nth_tick(120, renew)
   end
 end
@@ -59,21 +41,15 @@ function display.remove(node)
   display.stop(node)
   for _,o in pairs(node.parts or {}) do clear(o) end
   node.parts = nil
-  clear(node.clip)
   clear(node.label)
   for _, marker in pairs(node.markers) do clear(marker) end
   node.markers = {}
 end
 
-local function distance(a, b)
-  local p, q = a.entity.position, b.entity.position
-  return math.abs(q.x-p.x) + math.abs(q.y-p.y)
-end
-
 local function frame(n, now)
   local pair = n.pair
   if not pair or not n.entity.valid then return end
-  local beat = pair.beat or 40
+  local beat = pair.beat
   local t = math.min(40,math.max(0,40*(now-pair.finish+beat)/beat))
   if pair.direct then
     local pour = not pair.direct.pick and pair.direct.fluid
@@ -115,8 +91,8 @@ function display.pose(n)
 end
 
 function display.status(n,key)
-  if n.conflict or n.obstruction or not n.entity.valid then return end
-  local state = key or n.mode
+  if n.obstruction or not n.entity.valid then return end
+  local state = key or 'crane'
   if n.state == state then return end
   n.state = state
   n.entity.custom_status = {label={'tg-brigade.'..state},diode=key and defines.entity_status_diode.yellow
@@ -155,16 +131,12 @@ function display.guide(n,settings,player,list,reach)
     if reach then list[#list+1]=rendering.draw_circle{surface=n.entity.surface,target=n.entity,
       color={.53,.81,1,.75},width=3,radius=12,filled=false,players={player}} end
   end
-  if settings.version then
-    for _,key in ipairs(cfg.roles) do
-      for _,p in ipairs(settings[key]) do
-        local q=cfg.tile(n,p)
-        cue(n,q,key=='take',list,player,clearance.blocker(n.entity,q))
-      end
+  for _,key in ipairs(cfg.roles) do
+    for _,p in ipairs(settings[key]) do
+      local q=cfg.tile(n,p)
+      cue(n,q,key=='take',list,player,clearance.blocker(n.entity,q))
     end
   end
-  if settings.pick then cue(n,cfg.tile(n,settings.pick),true,list,player) end
-  if settings.drop then cue(n,cfg.tile(n,settings.drop),false,list,player) end
 end
 
 function display.ports(node, enabled)
@@ -172,30 +144,17 @@ function display.ports(node, enabled)
   clear(node.label)
   for _, marker in pairs(node.markers) do clear(marker) end
   node.markers = {}
-  local state = not enabled and 'disabled' or node.obstruction and 'obstructed' or node.conflict and 'conflict' or node.mode
+  local state = not enabled and 'disabled' or node.obstruction and 'obstructed' or 'crane'
   node.state = state
   local label = enabled and node.obstruction or {'tg-brigade.' .. state}
-  e.custom_status = {label = label, diode = (node.conflict or node.obstruction) and defines.entity_status_diode.red
+  e.custom_status = {label = label, diode = node.obstruction and defines.entity_status_diode.red
     or enabled and defines.entity_status_diode.green or defines.entity_status_diode.yellow}
-  if state == 'conflict' or state=='obstructed' then
+  if state=='obstructed' then
     node.label = rendering.draw_sprite{sprite='utility/warning_icon',surface=e.surface,
       target={entity=e,offset={0,.81}},x_scale=.32,y_scale=.32,only_in_alt_mode=true,render_layer='entity-info-icon'}
-  elseif node.mode ~= 'arm' and node.mode~='crane' then
-    local input=node.mode=='load' or node.mode=='merge'
-    local p=cfg.tile(node,{f=input and -1 or 1,r=0})
-    cue(node,p,input,node.markers)
   end
   display.guide(node,node.cfg,nil,node.markers)
-  alert(node, state == 'conflict' or state=='obstructed')
-  for d, peer in pairs(node.outputs) do
-    if peer.entity.valid then
-      local p, q = e.position, peer.entity.position
-      local span = distance(node, peer)
-      node.markers[#node.markers+1] = rendering.draw_line{surface = e.surface, width = 3, color = {0.35, 0.93, 0.79},
-        from = {p.x + (q.x-p.x)/span, p.y + (q.y-p.y)/span}, only_in_alt_mode = true,
-        to = {q.x - (q.x-p.x)/span, q.y - (q.y-p.y)/span}, draw_on_ground = true}
-    end
-  end
+  alert(node, state=='obstructed')
 end
 
 function display.sound(name, a, b)

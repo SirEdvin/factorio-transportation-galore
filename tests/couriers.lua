@@ -52,9 +52,13 @@ local function setup()
   put('tg-beetle-arrow',4,-1,8)
   -- The receiver's optional output is also our observer for spring and occupancy.
   local ghost=assert(game.surfaces[1].create_entity{name='entity-ghost',inner_name='tg-beetle-unloader',
-    force='player',position={4.5,2.5},direction=12,tags={tg_courier={occupied=true,cargo=true,spring=true,fleet=true}}})
+    force='player',position={4.5,2.5},direction=12,tags={tg_courier={contents=true,occupied=true,cargo=true,spring=true,fleet=true}}})
   local _,dst=ghost.revive{raise_revive=true}
   storage.dst=assert(dst)
+  local probe=put('constant-combinator',6,2,0)
+  local red=defines.wire_connector_id.circuit_red
+  assert(probe.get_wire_connector(red,true).connect_to(dst.get_wire_connector(red,true)))
+  storage.probe=probe
   assert(storage.src.insert{name=iron,count=12}==12)
   storage.block=storage.dst.insert{name=copper,count=1000}
   assert(storage.block==800)
@@ -82,6 +86,7 @@ script.on_event(defines.events.on_tick,function(event)
     assert(b.valid and not b.operable and not b.prototype.allow_passengers)
     storage.b=b
     storage.box=assert(s.find_entity('tg-beetle-basket',b.position))
+    assert(not storage.box.operable)
   end
   if not storage.b then return end
   local b,src,dst=storage.b,storage.src,storage.dst
@@ -122,15 +127,20 @@ script.on_event(defines.events.on_tick,function(event)
   if t==745 then assert(x==4.5 and y==2.5 and m==12 and block==800); log('TG_FULL '..t) end
   if t==750 then
     local f=game.forces.player
+    assert(not s.find_entity('tg-beetle-output',dst.position))
     f.technologies.electronics.researched=true
     assert(f.recipes['tg-beetle-electric'].enabled)
     f.technologies['circuit-network'].researched=true
   end
   if t==780 then
     local function signal(letter)
-      return dst.get_signal({type='virtual',name='signal-'..letter},defines.wire_connector_id.circuit_red)
+      return storage.probe.get_signal({type='virtual',name='signal-'..letter},defines.wire_connector_id.circuit_red)
     end
     assert(signal('O')==1 and signal('S')==305 and signal('Q')==1 and signal('T')==1,'full dock readout')
+    local red=defines.wire_connector_id.circuit_red
+    assert(storage.probe.get_signal({type='item',name=copper},red)==800)
+    assert(storage.probe.get_signal({type='item',name=iron},red)==12)
+    dst.get_or_create_control_behavior().read_contents=false
     log('TG_WAIT '..t..' spring='..signal('S')..' waiting='..signal('Q'))
     if not cold and not game.is_multiplayer() then game.connected_players[1].opened=dst end
   end
@@ -140,7 +150,14 @@ script.on_event(defines.events.on_tick,function(event)
     game.take_screenshot{player=player,path='panel.png',show_gui=true,force_render=true}
   end
   if t==800 and not cold and not game.is_multiplayer() then game.connected_players[1].opened=nil end
+  if t==805 then
+    local red=defines.wire_connector_id.circuit_red
+    assert(storage.probe.get_signal({type='item',name=copper},red)==0)
+    assert(storage.probe.get_signal({type='item',name=iron},red)==12)
+    storage.probe.destroy()
+  end
   if t==835 then
+    assert(not s.find_entity('tg-beetle-output',dst.position))
     assert(x==4.5 and y==2.5 and m==12 and block==800 and z==0)
     assert(dst.remove_item{name=copper,count=100}==100)
     log('TG_OPEN '..t)

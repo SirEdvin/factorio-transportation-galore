@@ -1,7 +1,7 @@
 local scene=require('biter-scene')
 scene.prepare()
 local ammo,iron,feed=scene.ammo,scene.iron,scene.feed
-local function active(panel) return panel.children[6].state end
+local function active(panel) return panel.repeat_route.state end
 script.on_event(defines.events.on_tick,function(e)
   local t=e.tick
   local p=game.connected_players[1]
@@ -16,20 +16,23 @@ script.on_event(defines.events.on_tick,function(e)
   local n=storage.n
   local panel=p.gui.relative.tg_colony
   if panel and not storage.panel then
-    p.print('Enable Repeat these stops and click Apply. Keep the nest open.')
+    p.print('Enable Repeat these stops. Keep the nest open.')
     storage.panel=panel;log('TG_PANEL');return
   end
-  if panel and not storage.panel.valid then
-    storage.panel=panel
-    log('TG_APPLIED '..t..' '..tostring(active(panel)))
+  local first=panel and panel.stops.children[1].children[2].elem_value
+  if type(first)=='table' then first=first.name end
+  if panel and (not storage.stage and active(panel) or
+      storage.stage==1 and storage.pick and not storage.edit and first==iron or
+      storage.stage==2 and storage.pick and not storage.disabled and not active(panel)) then
+    log('TG_EDIT '..t..' '..tostring(active(panel)))
     if not storage.stage then
       assert(active(panel));storage.stage=1
       scene.stock(n[3],ammo,36);scene.stock(n[3],iron,40);scene.hatch(n[1],1)
     elseif storage.stage==1 then
-      assert(active(panel) and storage.pick and panel.children[7].children[1].children[2].elem_value==iron)
+      assert(active(panel) and storage.pick and first==iron)
       storage.edit=true
     else
-      assert(not active(panel) and storage.pick and #panel.children[7].children==6)
+      assert(not active(panel) and storage.pick and #panel.stops.children==6)
       assert(n[6].to_be_deconstructed());n[6].cancel_deconstruction('player')
       storage.disabled=true
     end
@@ -40,7 +43,7 @@ script.on_event(defines.events.on_tick,function(e)
     assert(scene.bags(iron)==20)
     -- Make the saved route incomplete until the player turns off repeat.
     if storage.stage==2 then assert(n[6].order_deconstruction('player')) end
-    p.print(storage.stage==1 and 'Loaded. Move the plate pickup up once and click Apply.' or 'Loaded again. Disable Repeat these stops and click Apply.')
+    p.print(storage.stage==1 and 'Loaded. Move the plate pickup up once.' or 'Loaded again. Disable Repeat these stops.')
     game.take_screenshot{surface=p.surface,position={-2,0},resolution={992,448},zoom=1,
       path='loaded-'..storage.stage..'.png',show_gui=false,force_render=true,hide_clouds=true}
     storage.pick=t;log('TG_LOADED'..storage.stage..' '..t..' '..serpent.line(u.custom_status.label))

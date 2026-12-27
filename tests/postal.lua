@@ -46,7 +46,7 @@ local function setup(s,y,host)
   end
   for x=-43,45,2 do make('straight-rail',x,1) end
   line.opposite = make('tg-postal-station',1,-2,8,{mode='receive',address='Wall',high=false})
-  line.sender = make('tg-postal-station',-5,4,0,{mode='send',address='Wall',high=false})
+  line.sender = make('tg-postal-station',-5,4,0,{mode='send',address='Wall',high=false,green=true})
   line.receiver = make('tg-postal-station',5,4,0,{mode='receive',address='Wall',high=false,filter=mail})
   local car = make(host,-13,1)
   line.car, line.other = car,make('cargo-wagon',-20,1)
@@ -66,6 +66,33 @@ local function setup(s,y,host)
   assert(slot.set_stack{name=mail,count=8,ammo=3})
   assert(line.receiver.insert{name='copper-plate',count=1}==1)
   return line
+end
+
+local function gate(line,t)
+  local e = line.sender
+  local function check(connected,allowed) remote.call('tg-postal-test','gate',e,connected,allowed) end
+  local red = defines.wire_connector_id.circuit_red
+  if t==2 then
+    check(false,true)
+    storage.bus=assert(e.surface.create_entity{name='constant-combinator',position={-8.5,4.5},force=e.force})
+    storage.signals=storage.bus.get_or_create_control_behavior().get_section(1)
+    storage.port=e.get_wire_connector(red,true)
+    storage.output=storage.bus.get_wire_connector(red,true)
+    assert(storage.port.connect_to(storage.output))
+  elseif t==8 then
+    check(true,false)
+    storage.signals.set_slot(1,{value={type='virtual',name='signal-green',quality='normal'},min=1})
+  elseif t==14 then
+    check(true,true)
+    storage.signals.set_slot(2,{value={type='virtual',name='signal-red',quality='normal'},min=1})
+  elseif t==20 then
+    check(true,false)
+    assert(storage.port.disconnect_from(storage.output));storage.signals.filters={}
+  elseif t==26 then check(false,true);assert(storage.port.connect_to(storage.output))
+  elseif t==32 then
+    check(true,false);assert(storage.port.disconnect_from(storage.output))
+    log('TG_GATE green, red veto, manual fallback, silent reconnect')
+  end
 end
 
 local function drive(line,t)
@@ -194,9 +221,56 @@ local function fast_pass(line,t)
   tr.speed=forward*speed
 end
 
+-- Native sorting combines partly used magazines. Count rounds, not stacks.
+local function rounds(inv)
+  local count=0
+  for i=1,#inv do
+    local stack=inv[i]
+    if stack.valid_for_read and stack.name==mail then
+      count=count+(stack.count-1)*stack.prototype.magazine_size+stack.ammo
+    end
+  end
+  return count
+end
+
+-- Graphical load of the warm tg.zip, with the player package and no setup hook.
+-- Each stopped vehicle retains its actual, already-addressed mail.
+local function inspect(p)
+  if not p then return end
+  if not storage.inspect then
+    storage.inspect=1;p.zoom=1
+    storage.bag=p.character.get_main_inventory()
+    storage.initial=rounds(storage.bag)
+    storage.payload=7*prototypes.item[mail].magazine_size+3
+    for _,line in ipairs(storage.lines) do line.car.train.speed=0 end
+    storage.fast.car.train.speed=0
+    assert(p.teleport({-5,7}))
+    log('TG_INSPECT post');return
+  end
+  local line=storage.lines[storage.inspect]
+  if not line then return end
+  if not storage.vehicle then
+    if storage.lines[1].sender.get_item_count('iron-plate')==0 or p.opened then return end
+    local pos=line.car.position
+    assert(p.teleport({pos.x,pos.y+4},line.car.surface))
+    storage.vehicle=true;log('TG_INSPECT '..line.car.type)
+  end
+  local received=rounds(storage.bag)-storage.initial
+  local expected=storage.payload*storage.inspect
+  if line.rack.valid then
+    assert(line.rack.get_item_count()==line.rack.get_item_count(mail))
+    assert(rounds(line.rack)+received==expected,serpent.line{rounds(line.rack),received,expected})
+  else
+    assert(received==expected and storage.bag.get_item_count('tg-postal-rack-kit')==2*storage.inspect)
+    storage.inspect=storage.inspect+1;storage.vehicle=nil
+    if not storage.lines[storage.inspect] then log('TG_INSPECT_DONE '..received..' rounds, 6 kits');storage.done=true end
+  end
+end
+
 script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
   if t<2 or storage.done then return end
+  if cold and not script.test_arg and not game.is_multiplayer() then return inspect(game.connected_players[1]) end
   if t==2 then
     local force=game.forces.player
     force.technologies['tg-railway-postal-service'].researched=true
@@ -212,6 +286,7 @@ script.on_event(defines.events.on_tick,function(event)
     role(storage.lines[1].sender,'send','send')
     role(storage.lines[1].receiver,'receive','receive')
   end
+  if t<=32 then gate(storage.lines[1],t) end
   fast_pass(storage.fast,t)
   for _,line in ipairs(storage.lines) do drive(line,t) end
   if t==260 and game.is_multiplayer() then storage.saved=true; game.server_save('tg'); log('TG_SAVED') end

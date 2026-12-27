@@ -30,6 +30,7 @@ local function unplug(n,key)
 end
 function io.clear(n)
   storage.quantum.pulses[n.id]=nil
+  n.pulse_port=nil
   unplug(n,'red'); unplug(n,'green')
 end
 function io.quiet(n)
@@ -39,17 +40,24 @@ function io.quiet(n)
   if behavior.read_empty_slots then behavior.read_empty_slots=false end
 end
 
-local function connected(n,key,id)
+local function external(n,key,id)
   local connector=n.entity.get_wire_connector(id,false)
+  if not connector or connector.real_connection_count==0 then return end
+  local port=n[key]
+  if port and connector.real_connection_count==1 and connector.real_connections[1].target.owner==port.entity then return end
+  return connector
+end
+function io.wired(n)
+  return external(n,'red',wire.circuit_red)~=nil or external(n,'green',wire.circuit_green)~=nil
+end
+local function connected(n,key,id)
+  local connector=external(n,key,id)
   local port=n[key]
   if port and (not port.entity.valid or not port.connector.valid or not connector
       or not connector.is_connected_to(port.connector,defines.wire_origin.script)) then
     unplug(n,key); port=nil
   end
-  if not connector or connector.real_connection_count<=(port and 1 or 0) then
-    if port then unplug(n,key) end
-    return
-  end
+  if not connector then return end
   if not port then
     local h=helper(n,'tg-quantum-port')
     local output=h.get_wire_connector(id,true)
@@ -84,7 +92,8 @@ local function clear_pulse()
   local pending=storage.quantum.pulses
   for id,n in pairs(pending) do
     if game.tick>n.pulse then
-      local port=n[n.cfg.flip and 'green' or 'red']
+      local port=n.pulse_port or n[n.cfg.flip and 'green' or 'red']
+      n.pulse_port=nil
       if port and port.entity.valid then
         local values=port.values
         port.section.clear_slot(#values)
@@ -118,7 +127,7 @@ function io.report(n,peer,status)
     if c.contents then contents(values,n.inv) end
     if status=='success' then
       signal('S',1) -- last slot; retire independently of the next observation
-      n.pulse=game.tick
+      n.pulse,n.pulse_port=game.tick,port
       storage.quantum.pulses[n.id]=n
       io.load()
     end

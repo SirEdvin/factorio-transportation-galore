@@ -1,4 +1,4 @@
--- Save a paid stroke and a loaded crate on the released ZIP, before either drops.
+-- The release has no explicit crane. Add one on each upgraded copy before saving a paid stroke.
 local scene=require('brigade-scene')
 local place=require('flume-scene')
 local check=require('profile')
@@ -10,9 +10,6 @@ local brigade=settings.startup['tg-enable-mechanical-bucket-brigade'].value
 local function setup(s)
   local f=game.forces.player
   for _,id in ipairs{'tg-hydraulic-flumes','tg-mechanical-bucket-brigade'} do f.technologies[id].researched=true end
-  local a=scene.crane(0,20,{f=-5.5,r=.5},{f=5.5,r=.5})
-  a.src=scene.make('steel-chest',-5.5,20.5);a.dst=scene.make('steel-chest',5.5,20.5)
-  assert(a.src.insert{name=iron,count=30}==30 and not a.drive.electric_network_id);storage.a=a
   scene.make('electric-energy-interface',-5,5);scene.make('substation',1,5)
   storage.src=scene.make('steel-chest',.5,-.5);storage.dst=scene.make('steel-chest',5.5,-.5)
   assert(storage.src.insert{name='coal',count=1}==1 and storage.src.insert{name=ore,count=78}==78)
@@ -35,6 +32,11 @@ local function setup(s)
   assert(c.get_wire_connector(red,true).connect_to(storage.take.get_wire_connector(red,true)))
   assert(storage.take.get_wire_connector(green,true).connect_to(storage.p.get_wire_connector(green,true)))
 end
+local function add_crane()
+  local a=scene.linked(0,20,{{f=-5.5,r=.5}},{{f=5.5,r=.5}})
+  a.src=scene.make('steel-chest',-5.5,20.5);a.dst=scene.make('steel-chest',5.5,20.5)
+  assert(a.src.insert{name=iron,count=30}==30 and not a.drive.electric_network_id);storage.a=a
+end
 local function save(stage)
   storage.stage=stage;storage.tick=game.tick
   game.server_save('tg');log('TG_SAVED '..stage..' '..game.tick)
@@ -51,10 +53,8 @@ script.on_event(defines.events.on_tick,function(event)
   local b=assert(boats[1]);assert(#boats==1 and storage.r.get_item_count(crate)==1 and b.get_item_count(crate)==1)
   assert(storage.src.get_item_count(ore)+b.get_item_count(ore)+storage.dst.get_item_count(ore)==78)
   assert(storage.src.get_item_count('coal')==1 and storage.right.get_fluid_segment_fluid(1).amount==41)
-  assert(a.src.get_item_count(iron)+a.bucket.get_item_count(iron)+a.dst.get_item_count(iron)==30)
   if not loaded then
-    assert(a.bucket.get_item_count(iron)==30 and a.drive.energy==0 and b.get_item_count(ore)==48,
-      serpent.line{a.bucket.get_item_count(iron),a.drive.energy,b.get_item_count(ore),b.position,storage.take.get_signal(signal,red)})
+    assert(not prototypes.entity['tg-brigade-crane'] and b.get_item_count(ore)==48)
     assert(not storage.left.get_fluid_segment_fluid(1))
     storage.boat,storage.pos=b,b.position;save('old');return
   end
@@ -66,8 +66,9 @@ script.on_event(defines.events.on_tick,function(event)
     assert(inlet.get_fluid_segment_id(1)==storage.right.get_fluid_segment_id(1))
     assert(storage.p.get_fluid_segment_id(1)~=inlet.get_fluid_segment_id(1))
     assert(game.forces.player.recipes['tg-flume-pump'].enabled==flumes)
-    assert(game.forces.player.recipes['tg-brigade-arm'].enabled==brigade)
-    if loaded=='old' then
+    assert(game.forces.player.recipes['tg-brigade-crane'].enabled==brigade)
+    if loaded=='old' then add_crane();a=storage.a end
+    if loaded=='paid' then
       assert(a.dst.destroy());a.dst=scene.make('steel-chest',5.5,20.5)
       storage.signals.set_slot(1,{value=signal,min=1})
     end
@@ -76,6 +77,16 @@ script.on_event(defines.events.on_tick,function(event)
   if not flumes then
     assert(b.position.x==storage.pos.x and b.position.y==storage.pos.y)
     assert(b.get_item_count(ore)==(loaded=='split' and 28 or 48))
+  end
+  assert(a.src.get_item_count(iron)+a.bucket.get_item_count(iron)+a.dst.get_item_count(iron)==30)
+  if loaded=='old' then
+    assert(brigade and b.get_item_count(ore)==48 and not storage.left.get_fluid_segment_fluid(1))
+    if elapsed==80 then
+      assert(a.bucket.get_item_count(iron)==30 and a.drive.energy==0)
+      assert(storage.p.custom_status.label[1]==(flumes and 'tg-flume.wrong' or 'tg-flume.off'))
+      storage.pos=b.position;save('paid')
+    end
+    return
   end
   if not brigade then assert(a.bucket.get_item_count(iron)==30 and a.drive.energy==0) end
   -- First migrate with both methods on. Save again after only two ore fit.
@@ -108,7 +119,7 @@ script.on_event(defines.events.on_tick,function(event)
     end
     return
   end
-  if loaded=='old' then
+  if loaded=='paid' then
     if elapsed==50 then
       assert(a.dst.get_item_count()==0 and a.bucket.get_item_count(iron)==30)
       assert(storage.p.custom_status.label[1]==(flumes and 'tg-flume.wrong' or 'tg-flume.off'))

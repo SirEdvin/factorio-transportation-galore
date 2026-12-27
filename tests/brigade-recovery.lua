@@ -28,8 +28,8 @@ local function save(stage)
   storage.stage=stage;game.server_save('tg');log('TG_SAVED '..stage)
 end
 local function pair(y,fluid)
-  local n=crane(0,y,{f=-5.5,r=.5})
-  n.peer=crane(6,y,nil,{f=5.5,r=.5})
+  local n=crane(0,y,{f=-5.5,r=.5},{f=6,r=0,peer=true})
+  n.peer=crane(6,y,{f=-6,r=0,peer=true},{f=5.5,r=.5})
   n.src=make('storage-tank',-5.5,y+.5);n.dst=make('storage-tank',11.5,y+.5)
   local batch=scene.steam(50,421.25)
   if fluid then batch.name=fluid end

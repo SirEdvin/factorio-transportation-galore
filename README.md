@@ -2,16 +2,17 @@
 
 A Factorio 2.1 mod exploring new ways to move items, fluids and players.
 
-Install **0.1.3** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
+The controls and 4×4 arms described here are **unreleased**. For the last
+published layout, install **0.1.3** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
 or put [transportation-galore_0.1.3.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.1.3/transportation-galore_0.1.3.zip)
 in your `mods` folder without extracting it.
 
 **Before upgrading**, back up your save and matching mods. Open a copy first.
 Each circulating pump now needs one unit of fluid per second, even with no
 crates. Check [pump supplies and nearby storage](#upgrading-from-012) before
-restarting. [Legacy brigade layouts](#upgrading-an-automatic-line) keep their
-automatic links, but new arms need explicit targets. To roll back, restore
-the original save **and** its mods together.
+restarting. **Drain and dismantle [old brigade layouts](#upgrading-an-automatic-line)
+and [flume stations](#before-upgrading-a-flume-loop) before installing the update.**
+To roll back, restore the original save **and** its mods together.
 
 See [route costs and measured delivery rates](docs/transport-balance.md) for
 the complete builds, matched robot and belt comparisons, and save checks.
@@ -19,7 +20,7 @@ the complete builds, matched robot and belt comparisons, and save checks.
 ## Mechanical bucket brigade
 
 Research **Mechanical bucket brigade** with red and green science. Craft a
-**Brigade arm**, put its 2×2 base on a powered grid and connect it to ordinary
+**Brigade arm**, put its 4×4 base on a powered grid and connect it to ordinary
 storage or machines. New arms start disconnected. They reach building tiles
 within **6 tiles** and other arm centers within **12**, including diagonals.
 Only the feet need ground. Swing over belts, pipes, ground rails or water.
@@ -28,8 +29,8 @@ Only the feet need ground. Swing over belts, pipes, ground rails or water.
 
 Click the arm with an empty cursor. Choose **Add pickup** (circle), click
 one or more targets in the world and press **Esc**. Repeat with **Add delivery**
-(square). Click a target again to deselect it. **Apply** saves the whole edit;
-**Cancel** discards it. A delivery to another arm appears as a pickup there,
+(square). Click a target again to deselect it. Each click takes effect immediately.
+**Esc** returns to the same window. A delivery to another arm appears as a pickup there,
 not a return route. Remove it from either end. A ghost or missing endpoint
 holds its place until rebuilt or removed from the list with the trash button.
 
@@ -40,7 +41,6 @@ Bar the last chest, then put 30 iron plates in the first. The second arm
 will hold the plates until you open a slot. The first arm only needs an
 available, compatible neighbor, not a complete route.
 
-[Watch the diagonal relay deliver the 30 plates](docs/brigade-relay.gif)
 
 Hold a building to see nearby working radii. Select an arm to see both ranges.
 A big electric pole, substation or third arm crossing a span raises an alert;
@@ -70,7 +70,8 @@ recovery. Pipes, ambiguous ports and buildings marked for removal don't count.
 A direct pickup or delivery costs 10 kJ. That's 20 kJ for a one-arm trip,
 plus 20 kJ for each peer handoff. A full input costs nothing while waiting;
 a paid swing can't be refunded. Any remainder stays in the bucket. A shared
-line can carry items and fluids in turn, but stations handle **items only**.
+line can carry items and fluids in turn. Use a chest for items and a tank
+for liquids. The suspended bucket isn't a public inventory.
 If you remove a loaded arm, hover over a compatible storage tank within six
 tiles of the marked spill and press **Ctrl+Shift+U**. Make room and repeat
 if necessary. Recovery works without power, even with the method disabled.
@@ -78,103 +79,66 @@ if necessary. Recovery works without power, even with the method disabled.
 ### Sort a mixed chest
 
 Pick up from one chest of iron and copper plates. Select both a gear assembler
-and a cable assembler for delivery. If the gear input fills, the arm skips
-iron and takes copper. Pickups and deliveries take turns independently after
+and a cable assembler for delivery. If an inserter would stop feeding the gear
+assembler, the arm skips iron and takes copper instead. One wanted delivery
+can move all 30 plates. If another arm gets there first, the paid swing
+finishes with its load and keeps its turn. Pickups and deliveries take turns independently after
 successful transfers. A partly emptied bucket finishes before the next pickup.
 
 **Use filters** applies one allowlist or denylist to all incoming cargo, not
 to deliveries already in hand. For a wired sorter, connect a constant
 combinator and turn on **Set filters**. Send copper plate = 1 to accept only
 copper. Red and green add together; only positive item and fluid totals count.
-No positive signal means no pickup. Turn it off to restore the manual list.
+No positive signal means no pickup. Turn **Set filters** off to restore the
+manual list. Disconnecting the last wire also restores the manual list and
+suspends the gate. Reconnect to use the saved controls with the new signals.
 Independently, set **Enable/disable** to **A > 0** and send virtual A = 1 to
 run. Remove A to pause after the paid stroke. Neither option sets bucket size.
 
 ### Upgrading an automatic line
 
-Back up the save first. Legacy arms, stations and junctions are no longer
-craftable. Existing machines, old plans and spare stock retain their roles;
-robots still need the old items. A legacy arm uses the old single-target grid
-and automatic 6/12-tile links, with the closer pedestal taking precedence.
-New arms do not join those links. Use a public chest to bridge the two systems.
+Before installing the update, keep a backup of the map and its matching mod
+ZIP. Stop feeding each old line, let the buckets empty, reclaim any stranded
+liquid and empty the stations. Dismantle the affected machines while the old
+version is still installed. Old automatic arms, stations, junctions and spare
+parts disappear. Their contents and blueprint entries won't be converted.
+Allow room for a 4×4 base even where a smaller arm used to fit.
 
-[Watch the legacy line relay plates and pour water](docs/brigade.gif)
+Load a copy first. Keep your research, but rebuild the route with ordinary
+chests and **Brigade arms**. Connect each delivery explicitly: even perfectly
+aligned arms don't join by themselves. To split a line, give one arm two
+deliveries and set filters on the receivers. To merge, give one arm two
+pickups. The arm alternates between ready inputs. Save a new blueprint; it
+copies connections, settings and included wires, never cargo or power.
+If something is missing, restore the untouched backup with its original ZIP.
+Don't downgrade a map you've already saved with the update.
 
-Click a junction in Split mode. Put iron plates in **Left** and water in
-**Right**, then **Apply**. Sides follow the fork. Each row accepts up to eight
-item or fluid names at any quality. An empty row accepts **everything**.
-Matching open exits take turns. If neither can take the load, it waits rather
-than using a wrong exit. Editing a filter or closing a circuit gate affects
-the next booking. A load that spoils during the swing must still match the
-original filter at contact. Blueprints rotate and mirror targets and filters;
-settings paste copies configuration, not cargo or power.
-
-#### Legacy right-angle crossing
-
-Use these centers relative to your first station.
-Point **all five forks east**, even the one at the end. Rotate with **R**.
-Hover over the last station while it's empty and press **Ctrl+B** to change
-it to Unload. **Alt** shows the modes and connected spans.
-
-```text
-(0,0) Load →   (12,0) Arm →   (24,0) Split →
-                                     ↓ right branch
-                              (24,12) Arm →   (36,12) Unload →
-```
-
-Feed the first chest with an inserter. Try 60 iron plates. The first 30 go
-over the crossing, turn right at the junction, then turn east at the arm.
-Take plates out of the last chest with another inserter. To see backpressure,
-fill the output chest with copper first. The last two buckets wait with 30
-plates each; make room and both loads arrive without touching the arms.
-
-* A station loads forward or unloads from behind. A bucket takes the first
-  available stack, up to 30 compatible items and never above the item's stack
-  size. Partial loads depart too. The chest is accessible; the bucket isn't.
-* An ordinary arm sends forward and takes **one** rear or side input. If two
-  outputs feed it, an alert appears and both wait. **Alt** marks the arm with
-  a warning triangle. Hover for the cause. Remove one input or use a junction.
-  Opposing outputs don't link.
-* **Ctrl+B** also reverses an empty, idle junction. Split takes from behind and
-  alternates left/right; Merge takes from the sides and sends forward. Sides
-  are relative to the forward fork. A positive virtual **L** or **R** (red + green)
-  closes that splitter exit for new strokes. Zero or negative opens it.
-* Each neighbor spends 10 kJ to start. A paid exchange finishes even if power
-  fails. The empty bucket comes back at the same contact. No extra bucket item
-  or return belt is needed. A loop with no empty buckets stalls.
-* To break a jam, drain a station or mine a loaded machine. Blueprint the
-  layout and wires, not the cargo. Disabling **Mechanical bucket brigade** in
-  startup settings stops new work and hides the unlocks. Extract the chests
-  and mine the machines to recover cargo even while disabled. If a wreck has
-  nowhere safe to drop cargo, clear ground near the reported location. Save a
-  backup before removing the mod itself; that also removes its prototypes.
+Disabling the brigade in startup settings freezes current work. Mine an arm
+to recover its load, or re-enable the method to continue. If a wreck has
+nowhere safe to drop cargo, clear ground near the reported location.
 
 ### A straight 48-tile line
 
 Place five new arms 12 tiles apart. Connect each to the next, then select
 chests at (+0.5, +2.5) and (+48.5, +2.5) relative to the first arm for pickup
-and final delivery. Budget 100 kJ per load including both chest contacts.
-The five arms cost 410 iron before chests. The measurements below are for
-the **old station line**, not a benchmark of the new arms.
+and final delivery. Five arms cost 410 iron versus 552 for 48 fast belts.
+Count shared equipment separately: two steel chests cost another 80 iron.
+The comparison excludes grid infrastructure and feeding or emptying the chests.
 
-#### Legacy station measurements
+In Factorio 2.1.25, base and Space Age gave the same results. After a
+10,800-tick warm-up at each speed, we counted full 30-plate loads over
+36,000 ticks. Both speeds used 100 kJ per load, including the chest contacts.
 
-Place stations at 0 and 48 with three arms at 12, 24 and 36.
-Face all five forward; set the last to Unload. Keep the first chest stocked
-and drain the last. Research **High-speed bucket drives** to double the pace
-without replacing anything. Both technologies cost 50 red and 50 green packs
-each at 20 seconds per unit. A paid stroke and its reset keep their old timing.
+| Drives | Ticks per load | Plates delivered | Plates/s | Power |
+| --- | ---: | ---: | ---: | ---: |
+| Standard | 120 | 9,000 | 15 | 50 kW |
+| High-speed | 60 | 18,000 | 30 | 100 kW |
 
-| Full 30-plate loads | Receive, send, reset | Delivered | Power |
-|---|---|---:|---:|
-| Initial | 3 × 40 ticks | 15 plates/s | 40 kW |
-| High-speed drives | 3 × 20 ticks | 30 plates/s | 80 kW |
-
-Measured over ten minutes per tier in base and Space Age with direct chest
-feed and extraction. Four exchanges cost 80 kJ per load at either speed.
-The line costs 414 iron and 3 copper versus 552 iron for 48 red belts,
-excluding power distribution and handling. Belts need no power and win on
-short runs; small stacks, sparse feed or contention reduce brigade throughput.
+A robot-built copy on a separate force without the upgrade delivered ten
+loads 120 ticks apart. Research **High-speed bucket drives** to double the
+pace without replacing anything. Both technologies
+cost 50 red and 50 green packs each at 20 seconds per unit. A paid stroke
+and its reset keep their old timing.
 
 ## Railway postal service
 
@@ -191,13 +155,13 @@ post to check its role, spring reset or missing rail.
 
 1. Use the **Postal routes and addresses** shortcut. On the shuttle's surface,
    type `Wall` and click **Add address**. Type `Perimeter`, click **Add route**,
-   tick **Serve** beside Wall and **Save coverage**. Use **Edit stops** to
+   tick **Serve** beside Wall. Use **Edit stops** to
    change coverage for every rack assigned to a route. This never edits a
    train schedule. Names and assignments belong to your force and surface.
 2. Stop the train. Hold a rack and click the **south half** of a nearby
    **locomotive, cargo wagon or fluid wagon** for this example. Avoid the
    center line. Keep the vehicle loaded and coupled. With an empty cursor,
-   open that vehicle, select Perimeter and **Apply**. Both sides share the
+   open that vehicle and select Perimeter. Both sides share the
    vehicle's route. A route permits pickup; it doesn't check that the train
    will visit the wall.
 3. Place two **Postal stations** beside a straight east–west railway. For
@@ -206,8 +170,8 @@ post to check its role, spring reset or missing rail.
    turquoise marker points north onto the rail center, three tiles away.
    Only one post can claim a point per layer. For overlapping tracks, choose
    elevated placement in the manager first, or switch layers at the station.
-4. Open the first station, choose **Send → Wall** and **Apply**. Set the other
-   to **Receive → Wall**, optionally filter for firearm magazines, and apply.
+4. Open the first station, choose **Send → Wall**. Set the other
+   to **Receive → Wall** and optionally filter for firearm magazines.
    Feed eight magazines to the sender with an inserter before the train
    passes. Put a copper plate in the receiver to block the first pass. Take
    it out after the wagon clears the post. The stack comes back on the next
@@ -220,13 +184,15 @@ hook on the facing side, even in reverse. A missing or full rack on that
 side means a missed pickup, regardless of space on the far side.
 
 A positive virtual red signal on the two wires
-combined blocks a catch; optionally require positive green as well. A miss
+combined blocks a catch; optionally require positive green as well. These
+checks only run while wired. Disconnect to use local settings; a silent
+reconnection blocks catches again if green is required. A miss
 is final until the wagon clears the post and passes again. A receiver must
 be empty, even if it holds the right item. Multiple receivers can share Wall.
 
 Missing receivers or lost coverage raise a map warning. Mail stays aboard
 and continues to spoil. Restore coverage or open the vehicle within reach,
-**Refresh** and **Retrieve** into a free inventory slot. Renaming an address
+**Refresh** and **Retrieve** into a free inventory slot. Press Enter to finish renaming. Renaming an address
 keeps its mail; changing one station's address doesn't redirect existing mail.
 Stop the train, empty both hooks on the side you want to remove, then click
 **Remove rack** on that side with a free inventory slot. The kit keeps its
@@ -293,7 +259,8 @@ Winder ↑                                                 (7,2) ← Unloader
    at the chests for repeat trips. The basket isn't an inserter target.
 
 **Controls.** Open a station or hover over it or a junction and press
-**Ctrl+Shift+G**. Choose the exit and settings, then **Apply**. A stop loader
+**Ctrl+Shift+G**. Both open the same controls. Choices take effect immediately.
+Finish an amount with Enter or select another setting. A stop loader
 takes one item type and quality up to the smaller of one stack and one
 basket. Leave **Minimum load** blank to wait for a full basket as research
 improves it. Enter 1–48 for a fixed minimum, capped by what fits. Older
@@ -340,9 +307,13 @@ neither is a reason to take a detour.
 **Fleet.** Each flywheel stores two full spring charges from chemical
 fuel or, after electronics, the grid. The first slot is for spare beetles.
 Wind services visitors; Deploy spends a spare and a full spring charge at a clear exit;
-Collect stores empty visitors only. In **Circuit commands**, positive D deploys,
+Collect stores empty visitors only. Research circuit networks and connect a
+red or green wire for gates, reports and **Circuit commands**. Your manual
+choice stays separate: removing the last wire restores it, ignores gates and
+stops reporting. With **Circuit commands** checked, positive D deploys,
 positive C collects, both or neither wind. Visitors get priority. Station
-outputs are optional: inventory, visitor basket, occupancy O, tiles left S,
+outputs are optional. Use the chest’s own **Read contents** for inventory.
+The courier panel reports the visitor basket, occupancy O, tiles left S,
 stored kJ J and spares R. Fleet totals cover this force and surface: T =
 moving M (walking or jumping) + working W + waiting Q + parked P + collapsed C. Letters are
 configurable. Signals add on a wire; remap C if using C for collection.
@@ -397,7 +368,7 @@ make five pellets.
    neighbors and an × marks a suspended link. Crossing routes do not connect.
    Leave ground access through walls or gates.
 3. Open the unloader, choose **firearm magazine** (normal), set stock to **4**
-   and click **Apply**. Put four magazines in the loader under the open hoist
+   and press Enter. Put four magazines in the loader under the open hoist
    and 12 normal pellets in the trough. Give the nest one armored saddle and two
    normal pellets. With the default target of one it hatches a worker in
    three seconds. The animal eats at the trough before picking up its load.
@@ -438,7 +409,9 @@ Set the targets before adding stock or hatching the worker.
   linked building by coordinates and click **Add stop** for each row below.
   Set the item, quality and amount on each transfer. Use ↑ to reorder and
   the bin to remove a row. Check **Repeat these stops instead of automatic
-  service**, then **Apply**.
+  service**. A balanced list takes effect immediately for the next round.
+  Until the pickups and deliveries match, the nest keeps its last valid list.
+  Closing discards unfinished changes. You can always turn repetition off.
 
   | Stop | Transfer |
   | --- | --- |
@@ -488,6 +461,8 @@ with missing stops stays inactive with an alert until repaired.
   smaller batch meets the remaining request. **Rush on positive E** skips
   that wait only. **Require positive G** gates new hatches, offers or requests
   at that building. Each enabled condition uses the sum on both wires.
+  A silent wire keeps the gate closed. Disconnect the last wire to suspend
+  both conditions. Manual disable still holds. Reconnect to restore them.
   Gates do not cancel paid hatches or loaded trips. Troughs expose contents.
 
 ### Recovery
@@ -552,26 +527,32 @@ merge. Hover to check outlets and faults.
    cursor click A, select **Take**, **North**, turn on **Use filters** and
    choose iron ore. Put a wooden chest north of B. Set B to **Put**, **North**.
    Changes take effect immediately. **Pass** carries crates without service.
-3. Carry one wooden flume crate. Click P and **Add stack**, then set **Manual
-   target** to 1. An inserter can also put crates into the pump.
+3. Carry one wooden flume crate. Click P and Shift-click the crate into the
+   reserve. Set **Manual target** to 1 and press Enter. Inserters use the same slots.
    A new pump starts at zero; a request never creates stock. The first 48 ore
    ride straight through S. The same crate returns for the remaining 30.
    S alternates, so a loaded crate may take the bypass before reaching B.
 4. **To drain**, set the target to 0. New pickups pause while
    above target. Keep deliveries open, release any forced gate and leave room
-   in the pump. **Take stack** or an inserter frees reserve space. Excess
+   in the pump. Shift-click a stack out or use an inserter to free space. Excess
    empties return at P. A loaded crate keeps circulating until unloaded.
 
 After **Hydraulic flumes** and **Steel processing**, research **Steel flume
 crates** (50 red and green science). One steel plate makes two crates. Stock either
-kind in the pump. The first two reserve slots take wood, the next two steel;
-the pump launches from the first occupied slot. Wood carries up to **48**
+kind in the pump. The four slots start with two wood and two steel filters.
+You can change or clear them. The pump launches the first crate in slot order
+and leaves other items for you to retrieve. Wood carries up to **48**
 items of one quality and steel **96**, both capped at one native stack.
 That’s 96 iron plates but only 50 iron ore in steel. Neither crate is cargo.
 
 The pump can launch once per four paid steps. Each pickup has its own
 four-step cooldown. A pickup uses a chest or a finished machine output; a delivery uses a chest or recipe
 input. The selected neighbor must belong to your force. Partial batches leave as they are.
+A machine gets an offer only when a vanilla inserter would start feeding it.
+For example, a cable assembler short by one copper plate can take all 48 from
+a wooden crate or 96 from a steel one. The next crate skips that machine until
+it needs more. That overshoot favors throughput over even distribution; use
+belts and small inserters to spread a scarce supply. Chests still take what fits.
 A loaded crate never tops up. A partial or refused delivery continues to the next stop,
 without retrying while queued. Cargo ages normally. A batch that could
 spoil into more than a slot can hold stays at the source.
@@ -585,9 +566,13 @@ Choose **Put → West** at a different channel to unload to its west instead.
 The side rotates with the channel. Filters off accepts any legal cargo; an
 empty allowlist accepts nothing and an empty denylist excludes nothing.
 
+Connect a red or green wire to show the circuit controls. Removing the last
+wire suspends the gate and restores manual filters, so transfers may resume.
+Reconnect to use the saved controls with the new network's signals.
+
 **Set filters** replaces those slots with the first five positive item signals
-from red and green combined, sorted by internal name then quality. A disconnected
-allowlist stops transfers until the signals return. Turn **Set filters** off to
+from red and green combined, sorted by internal name then quality. On a silent
+wire an allowlist stops transfers. Turn **Set filters** off to
 restore your manual slots and their previous on/off setting. This is separate
 from **Enable/disable**, which compares a signal to a signed number or a second
 signal. A missing signal counts as zero.
@@ -600,14 +585,17 @@ permits a batch, not a reservation: simultaneous pickups can overshoot.
 Give B a separate condition, for example **D > 0** from a green constant
 combinator. Turning off D skips this delivery, not the current or the sluice.
 
-Each pump wire reports onboard items by quality plus **C** (afloat), **E**
-(empty) and **L** (loaded), including covered and stopped crates. The same
-report appears on both colors; connecting both to a reader doubles it.
-Reserve, chests and salvage are excluded. Transfers change the next circuit
-update. Conflicting pumps clear their reports. Enable **Set target from T** to request
-the summed red and green **T** instead of the saved manual target. Missing
-or negative T means zero. At least one seat is kept free. Uncheck **Set target
-from T** to return to the manual target.
+On a wired pump, **Read fleet statistics** reports **C** (afloat), **E**
+(empty) and **L** (loaded). **Read cargo contents** reports onboard items by
+quality, including covered and stopped crates but not reserve, chests or salvage.
+Both start on. You can turn either off or change the three statistic signals.
+Connecting both colors to one reader doubles the report. Conflicting pumps
+clear their reports.
+
+Enable **Set target from** and choose a signal (default **T**) to request its
+red and green sum. Missing or negative means zero. Keep active signals distinct;
+item signals are reserved while reading cargo. At least one seat stays free.
+Uncheck the override or cut the last wire to return to the manual target.
 
 * **Sluices** accept from behind. Zero or disconnected virtual **S** alternates
   available exits, straight first. Red plus green **S > 0** forces straight
@@ -631,6 +619,22 @@ from T** to return to the manual target.
   working paths after re-enabling. Back up first. Restore the backup rather
   than opening a populated save with the mod removed.
 
+### Before upgrading a flume loop
+
+**Breaking change:** dedicated flume loaders and collectors are gone. Their
+contents, items, ghosts and old blueprint stops do **not** convert, even if
+you turn flumes off. Back up the map and its matching mod ZIP **before**
+installing the update. On the old build, stop feeding the loop, drain the
+freight, reclaim the crates, empty both station inventories and dismantle
+the retired stops. Save that prepared factory separately.
+
+Upgrade a copy. Fill each gap with an ordinary channel pointing downstream.
+Place a chest or machine beside it, choose **Take** or **Put**, select the
+side and filter, and stock the pump. Move inventory-reading wires to the
+chest, not the channel. Check a full trip and return before saving new
+blueprints. To roll back, restore the untouched backup **and** old ZIP;
+don't downgrade a resaved map.
+
 ### Upgrading from 0.1.2
 
 Back up the save and mod ZIP together. **Reconnect disconnected pumps**: water
@@ -649,18 +653,8 @@ For rollback, restore both backups, not just the old mod.
 Also follow the [0.1.2 upgrade notes](#upgrading-from-012) above and check
 [legacy brigade layouts](#upgrading-an-automatic-line).
 
-Back up the save **and the old mod ZIP**. Load a copy first. Old loaders and
-collectors turn into ordinary channels facing the same way, even with flumes
-disabled. Old items and plans place passive channels, not working stops.
-Follow the map links in chat and retrieve **Recovered flume cargo** at each
-former stop. Spare crates go to the sole pump if they fit; otherwise they
-stay in local recovery. The initial target matches the crates already afloat.
-
-Place a chest or machine beside each former stop. Configure **Take** or
-**Put**, select its side and filter, and check the pump target. Reconnect
-old chest-reading wires to the new inventory, not the channel: its wires now
-gate transfers. Save new blueprints after retargeting. To roll back, restore
-both backups rather than loading the converted factory in the older mod.
+Follow the [drain and rebuild steps](#before-upgrading-a-flume-loop) before
+upgrading. A gap in an imported plan is not a working stop.
 
 ### Changing fluid and upgrading a pump
 
@@ -740,13 +734,13 @@ train tracks. [Watch the loaded trip, full receiver and empty return (60 fps)](d
    Face A east and B west. Looking out from either station, the straight fork
    on the left sends and the flared rollers on the right receive.
    Set A to **Loader**, address **A**, send to **B**. Set B to **Receiver**,
-   address **B**. Apply each change.
+   address **B**. Choices take effect immediately.
 2. Fill the north and south rows of the gap as shown, leaving the middle
    row empty. Each lane is 13 pieces long. Rotate **every** piece to point
    along its lane. The narrow, copper-banded ends point out. Hover to
    check the direction, then power all four coils.
    Hover over each coil or address switch and press **Ctrl+Shift+M** to
-   set it. Leave other addresses unset.
+   set it. Press Enter to finish a speed edit. Leave other addresses unset.
 
    ```text
    A    Boost 12 → 5 straights → B: Straight → 5 straights → Brake 0    B
@@ -777,7 +771,7 @@ keep settings, not live trips. Empty a berth before changing role or address.
 
 * Open a station for its address and destination. Hover over a guideway
   for its exits or a coil for its direction, mode and target speed.
-  Reopen the loader after applying settings. Choose an item and count or use
+  Open the loader. Choose an item and count or use
   the docked load. Compare **Loaded run** and **Empty return**. The station
   lists each checkpoint’s coordinates, predicted speed, limit and number
   of full brake tiles needed to stop. The preview
@@ -857,8 +851,8 @@ Use filtered unloading so the return load doesn't go back into the supply line.
 
 1. Put two normal chambers **nine tiles apart, center to center**. Supply
    1 MW to each. The two grids needn't connect. Open each chamber, enter
-   **0427**, set **Minimum kg** to **40**, leave the item and signal blank/off,
-   and click **Apply settings**. No wiring is needed.
+   **0427**, then press Enter. Set **Minimum kg** to **40** and press Enter
+   or select another control. Leave the item blank. No wiring is needed.
 2. Load **40 iron plates** on the left and **40 copper plates** on the right.
    The shutters open to show one item from each load. Press **Alt** to see
    each 10 MJ capacitor’s charge bar. Hover over a chamber for its status.
@@ -878,7 +872,7 @@ Use filtered unloading so the return load doesn't go back into the supply line.
 After Fulgora, research **Interplanetary exchange** with Quantum exchange
 and electromagnetic science unlocked. Use the same chambers and settings
 as above, one on Nauvis and one on Vulcanus. Check **Interplanetary** on
-**both** before applying. Load 40 iron on Nauvis and 40 copper on Vulcanus.
+**both** before entering the frequency. Load 40 iron on Nauvis and 40 copper on Vulcanus.
 The panel lists the other planet and coordinates. Expect one swap after
 three seconds of synchronization. Unload and rearm just as on the canal.
 
@@ -886,7 +880,7 @@ Frequency **0000** is untuned. Local frequencies are per force and surface;
 planetary frequencies are per force across planets. You can run all three
 0427 pairs at once: one local pair per planet and one interplanetary pair.
 Platforms cannot join. Research never opts existing chambers in. A locked
-planetary copy remains isolated: apply again after research, or uncheck
+planetary copy remains isolated: confirm its frequency after research, or uncheck
 Interplanetary to use it locally. Use exactly two members per frequency
 in each network. On **!**, check the coordinates in the panel and
 retune the extra member. Blueprints and settings paste copy the controls,
@@ -908,7 +902,9 @@ return load.
 
 **Controls.** Enabled checks are ANDed: item quantity across qualities,
 minimum mass and a positive letter signal (sum of red and green). With none
-selected, any nonempty load requests a trade. For permanent ballast, leave
+selected, any nonempty load requests a trade. Cutting the last wire suspends
+signal checks and reports, not the local thresholds. Reconnect to restore
+the saved options; a silent wire reads zero. For permanent ballast, leave
 nine 10 kg counterweights at each end. Set both gates to **G > 0**, add ten
 iron plates on one side and raise G at both ends. That's 100 kg against 90 kg;
 the pair pays **24 MJ**, or **12 MJ per end** at normal quality. Each
@@ -921,7 +917,7 @@ load the next batch and raise G again. Hold changes through a sample (every
   **A/B** local/partner armed requests, **I** interference and **S** success
   for one tick. Enable local contents here if needed.
 * **Green** can report partner items by quality. Enable this in the exchange
-  panel, not the chest's vanilla readout. Reverse the two outputs with the
+  panel. Reverse the two outputs with the
   last checkbox. An unavailable partner clears remote readings at the next
   sample. Neither end forwards arbitrary wire inputs.
 
@@ -945,6 +941,18 @@ process, checks every bucket and releases the jam. No player saves are used.
 With a graphical installation under `base/`, add `--demo` to capture the
 same scene without the reload. Close the client after delivery.
 
+For the [window checklist](docs/transport-controls.md), run `python3 -B
+tools/smoke.py tests/transport-windows.lua --demo` and repeat with
+`tests/transport-shortcuts.lua`. Use `--demo-space-age` for Space Age and
+prefix either command with `TG_COMPACT=1` for 75% UI scale. Each run builds
+its own copy of the player ZIP in the printed scratch directory.
+
+Run `python3 -B tools/smoke.py tests/transport-plans.lua --direct-ticks 5000`
+for robot-built wired and unwired plans. `tests/transport-suspension.lua`
+and `tests/courier-recovery.lua` take no extra flags. They change one
+startup setting at a time on copies of occupied saves, recover cargo,
+check that an independent route still works and reload with the method on.
+
 Run `python3 -B tools/smoke.py tests/research.lua --demo` in English and
 repeat with `--demo-space-age`. The client checks translated technology names,
 descriptions, recipe names and effects, then opens Clockwork couriers. Search
@@ -955,7 +963,11 @@ two levels with a single level number and a distinct benefit in the tooltip.
 baseline, `python3 -B tools/smoke.py tests/biter-legacy-automation.lua`
 saves a loaded factory in each edition. Keep each `saves/tg.zip` with its
 `mods/`, `script-output/loop.txt` and warm/cold logs. The plan includes
-the original station ghosts. Always upgrade a copy.
+the original station ghosts. Always upgrade a copy. The same command on
+this branch instead checks a current Take/Put loop with five floats, a
+loaded arm stopped by a third crane, both charged winders and a working
+colony. It compares the first replay tick with uninterrupted play. Do not
+use that current save as the historical input.
 
 For the [matched update-time comparison](docs/transport-balance.md), run
 `python3 -B tools/smoke.py tests/transport-benchmark.lua --legacy DIR` with
@@ -964,22 +976,38 @@ that preserved directory. Keep other clients closed while measuring.
 For the flume and brigade upgrade, keep the **released** 0.1.2 ZIP outside
 the build directory. Run `python3 -B tools/smoke.py tests/flume-transfer.lua
 --legacy /path/to/transportation-galore_0.1.2.zip`. This creates a populated
-rollback save per edition and upgrades copies with both methods on and each
-disabled in turn. It also saves a partial delivery after conversion and checks
+rollback save per edition with a loaded flume and no retired equipment.
+Upgrade copies with flumes enabled and disabled first, then add a current
+crane and save during a paid stroke. Replay with each method disabled in
+turn. It also saves a partial delivery after conversion and checks
 that each method can stop and restart while the other keeps working. Use the
 same ZIP argument with `tests/transport-benchmark.lua` for the released versus
 candidate comparison. It separates dry idle from powered zero-crate circulation
 and adds a direct arm from a steel chest to a paused gear assembler. Check
-`TG_DIRECT` for 30 plates per 120 ticks alongside the station-line totals.
+`TG_DIRECT` for 30 plates per 120 ticks separately from the three-arm relay.
+Only the historical baseline uses automatic stations. The candidate uses
+explicit links at 0, 6 and 12 tiles and ordinary chests at equal offsets.
+Run `python3 -B tools/smoke.py tests/transport-routes.lua` separately for
+the postal, biter, magnetic and quantum idle/active pairs. Both benchmarks
+check fast handlers in untimed replays, not in the measured player ZIP.
 
 Run `python3 -B tools/smoke.py tests/flume-focus.lua --demo` in a disposable
-client. Open the pump and type a target of **1**. The fixture revokes settings
+client (or `--demo-space-age`). After the wired and unwired reference windows,
+click the pump, then middle-click the first reserve filter. Shift-click the plates in and back out,
+then Shift-click the wood in. Right-click the wood to split it, drag the half
+to the empty slot and Shift-click both stacks back. The two inserters should
+move the steel through the same inventory and moving away should close it.
+On return, rotate the pump four times with **R**. Wait for the robots to
+upgrade it and build the second pump. Open the original and type a target
+of **1** and press Enter. The fixture revokes settings
 access while the window is open. Reopen it: the target must still be **0**.
-Type **2** with access restored, press Escape and reopen. Moving out of reach should close
+Type **2** with access restored, press Enter, Escape and reopen. Marking the pump for deconstruction should close
 the panel and return focus. Close the client after `TG_DELIVERED`.
 
-Run `python3 -B tools/smoke.py tests/item-contacts.lua --direct-ticks 10`
-to test the crate and bucket slots independently of routing. For example,
+Run `python3 -B tools/smoke.py tests/item-contacts.lua --direct-ticks 150`
+to test the crate and bucket slots independently of routing. `TG_DEMAND`
+compares initial stock, insertion queries, vanilla inserter pickup and actual
+receipt on separate machines with crafting stopped. For example,
 take ore from a steel chest to a stone furnace, then take finished plates
 to a gear assembler. Storage works both ways up to its bar. Machines supply
 only finished output and accept only compatible recipe inputs, never fuel
@@ -990,24 +1018,38 @@ foreign or ambiguous target or changed recipe cancels that contact.
 the tank with a filtered reserve and separate red/green outputs. Fast
 replacement needs to reconnect the script wires. Run `python3 -B tools/smoke.py
 tests/flume-migration.lua --legacy PATH` with the baseline run directory
-to test the player ZIP on copies, including a disabled-first server save,
-cold mining and a separate re-enabled replay. Add `--demo` for the base
-client. Confirm the recipe notice, then press **Ctrl+Z** to undo the
-deconstruction mark on the former stop. Close after `TG_DELIVERED`.
+to test missing prototypes and gaps in a real obsolete plan, including a
+disabled-first save, cold mining and re-enabled replay. The fixture rebuilds
+the gaps explicitly. Add `--demo` for the base client. Confirm the migration
+notice, then press **Ctrl+Z** to undo the deconstruction mark on the new
+channel. Close after `TG_DELIVERED`.
 
 Run `python3 -B tools/smoke.py tests/brigade-direct.lua` to replay the same
 trip from both sides of contact, and `tests/brigade-recovery.lua` with the
-same command for removal and disabled/resumed saves. Use `tests/brigade-sort.lua
+same command for removal and disabled/resumed saves. `tests/brigade-fluid.lua`
+checks 40 partial pours and compares the powered arm with a pipe at both
+speeds, then saves an isolated reclaim trial across startup changes. Use `tests/brigade-sort.lua
 --direct-ticks 1900` for mixed products and gates, `tests/brigade-plan.lua
 --direct-ticks 5500` for robot-built copies and `tests/brigade-showcase.lua
---demo` for the working two-line example (close after the third pour and
-last plate delivery).
+--demo` for the working two-line example. Keep the pointer at the window
+center for the reach preview. Close after the second pour and last plate
+delivery. For a headless check, use `--direct-ticks 650` instead.
+
+For a two-player check, host the `tests/brigade-window.lua` scene on a
+private server. Both players open their own arm. The first adds the left
+chest as pickup, presses Escape, then adds the other arm as delivery. Have
+the second player reopen after linking. Click the peer twice more to remove
+and restore the connection, then reopen the receiving arm and turn on Use
+filters. Once the circuit panel appears and disappears, close and reopen
+that arm. Leave the allowlist empty until `TG_WINDOW release`, then turn
+filters off. Expect one delivery of 30 plates and both drives exhausted.
 
 Use `python3 -B tools/smoke.py tests/brigade-midpoint.lua` to interrupt a
-12-tile handoff, restore it, then check six-tile priority. Run
+paid 12-tile handoff, save with the span blocked and restore the original
+link after reload. It also checks clearance, rotation and mirrored plans. Run
 `python3 -B tools/smoke.py tests/brigade-conflict.lua` to check a saved
-input conflict and the native alert through repair and removal. Add `--legacy DIR`
-with the preserved 0.1.1 smoke directory to check the old caption is removed.
+obstructed swing, native alert renewal, repair, recurrence and removal.
+It also checks alternating input from two loaded arms and an unlinked neighbor.
 Run `python3 -B tools/smoke.py tests/brigade-rate.lua --direct-ticks 96000`
 for the 48-tile comparison and a robot-built copy on a force without the
 speed upgrade. This longer run starts from a fresh scene, not a mid-trip save.
@@ -1068,7 +1110,7 @@ directory to check live and recovered workers across upgrade and restart.
 For the two-lane demonstration use `tests/biter-rounds.lua
 --demo`. For `tests/biter-editor.lua --demo`, keep the prefilled nest open,
 enable the list, move the plate pickup up once on the first loading prompt,
-then disable the list on the second. Click **Apply** after each change.
+then disable the list on the second. Watch each round return before closing.
 To rebuild the
 hardware and editable scenes, run `blender -b -t 1 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
 then `python3 -B art/biters/pack.py "$frames"` with an empty frame directory.
@@ -1089,10 +1131,11 @@ restarts from the opposite bank and saves just past the sluice.
 It checks a full chest, rerouting and two deliveries by the same crate in a fresh process.
 Run `python3 -B tools/smoke.py tests/flume-cargo.lua --direct-ticks 5200` for
 cargo identity, aging, power loss and salvage, and `python3 -B tools/smoke.py
-tests/flume-fleet.lua --direct-ticks 3900` for machine contacts, gate queues,
+tests/flume-fleet.lua` for a cold reload in a gate queue, partial transfers,
 independent pickup clocks and draining with a full reserve. Run
-`python3 -B tools/smoke.py tests/flume-wires.lua --direct-ticks 2900` for
-both wire colors, stopped cargo, rebuilds, filters and all six comparisons.
+`python3 -B tools/smoke.py tests/flume-wires.lua` for a covered-load reload,
+both wire colors, stopped cargo, report switches, remapping, rebuilds,
+filters and all six comparisons.
 Run `tests/flume-meter.lua --direct-ticks 4200` for matched minutes across
 both pumps, both fluids and four fleet states. Use `tests/flume-depth.lua --demo`
 for the dry, shallow, stopped and running views; close after the fork comparison.
@@ -1109,7 +1152,8 @@ For native controls, run `python3 -B tools/smoke.py tests/flume-turn.lua --demo`
 then **Shift+R** and place the other above it, clear of the lower row.
 Shift-right-click the lone upper-left channel and Shift-left-click the wired
 channel at the left of the lower row. Open the wired channel, check the five
-signal filters, uncheck **Set filters** and check for a battery in slot five.
+signal filters after the automatic disconnect and reconnect. Choose **Pass**,
+**Put**, then **Take**. Uncheck **Set filters** and check for a battery in slot five.
 Close it. Left to right, turn each of the six lower parts four times forward
 then four times back. Turn the unwired inserter once each way. After the test
 revokes rotation, try both turns on the wired channel; neither should move it.
@@ -1155,8 +1199,17 @@ The former obstructs a slot after a real transfer prefix to test rollback;
 the latter checks robot placement. Add `--demo` instead for the paste test.
 For `tests/quantum-panel.lua`, use `--demo` for the canal or `--demo-space-age`
 for the two planets. The fixture supplies loaded, charged chambers and opens
-each panel in turn. Enter 0427 and 40 kg, select Interplanetary only for the
-two-planet test, and apply. Close the game after the delivery message.
+each panel in turn. Select Interplanetary first in the two-planet test only.
+Set 40 kg and click Frequency. Confirm 11111 to check rejection, then type
+0427 slowly, pausing at 04 and 042 before finishing with Enter. Repeat on
+the second chamber. Close the game after the delivery message.
+
+For the multiplayer `quantum-panel` probe, host its fresh `scene.zip` on a
+private server and join with two disposable clients using the same mods.
+In the first client, type **04** into the selected frequency field. The second
+player's cursor cuts and reconnects red. At `TG_TYPE 27`, type **27**
+without clicking, then Enter. `TG_WIRE` checks network IDs and mass reports
+with the window open and closed. Stop after `TG_DELIVERED`.
 
 To regenerate the chamber art, including the shadow pass:
 
@@ -1178,9 +1231,11 @@ sounds as well, install ffmpeg and append `--audio` to the last command.
 
 ```sh
 frames=$(mktemp -d)
-blender -b -t 1 --python-exit-code 1 -P art/brigade/model.py -- "$frames" ewns
+blender -b -t 6 --python-exit-code 1 -P art/brigade/crane.py -- "$frames"
+blender -b "$frames/slewing-crane.blend" -t 6 --python-exit-code 1 -P art/brigade/facings.py
+python3 -B art/brigade/sheet.py "$frames"
 blender -b -t 1 --python-exit-code 1 -P art/brigade/reach.py -- "$frames"
-python3 art/brigade/pack.py "$frames" ewns
+python3 art/brigade/pack.py "$frames"
 ```
 
 Render the fitted inventory art separately:

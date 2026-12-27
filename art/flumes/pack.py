@@ -132,7 +132,7 @@ def stencil(sluice, vertical=False):
 stencil(False).save(out/'channel-mark.png')
 stencil(True).save(out/'sluice-mark.png')
 stencil(True,True).save(out/'sluice-vertical.png')
-for role in ('channel','pump','advanced-pump','loader','collector','sluice','entrance','exit','crate'):
+for role in ('channel','pump','advanced-pump','sluice','entrance','exit','crate'):
     poses = []
     if role!='crate':
         for i in range(4):

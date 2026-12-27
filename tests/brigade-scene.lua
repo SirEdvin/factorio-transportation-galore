@@ -27,13 +27,18 @@ local function near(a,b,epsilon) assert(math.abs(a-b)<=(epsilon or 1e-6),serpent
 local function check(f,amount,temp)
   assert(f and f.name=='steam');near(f.amount,amount);near(f.temperature,temp,.001)
 end
-local function crane(x,y,pick,drop,d,role,filter)
-  local name='tg-brigade-'..((role=='split' or role=='merge') and 'junction' or 'arm')
+local function linked(x,y,take,put,d,settings)
+  local name='tg-brigade-crane'
+  local cfg=settings or {}
+  cfg.version,cfg.take,cfg.put=1,take,put
   local s=game.surfaces[1]
   local ghost=assert(s.create_entity{name='entity-ghost',inner_name=name,position={x,y},force='player',
-    direction=d or 4,tags={tg_brigade_mode=role,tg_brigade=filter or {pick=pick,drop=drop}}})
+    direction=d or 4,tags={tg_brigade=cfg}})
   local _,e=ghost.revive{raise_revive=true};assert(e)
   local drive=assert(s.find_entity('tg-brigade-drive',{x,y}));drive.energy=20000
   return {e=e,drive=drive,bucket=assert(s.find_entity('tg-brigade-bucket',{x,y}))}
 end
-return {make=make,crane=crane,steam=steam,check=check,near=near}
+local function crane(x,y,pick,drop,d)
+  return linked(x,y,{pick},{drop},d)
+end
+return {make=make,crane=crane,linked=linked,steam=steam,check=check,near=near}

@@ -13,7 +13,7 @@ function links.at(surface,force,q,ghosts)
     if e.position.x==q.x and e.position.y==q.y then
       if e.name==cfg.crane then return storage.brigade.nodes[e.unit_number] end
       if e.ghost_name==cfg.crane then
-        return {entity=e,ghost=true,cfg=cfg.read('crane',(e.tags or {}).tg_brigade)}
+        return {entity=e,ghost=true,cfg=cfg.read((e.tags or {}).tg_brigade)}
       end
     end
   end
@@ -75,7 +75,7 @@ function links.replace(n,c,refresh,building)
     local i=cfg.index(other.cfg[role],back)
     if add and not i or not add and i then
       if not changed[id] then
-        other.cfg=cfg.read('crane',other.cfg)
+        other.cfg=cfg.read(other.cfg)
         changed[id]=other
       end
       if add then table.insert(other.cfg[role],back) else table.remove(other.cfg[role],i) end
@@ -156,14 +156,14 @@ function links.register(refresh)
     if not n then return end
     local tags=event.tags or e.tags or {}
     local flip=event.mirrored or storage.brigade.reflections[event.player_index]==event.tick
-    links.replace(n,cfg.read('crane',tags.tg_brigade,flip),refresh)
+    links.replace(n,cfg.read(tags.tg_brigade,flip),refresh)
   end)
   local function restore(event)
     for _,action in ipairs(event.actions) do
       local tag=action.tags and action.tags.tg_brigade
       if action.type=='removed-entity' and tag and action.target.name==cfg.crane then
         local n=links.at(game.surfaces[action.surface_index],game.get_player(event.player_index).force,action.target.position,true)
-        if n then links.replace(n,cfg.read('crane',tag),refresh,true) end
+        if n then links.replace(n,cfg.read(tag),refresh,true) end
       end
     end
   end

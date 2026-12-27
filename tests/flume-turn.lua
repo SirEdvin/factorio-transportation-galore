@@ -27,6 +27,7 @@ script.on_event(defines.events.on_tick,function(event)
       use_filters=true,filters={[5]={name='battery'}},set_filters=true,
       condition={signal={type='virtual',name='signal-A'},op='≥',limit=-1}})
     local c=at('constant-combinator',-7,2)
+    storage.bus=c
     assert(c.get_wire_connector(red,true).connect_to(storage.parts[1].get_wire_connector(red,true)))
     local section=c.get_or_create_control_behavior().get_section(1)
     for i,name in ipairs(bus) do section.set_slot(i,{value={type='item',name=name,quality='normal'},min=1}) end
@@ -37,15 +38,37 @@ script.on_event(defines.events.on_tick,function(event)
   local ui=p.gui.screen.tg_flume
   if ui and storage.pasted and not storage.manual then
     local main,circuit=ui.panels.main,ui.panels.circuit
-    assert(main.service.pickup.toggled and circuit.enable.state and circuit.condition.limit.text=='-1')
-    local wired=circuit.set.state
+    assert(circuit.enable.state and circuit.condition.limit.text=='-1')
+    local port=storage.parts[1].get_wire_connector(defines.wire_connector_id.circuit_red,false)
+    local peer=storage.bus.get_wire_connector(defines.wire_connector_id.circuit_red,false)
+    if not storage.opened then
+      assert(main.service.pickup.toggled and circuit.visible and circuit.set.state)
+      storage.opened=event.tick;storage.panel=ui
+    end
+    assert(storage.panel==ui)
+    local dt=event.tick-storage.opened
+    if dt==12 then assert(port.disconnect_from(peer)) end
+    -- Reconnect just after a GUI refresh so the new circuit has a tick to propagate.
+    if dt>=26 and dt<38 and event.tick%12==1 then
+      assert(not circuit.visible and circuit.set.state)
+      assert(port.connect_to(peer))
+    end
+    if dt==52 then assert(circuit.visible and circuit.set.state);log('TG_REWIRED') end
+    local wired=circuit.visible and circuit.set.state
     for i,col in ipairs(main.slots.children) do
       local slot=col['slot'..i]
       local item=slot.elem_value
       local expected=wired and bus[i] or i==5 and 'battery' or nil
-      assert(slot.locked==wired and (type(item)=='table' and item.name or item)==expected)
+      assert(slot.locked==wired and (type(item)=='table' and item.name or item)==expected,
+        serpent.line{dt,i,slot.locked,wired,item,expected})
     end
-    if wired then storage.wired=true else assert(storage.wired);storage.manual=true;log('TG_MANUAL') end
+    if dt>52 then
+      if main.service.pass.toggled then storage.pass=true end
+      if storage.pass and main.service.delivery.toggled then storage.put=true end
+      if not circuit.set.state then
+        assert(storage.put and main.service.pickup.toggled);storage.manual=true;log('TG_MANUAL')
+      end
+    end
   end
   if storage.next<=6 and p.is_cursor_empty() then
     storage.next=storage.next+1

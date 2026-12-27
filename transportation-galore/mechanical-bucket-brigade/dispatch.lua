@@ -4,7 +4,6 @@ local links=require('mechanical-bucket-brigade.links')
 local direct=require('mechanical-bucket-brigade.contact')
 local clearance=require('mechanical-bucket-brigade.clearance')
 local cargo=require('mechanical-bucket-brigade.cargo')
-local ports=require('mechanical-bucket-brigade.ports')
 local display=require('mechanical-bucket-brigade.display')
 local dispatch={}
 
@@ -20,7 +19,7 @@ end
 
 function dispatch.connected(pair)
   local a,b=pair.a,pair.b
-  if not ports.live(a) or not ports.live(b) or not cargo.loaded(a) or cargo.loaded(b)
+  if not cfg.live(a) or not cfg.live(b) or not cargo.loaded(a) or cargo.loaded(b)
     or not cfg.index(a.cfg.put,pair.outlet) or links.peer(a,'put',pair.outlet)~=b
     or clearance.blocker(a.entity,b.entity.position) then return false end
   if a.fluid then return pair.fluid==a.fluid.name end
@@ -28,7 +27,7 @@ function dispatch.connected(pair)
 end
 
 local function available(n)
-  return n and not n.pair and not n.ready and ports.live(n)
+  return n and not n.pair and not n.ready and cfg.live(n)
 end
 
 local function destination(n,stack,fluid,source,deadline,cost)
@@ -36,7 +35,7 @@ local function destination(n,stack,fluid,source,deadline,cost)
   for _,p in ipairs(n.cfg.put) do
     if p.peer then
       local b=links.peer(n,'put',p)
-      if b and not b.pair and (not b.ready or b.ready<=deadline) and ports.live(b) and not cargo.loaded(b)
+      if b and not b.pair and (not b.ready or b.ready<=deadline) and cfg.live(b) and not cargo.loaded(b)
         and b.drive.energy>=cost and cfg.permits(b) and cfg.admits(b,stack,fluid)
         and not clearance.blocker(n.entity,b.entity.position) then return true end
     else
@@ -110,7 +109,7 @@ function dispatch.run(work,now,cost,cadence,schedule,book,stroke)
       offer.step=offer.step+1
       if not p.peer then
         local plan=direct.plan(a,false,nil,p)
-        if plan then return stroke(a,false,now,cadence(a),plan) end
+        if plan then return stroke(a,now,cadence(a),plan) end
         offer.poll=true
       else
         local b,i=links.peer(a,'put',p)
@@ -135,11 +134,11 @@ function dispatch.run(work,now,cost,cadence,schedule,book,stroke)
   for b,best in pairs(choices) do
     if best.offer then
       local a=best.offer.n
-      book(a,b,nil,now)
+      book(a,b,now)
       local pair=a.pair
       pair.inlet,pair.outlet=best.inlet,best.outlet
       if a.fluid then pair.fluid=a.fluid.name else pair.name,pair.grade=a.slot.name,a.slot.quality.name end
-    elseif best.plan then stroke(b,true,now,cadence(b),best.plan)
+    elseif best.plan then stroke(b,now,cadence(b),best.plan)
     elseif best.poll then retry(b,'no-source') end
   end
 end
