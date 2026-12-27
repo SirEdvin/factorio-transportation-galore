@@ -1010,7 +1010,7 @@ check that an independent route still works and reload with the method on.
 
 Run `python3 -B tools/smoke.py tests/research.lua --demo` in English and
 repeat with `--demo-space-age`. The client checks translated technology names,
-descriptions, recipe names and effects, then opens Clockwork couriers. Search
+descriptions, recipe names and effects, then opens Courier springs 2. Search
 for Courier baskets, Automatic winding and Courier springs. Each should have
 two levels with a single level number and a distinct benefit in the tooltip.
 
