@@ -93,6 +93,17 @@ local function report(connected)
   log('TG_WIRE '..w.network_id..' opened='..tostring(storage.reader.opened~=nil))
 end
 script.on_event(defines.events.on_gui_text_changed,function(event)
+  if storage.limit=='deny' and event.text=='33' then
+    local p=game.get_player(event.player_index)
+    assert(p.gui.screen.tg_value_picker)
+    local g=game.permissions.create_group('observer');g.add_player(p)
+    g.set_allows_action(defines.input_action.paste_entity_settings,false)
+    storage.limit='denied';log('TG_LIMIT confirm')
+  elseif storage.limit=='reach' and event.text=='44' then
+    local p=game.get_player(event.player_index)
+    assert(p.gui.screen.tg_value_picker and p.teleport({24,5}))
+    storage.away=event.tick
+  end
   if not game.is_multiplayer() or event.element~=storage.field then return end
   assert(not storage.committed)
   if event.text=='04' then storage.cut=event.tick end
@@ -136,7 +147,7 @@ local function screenshot(p,key)
   game.take_screenshot{player=p,show_gui=true,path=key..'.png',force_render=true}
 end
 local function inspect(p,key,expect,absent)
-  local info=serpent.line(field(p.opened,'report').caption)
+  local info=serpent.line({field(p.opened,'state_label').caption,field(p.opened,'report').caption})
   assert(info:find(expect,1,true) and not (absent and info:find(absent,1,true)),info)
   screenshot(p,key);log('TG_VIEW '..key..' '..info)
 end
@@ -159,12 +170,14 @@ local function cooling(p,a,b,dt)
       inspect(p,'both','5:00')
       storage.far=extra(a.e.surface,7.5);storage.near=extra(b.e.surface,7.5)
     else inspect(p,'local','tg-q.success','wait') end
-  elseif dt==42 then
+  -- The second pair first samples at +9, exchanges at +189 and resets at +207.
+  -- Even instant typing must leave time for that last sample before the paste.
+  elseif dt==78 then
     storage.bus=assert(b.e.surface.create_entity{name='medium-electric-pole',position={-.5,3.5},force=p.force})
     wire_to_pole(true)
     storage.field=field(p.opened,'frequency');storage.root=p.opened
     storage.field.focus();storage.field.select_all();log('TG_TYPE 04')
-  elseif dt>42 and not storage.wired and storage.field.text=='04' then storage.wired=game.tick
+  elseif dt>78 and not storage.wired and storage.field.text=='04' then storage.wired=game.tick
   elseif storage.wired and not storage.edited then
     local elapsed=game.tick-storage.wired
     assert(storage.field.valid and p.opened==storage.root)
@@ -202,6 +215,49 @@ local function cooling(p,a,b,dt)
     end
   end
 end
+-- Exercise exact operands before pairing. An uncommon plate contributes to the same threshold.
+local function limits(p,a)
+  local root=storage.owner
+  if storage.away then
+    if game.tick-storage.away<20 then return end
+    assert(not p.can_reach_entity(a.e) and not p.opened and not root.valid and not p.gui.screen.tg_value_picker)
+    panel(p,a);storage.owner=p.opened
+    assert(field(p.opened,'mass').caption=='0' and field(p.opened,'frequency').text=='0000')
+    storage.limit=nil;log('TG_PANEL');return
+  end
+  if not p.opened then return end -- Escape restores the same window on the next sample.
+  assert(root==p.opened and field(root,'frequency').text=='0000' and a.bank.energy==10000000)
+  local m,c,item=field(root,'mass'),field(root,'count'),field(root,'sample')
+  local step=storage.limit
+  local function next_step(key) storage.limit=key;log('TG_LIMIT '..key) end
+  local popup=p.gui.screen.tg_value_picker
+  if step=='max' and m.caption=='1000' then next_step('cancel')
+  elseif step=='cancel' and popup then next_step('escape')
+  elseif step=='escape' and not popup then assert(m.caption=='1000');next_step('off')
+  elseif step=='off' and m.caption=='0' then assert(not c.enabled);next_step('item')
+  elseif step=='item' and item.elem_value==iron then
+    local report=field(root,'report').caption
+    if type(report)~='table' then return end -- first sample after changing item
+    for _,line in ipairs(report) do
+      if type(line)=='table' and line[1]=='tg-q.check-item' and tonumber(line[3])==(age and 41 or 40) then
+        assert(c.enabled and c.caption=='1');next_step('count');return
+      end
+    end
+  elseif step=='count' and c.caption=='2147483647' then screenshot(p,'threshold');next_step('one')
+  elseif step=='one' and c.caption=='1' then next_step('wide')
+  elseif step=='wide' and c.caption=='2147483647' then next_step('clear')
+  elseif step=='clear' and not item.elem_value then
+    assert(not c.enabled and c.caption=='' and c.style.minimal_width==40 and c.style.maximal_width==40 and m.caption=='0')
+    if age then assert(a.e.remove_item{name=iron,count=1,quality='uncommon'}==1) end
+    assert(a.e.get_item_count(iron)==40)
+    next_step('deny')
+  elseif step=='denied' and not popup then
+    assert(m.caption=='0' and not p.permission_group.allows_action(defines.input_action.paste_entity_settings))
+    p.permission_group.set_allows_action(defines.input_action.paste_entity_settings,true)
+    panel(p,a);storage.owner=p.opened
+    assert(field(p.opened,'mass').caption=='0');next_step('reach')
+  end
+end
 script.on_event(defines.events.on_tick,function(event)
   local t,p=event.tick,game.connected_players[1]
   if not p or t<3 or storage.done then return end
@@ -218,7 +274,8 @@ script.on_event(defines.events.on_tick,function(event)
     storage.a=make(p.surface,-5,iron,40)
     storage.b=make(age and game.planets.vulcanus.surface or p.surface,4,copper,40)
     prefixes(age and game.planets.vulcanus.surface or p.surface)
-    panel(p,storage.a);log('TG_PANEL');return
+    if age then assert(storage.a.e.insert{name=iron,count=1,quality='uncommon'}==1) end
+    panel(p,storage.a);storage.owner=p.opened;storage.limit='max';log('TG_LIMIT max');return
   end
   local a,b=storage.a,storage.b
   check_prefixes()
@@ -230,9 +287,10 @@ script.on_event(defines.events.on_tick,function(event)
   if not storage.start and b.e.get_item_count(copper)==0 and p.cursor_stack.valid_for_read and p.cursor_stack.name==copper then
     storage.picked=p.cursor_stack.count
   end
+  if storage.limit then return limits(p,a) end
   local status=a.e.custom_status.label[1]
   if not storage.second and status=='tg-q.alone' then
-    assert(p.opened and field(p.opened,'frequency').text=='0427' and field(p.opened,'mass').text=='40')
+    assert(p.opened and field(p.opened,'frequency').text=='0427' and field(p.opened,'mass').caption=='40')
     if age then
       for _,v in ipairs(storage.prefixes) do v.e.destroy{raise_destroy=true} end
       prefixes(p.surface)
@@ -241,7 +299,7 @@ script.on_event(defines.events.on_tick,function(event)
   elseif storage.second and t==storage.second+15 then
     assert(p.can_reach_entity(b.e));p.opened=b.e;log('TG_SECOND '..t)
   elseif status=='tg-q.sync' and not storage.start then
-    assert(p.opened and field(p.opened,'frequency').text=='0427' and field(p.opened,'mass').text=='40')
+    assert(p.opened and field(p.opened,'frequency').text=='0427' and field(p.opened,'mass').caption=='40')
     assert(storage.picked==40 and b.e.get_item_count(copper)==40 and p.is_cursor_empty())
     storage.start=t;log('TG_SYNC '..t)
   elseif status=='tg-q.success' and not storage.receipt then

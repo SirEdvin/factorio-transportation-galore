@@ -44,7 +44,7 @@ script.on_event(defines.events.on_tick,function(event)
     storage.w=place(p,'tg-beetle-burner',-7,2,0)
     place(p,'tg-beetle-arrow',-7,-2,4)
     storage.src=place(p,'tg-beetle-loader',-4,-2,4)
-    place(p,'tg-beetle-junction',-2,-2,0)
+    place(p,'tg-beetle-junction',-2,-2,4)
     place(p,'tg-beetle-arrow',7,-2,8)
     storage.dst=place(p,'tg-beetle-unloader',7,2,12)
     for y=-4,4 do assert(p.surface.create_entity{name='transport-belt',force=f,position={3.5,y+.5},direction=8}) end

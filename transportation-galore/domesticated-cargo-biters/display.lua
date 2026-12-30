@@ -6,8 +6,8 @@ end
 function display.service(n,active)
   if n.motion and n.motion.valid then n.motion.destroy() end
   n.motion=nil
-  if active and n.entity.valid and n.role~='unloader' then
-    local loading=n.role=='loader'
+  if active and n.entity.valid and (n.role=='nest' or n.serving and n.serving.action=='pick') then
+    local loading=n.role=='provider'
     n.motion=rendering.draw_animation{animation='tg-biter-'..n.role,surface=n.surface,target=loading and mount(n.serving.entity) or n.entity,
       render_layer=loading and 'air-object' or 'higher-object-above',animation_frame=0,
       animation_speed=16/(loading and 60 or 90)}
@@ -16,7 +16,7 @@ end
 function display.retract(n,w)
   -- Keep the grip at the handoff point as the empty worker turns away.
   local p=w.entity.position
-  rendering.draw_animation{animation='tg-biter-unloader',surface=n.surface,
+  rendering.draw_animation{animation='tg-biter-requester',surface=n.surface,
     target={entity=n.entity,offset={p.x-n.x,p.y-n.y+back+(w.energy<=0 and .05 or 0)}},
     render_layer='air-object',animation_frame=0,animation_speed=.5,time_to_live=56}
 end
@@ -51,7 +51,7 @@ function display.worker(w)
     w.badge=badge(name,second and -.19 or 0)
     if second then w.second=badge(second,.19) end
   end
-  u.custom_status={label={'tg-biter.status',math.floor(w.energy),table.concat(lines,'  ')},
+  u.custom_status={label=w.alert or {'tg-biter.status',math.floor(w.energy),table.concat(lines,'  ')},
     diode=w.alert and defines.entity_status_diode.red or defines.entity_status_diode.green}
 end
 return display

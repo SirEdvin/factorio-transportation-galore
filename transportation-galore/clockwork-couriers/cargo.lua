@@ -25,16 +25,15 @@ local function same(a,b) return a.name==b.name and a.quality==b.quality end
 
 -- Only fragmented loads need a trial merge. Ask the engine about metadata,
 -- not just name/quality. Never keep a preview past this call.
-local function batch(n,slot)
+local function batch(n,slot,limit)
   local inv,cfg = n.inv,n.cfg
   local first = count(slot)
-  local limit=cfg.full and n.capacity or cfg.limit
   if first>0 and (first>=math.min(n.capacity,slot.prototype.stack_size) or not cargo.matches(slot,cfg.filter)) then return end
   for i=1,#inv do
     local source = inv[i]
     if source.valid_for_read and (first==0 or same(source,slot)) and cargo.matches(source,cfg.filter) then
       local cap = math.min(n.capacity,source.prototype.stack_size)
-      local minimum = cfg.pass and first+1 or math.min(cap,math.max(first+1,limit))
+      local minimum = math.min(cap,math.max(first+1,limit))
       if first==0 and source.count>=minimum then return i,cap end
       local trial = game.create_inventory(2)
       if first>0 then trial[1].set_stack(slot) end
@@ -59,10 +58,10 @@ local function move(dst,src,limit)
 end
 
 -- nil: incompatible or finished, false: backpressure, true: service available.
-function cargo.visit(n,s,commit)
+function cargo.visit(n,s,commit,minimum)
   local inv,cfg = n.inv,n.cfg
   if n.role=='loader' then
-    local index,cap = batch(n,s)
+    local index,cap = batch(n,s,minimum)
     if not index or not commit then return index end
     for i=index,#inv do
       local part = inv[i]

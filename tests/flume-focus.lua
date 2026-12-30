@@ -94,7 +94,9 @@ local function probe(p,t)
     if not storage.panel then
       storage.panel=panel
       storage.opened=t
-      assert(panel.panels.circuit.visible and panel.panels.circuit.read_fleet.state and panel.panels.circuit.read_cargo.state)
+      local reports=panel.panels.circuit.reports
+      assert(panel.panels.circuit.visible and reports.read_fleet.state and reports.read_cargo.state)
+      assert(panel.panels.main.fluids.water.toggled)
       assert(not panel.panels.main.fluids.lubricant.enabled)
       game.take_screenshot{player=p,path='reserve.png',show_gui=true,force_render=true}
     end
@@ -111,7 +113,7 @@ local function probe(p,t)
     end
     local cursor=p.cursor_stack
     if not v.get_filter(1) and v.get_item_count(plate)==8 then
-      assert(tonumber(panel.panels.main.stock.caption[2])==0);storage.placed=true
+      assert(tonumber(panel.panels.main.summary.stock.caption[2])==0);storage.placed=true
     end
     if storage.placed and p.get_item_count(plate)==8 then storage.retrieved=true end
     if storage.retrieved and v.get_item_count(wood)==8 and p.is_cursor_empty() then storage.quick=true end
@@ -147,18 +149,18 @@ script.on_event(defines.events.on_tick,function(event)
   if ui and not storage.last then
     storage.i=(storage.i or 0)+1
     assert(p.opened==p.surface.find_entity('tg-flume-reserve',storage.pump.position))
-    local field=ui.panels.main.fleet.target
-    log('TG_VIEW '..storage.i..' target='..field.text)
+    local target=ui.panels.main.fleet.target.caption
+    log('TG_VIEW '..storage.i..' target='..target)
     if storage.i==1 then
       local g=game.permissions.create_group('observer');g.add_player(p)
       g.set_allows_action(defines.input_action.paste_entity_settings,false)
       assert(not p.permission_group.allows_action(defines.input_action.paste_entity_settings))
     elseif storage.i==2 then
-      assert(field.text=='0','denied pump edit persisted: '..field.text)
+      assert(target=='0','denied pump edit persisted: '..target)
       p.permission_group.set_allows_action(defines.input_action.paste_entity_settings,true)
       log('TG_DENIED')
     elseif storage.i==3 then
-      assert(field.text=='2','authorized target '..field.text)
+      assert(target=='2','authorized target '..target)
       assert(storage.pump.order_deconstruction(p.force,p,0));storage.far=t
     end
   end

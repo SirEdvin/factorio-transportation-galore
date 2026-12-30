@@ -1,5 +1,8 @@
+local window=require('machine-window')
 local cfg=require('mechanical-bucket-brigade.settings')
 local targets=require('mechanical-bucket-brigade.targets')
+local picker=require('value-picker')
+local selector=require('circuit-selector')
 local events=defines.events
 local ui={}
 local function text(k,...) return {'tg-brigade.'..k,...} end
@@ -23,6 +26,7 @@ local function close(index)
   if v then
     local p=game.get_player(index)
     if v.key and tool(p) then p.cursor_stack.clear() end
+    picker.dismiss(v)
     if v.root.valid then v.root.destroy() end
     ui.listen()
   end
@@ -62,6 +66,7 @@ local function rows(v)
       local q=cfg.tile(v.n,point)
       local e=v.watch[point].e
       local row=v.list.add{type='flow'}
+      row.style.vertical_align='center'
       local role=row.add{type='label',caption=text(key)}
       role.style.width=80
       role.style.font_color=key=='take' and {.44,.92,.89} or {1,.77,.33}
@@ -73,91 +78,86 @@ local function rows(v)
       row.add{type='sprite-button',sprite='utility/trash',style='tool_button',tooltip=text('remove'),tags={role=key,index=i}}
     end
   end
-  if #v.list.children==0 then v.list.add{type='label',caption=text('none')} end
+  if #v.list.children==0 then v.list.add{type='label',style='bold_label',caption=text('none')} end
 end
 local function check(parent,key,state)
   return parent.add{type='checkbox',name=key,state=state==true,caption=text(key)}
 end
-local function switch(parent,left,right,on)
-  return parent.add{type='switch',switch_state=on and 'right' or 'left',left_label_caption=text(left),right_label_caption=text(right)}
-end
-local function slot(parent,value)
-  local b=parent.add{type='choose-elem-button',elem_type='signal'}
-  if cfg.valid(value) then b.elem_value=value end
-  return b
+local function show_gate(v)
+  local c=v.n.cfg
+  local g=c.condition
+  v.enable.state=c.enabled==true
+  v.signal.elem_value=g and cfg.valid(g.signal) and g.signal or nil
+  for i,op in ipairs(cfg.ops) do if op==(g and g.op or '>') then v.op.selected_index=i end end
+  v.operand=g and (g.right or g.limit) or 0
+  picker.show(v.right,(not g or not g.right or cfg.valid(g.right)) and v.operand or nil)
+  v.gate_error.visible=false
 end
 local function update(v)
-  local e=v.n.entity
-  v.status.caption=e.custom_status and e.custom_status.label or text('crane')
+  local status=v.n.entity.custom_status
+  v.status.visible=status~=nil and v.n.state~='crane' and v.n.state~='gated'
+  if v.status.visible then v.status.caption=status.label end
   local red,green=cfg.networks(v.n)
   local wired=red~=nil or green~=nil
-  if v.circuit.visible and not wired then
-    local c=v.n.cfg
-    local g=c.condition
-    v.editing=nil;v.gate_error.visible=false
-    v.enable.state=c.enabled==true;v.set.state=c.set_filters==true
-    v.source.switch_state=g and g.right and 'right' or 'left'
-    v.signal.elem_value=g and cfg.valid(g.signal) and g.signal or nil
-    v.right.elem_value=g and cfg.valid(g.right) and g.right or nil
-    v.limit.text=tostring(g and g.limit or 0)
-    for i,op in ipairs(cfg.ops) do if op==(g and g.op or '>') then v.op.selected_index=i end end
+  if v.circuit.visible and not wired then show_gate(v) end
+  if v.circuit.visible~=wired then
+    v.circuit.visible=wired
+    if not v.key then v.root.force_auto_center() end
   end
-  v.circuit.visible=wired
-  v.network.caption=text('wires',red or '—',green or '—')
+  v.condition.visible=v.enable.state
+  if wired then selector.update(v.inputs,red,green) end
   local live=wired and v.set.state
-  v.limit.visible=v.source.switch_state=='left';v.right.visible=not v.limit.visible
-  v.use.enabled=not live
-  v.deny.enabled=v.use.state and not live
-  for _,s in ipairs(v.slots) do s.locked=not v.deny.enabled end
-  v.hint.caption=text(live and 'overridden' or 'manual')
-  v.state.caption=text(cfg.permits(v.n) and 'active' or 'gated')
+  if v.picker and (v.picker.signal and not wired or not v.picker.signal and live) then picker.dismiss(v) end
+  v.filters.visible=not live
+  v.hint.visible=live
+  v.deny.enabled=v.use.state
+  for _,s in ipairs(v.slots) do s.enabled=v.use.state and not live end
 end
 local function panel(v)
   local c,root=v.n.cfg,v.root
   local panels=root.add{type='flow',name='panels'}
-  local main=panels.add{type='frame',name='main',style='inside_shallow_frame',direction='vertical'}
-  local circuit=panels.add{type='frame',name='circuit',style='inside_shallow_frame',direction='vertical'}
-  v.circuit=circuit
-  main.style.width=430;circuit.style.width=264
-  main.style.padding=12;circuit.style.padding=12
+  local machine=panels.add{type='frame',name='main',direction='vertical'}
+  v.close=window.title(machine,root,v.n.entity.localised_name)
+  local main=window.body(machine,426)
+  local pane
+  v.circuit,pane=window.circuit(panels,272)
+  v.inputs=selector.header(pane,'input',c)
+  local circuit=window.group(pane,'controls')
   v.status=main.add{type='label'};v.status.style.single_line=false
-  local preview=main.add{type='camera',position=v.n.entity.position,surface_index=v.n.entity.surface.index,zoom=1.35}
-  preview.style.size={402,110};preview.ignored_by_interaction=true
+  local preview=main.add{type='entity-preview'};preview.entity=v.n.entity
+  preview.style.size={400,144};preview.style.bottom_margin=8
   local row=main.add{type='flow',name='connections'}
   for _,k in ipairs(cfg.roles) do row.add{type='button',name=k,caption=text('add-'..k)}.style.width=198 end
   v.list=main.add{type='scroll-pane',name='links',horizontal_scroll_policy='never'}
-  v.list.style.height=110;v.list.style.horizontally_stretchable=true
+  v.list.style.maximal_height=112;v.list.style.top_margin=4;v.list.style.bottom_margin=6;v.list.style.horizontally_stretchable=true
   rows(v)
   main.add{type='line'}
-  row=main.add{type='flow',name='filters'}
-  v.use=check(row,'use',c.use_filters);v.deny=switch(row,'allow','deny',c.deny)
-  row=main.add{type='flow'}
+  v.filters=main.add{type='flow',name='filters'}
+  v.filters.style.vertical_align='center';v.filters.style.top_margin=6
+  local policy=v.filters.add{type='flow',name='policy',direction='vertical'}
+  v.use=check(policy,'use',c.use_filters);v.use.tooltip=text('manual')
+  v.deny=policy.add{type='switch',name='deny',switch_state=c.deny and 'right' or 'left',
+    left_label_caption=text('allow'),right_label_caption=text('deny')}
+  v.filters.add{type='empty-widget'}.style.horizontally_stretchable=true
+  row=v.filters.add{type='table',name='slots',style='filter_slot_table',column_count=5}
   v.slots={}
-  for i=1,5 do v.slots[i]=slot(row,c.filters[i]) end
-  v.error=main.add{type='label',name='error'}
-  v.error.style.font_color={1,.72,.28}
-  v.error.style.single_line=false;v.error.style.width=402;v.error.visible=false
-  v.hint=main.add{type='label'};v.hint.style.single_line=false
-  circuit.add{type='label',caption=text('network')}.style.font='default-bold'
-  v.network=circuit.add{type='label'};circuit.add{type='line'}
-  local g=c.condition
+  for i=1,5 do
+    v.slots[i]=picker.slot(row,'slot'..i,cfg.valid(c.filters[i]) and c.filters[i] or nil)
+    v.slots[i].tags={slot=i}
+  end
+  v.hint=main.add{type='label',caption=text('overridden')};v.hint.style.single_line=false
   v.enable=check(circuit,'enable',c.enabled)
-  v.source=switch(circuit,'constant','signal',g and g.right)
-  row=circuit.add{type='flow'}
-  v.signal=slot(row,g and g.signal)
-  local op=6
-  for i,name in ipairs(cfg.ops) do if g and g.op==name then op=i end end
-  v.op=row.add{type='drop-down',items=cfg.ops,selected_index=op};v.op.style.width=64
-  v.limit=row.add{type='textfield',numeric=true,allow_negative=true,allow_decimal=false,text=tostring(g and g.limit or 0)}
-  v.limit.style.width=110
-  v.right=slot(row,g and g.right)
-  v.state=circuit.add{type='label'}
-  circuit.add{type='line'}
-  v.set=check(circuit,'set',c.set_filters);v.set.tooltip=text('set-tip')
-  circuit.add{type='label',caption=text('set-tip')}.style.single_line=false
+  row=circuit.add{type='flow',name='condition'};row.style.vertical_align='center'
+  v.condition=row
+  v.signal=row.add{type='choose-elem-button',name='signal',elem_type='signal'}
+  v.op=row.add{type='drop-down',name='op',items=cfg.ops};v.op.style.width=68
+  v.right=picker.slot(row,'right')
   v.gate_error=circuit.add{type='label',name='error',caption=text('gate-error')}
   v.gate_error.style.font_color={1,.72,.28}
   v.gate_error.style.single_line=false;v.gate_error.style.width=236;v.gate_error.visible=false
+  show_gate(v)
+  circuit.add{type='line'}
+  v.set=check(circuit,'set',c.set_filters);v.set.tooltip=text('set-tip')
   update(v)
   root.auto_center=true
 end
@@ -169,7 +169,7 @@ local function open(event)
   p.opened=nil
   if not n or not p.is_cursor_empty() or not access(p,n) then return end
   close(p.index)
-  local root=p.gui.screen.add{type='frame',name='tg_crane',caption=n.entity.localised_name,direction='vertical'}
+  local root=p.gui.screen.add{type='frame',name='tg_crane',style='invisible_frame',direction='vertical'}
   local v={n=n,root=root,original=n.cfg,dir=n.entity.direction,watch={}}
   storage.brigade.windows[p.index]=v
   panel(v);targets.preview(p,v);p.opened=root;ui.listen()
@@ -186,10 +186,10 @@ local function gate(v,apply)
   local c=cfg.read(v.n.cfg)
   c.enabled=v.enable.state
   local g={signal=v.signal.elem_value,op=cfg.ops[v.op.selected_index]}
-  if v.source.switch_state=='right' then g.right=v.right.elem_value else g.limit=tonumber(v.limit.text) end
+  if type(v.operand)=='table' then g.right=v.operand else g.limit=v.operand end
   c.condition=g
   local parsed=cfg.read(c)
-  v.gate_error.visible=not parsed.condition
+  v.gate_error.visible=c.enabled and not parsed.condition
   if parsed.condition then save(v,parsed,apply)
   elseif not c.enabled and v.n.cfg.enabled then
     c.condition=v.n.cfg.condition
@@ -202,64 +202,77 @@ local function edit(event,apply)
   local p,e=game.get_player(event.player_index),event.element
   if not current(p,v) or p.opened~=v.root then return close(p.index) end
   if not e.valid or not e.enabled then return end
+  local value
+  if v.picker then
+    local d=v.picker
+    if not d.owner.valid or not d.owner.enabled then return picker.dismiss(v) end
+    value=picker.edit(d,event)
+    if value==nil then return end
+    picker.dismiss(v)
+    if value==false then return end
+    e=d.owner
+  end
   local root=e
   while root and root~=v.root do root=root.parent end
   if not root then return end
+  if e==v.close then return close(p.index) end
   local red,green=cfg.networks(v.n)
   local wired=red or green
-  if event.name==events.on_gui_text_changed then
-    if e==v.limit and wired then v.editing=true end
-    return
-  end
-  if v.editing and (e~=v.limit or event.name==events.on_gui_confirmed) then
-    v.editing=nil
-    if wired then gate(v,apply) end
+  if e==v.right then
+    if not wired or not v.enable.state then return update(v) end
+    if value==nil then
+      v.picker=picker.open(p,e,v.operand,'signal');v.root.enabled=false
+      return
+    end
+    v.operand=value;picker.show(e,value)
+    return gate(v,apply)
   end
   local c=cfg.read(v.n.cfg)
   if event.name==events.on_gui_click then
+    local i=e.tags.slot
+    if i and e==v.slots[i] then
+      if not c.use_filters or wired and c.set_filters then return update(v) end
+      if value==nil and event.button~=defines.mouse_button_type.right then
+        v.picker=picker.open(p,e,c.filters[i],'cargo');v.root.enabled=false
+        return
+      end
+      if value and (value.type=='virtual' or not cfg.valid(value)) then return end
+      c.filters[i]=value;picker.show(e,value)
+      return save(v,cfg.read(c),apply)
+    end
     if e.type=='sprite-button' and e.parent and e.parent.parent==v.list then
       table.remove(c[e.tags.role],e.tags.index)
       return save(v,c,apply,true)
     end
-    if not cfg.opposite[e.name] or e.parent~=v.root.panels.main.connections then return end
+    if not cfg.opposite[e.name] or e.parent~=v.root.panels.main.body.connections then return end
     if not p.is_cursor_empty() or not allowed(p,'select_area') or not p.cursor_stack then return end
     v.key=e.name
     if not p.cursor_stack.set_stack{name=targets.tool,count=1} then v.key=nil;return end
     v.root.panels.visible=false
     v.root.auto_center=false;v.root.location={12,12}
-    v.root.caption=text('choose-'..v.key)
-    v.root.add{type='label',name='hint',caption=text('reach')}
+    local hint=v.root.add{type='frame',name='hint',caption=text('choose-'..v.key)}
+    hint.add{type='label',caption=text('reach')}
     return targets.preview(p,v)
+  elseif e.parent==v.inputs then
+    local key='input_'..e.name
+    if not (e.name=='red' and red or e.name=='green' and green) then e.state=c[key]~=false;return end
+    c[key]=e.state
   elseif e==v.set then
     if not wired then return end
     c.set_filters=v.set.state
-  elseif e==v.signal or e==v.right or e==v.enable or e==v.source or e==v.op then
+  elseif e==v.signal or e==v.enable or e==v.op then
     if wired then gate(v,apply);update(v) end
     return
-  elseif e==v.limit or wired and c.set_filters then return
+  elseif wired and c.set_filters then return
   elseif e==v.use then c.use_filters=v.use.state
   elseif e==v.deny then c.deny=v.deny.switch_state=='right'
-  else
-    for i,b in ipairs(v.slots) do
-      if e==b and not b.locked then
-        local s=b.elem_value
-        v.error.visible=s~=nil and s.type~=nil and s.type~='item' and s.type~='fluid'
-        if v.error.visible then
-          v.error.caption=text('invalid');b.elem_value=cfg.valid(c.filters[i]) and c.filters[i] or nil
-          return
-        end
-        c.filters[i]=s
-        return save(v,cfg.read(c),apply)
-      end
-    end
-    return
-  end
+  else return end
   save(v,c,apply)
 end
 local function back(p,v)
   v.key=nil
   if tool(p) then p.cursor_stack.clear() end
-  v.root.hint.destroy();v.root.caption=v.n.entity.localised_name
+  v.root.hint.destroy()
   v.root.panels.visible=true
   rows(v);update(v);targets.preview(p,v);v.root.auto_center=true;v.root.force_auto_center()
   v.returning=true
@@ -303,7 +316,8 @@ end
 function ui.register(apply)
   also(events.on_gui_opened,open)
   for _,ev in ipairs{events.on_gui_click,events.on_gui_checked_state_changed,events.on_gui_switch_state_changed,
-    events.on_gui_selection_state_changed,events.on_gui_elem_changed,events.on_gui_text_changed,events.on_gui_confirmed} do
+    events.on_gui_selection_state_changed,events.on_gui_elem_changed,events.on_gui_text_changed,events.on_gui_confirmed,
+    events.on_gui_value_changed} do
     also(ev,function(event) edit(event,apply) end)
   end
   also(events.on_player_selected_area,function(event) select(event,apply) end)
@@ -311,7 +325,8 @@ function ui.register(apply)
     local v=storage.brigade.windows[event.player_index]
     if not v or v.root~=event.element then return end
     local p=game.get_player(event.player_index)
-    if v.key and current(p,v) then back(p,v) else close(p.index) end
+    if v.picker and current(p,v) then picker.dismiss(v);v.returning=true
+    elseif v.key and current(p,v) then back(p,v) else close(p.index) end
   end)
   for _,ev in ipairs{events.on_player_cursor_stack_changed,events.on_selected_entity_changed,events.on_player_changed_position} do
     also(ev,function(event)

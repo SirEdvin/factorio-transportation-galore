@@ -3,21 +3,29 @@ local view={}
 local prefix='tg-flume-'
 local diode=defines.entity_status_diode
 local function text(key,...) return {'tg-flume.'..key,...} end
+local function status_label(n)
+  local function direction(d) return text(cfg.directions[d%4+1]) end
+  local label=text(n.reason)
+  if n.blocked then label={'',text('blocked',text(n.blocked)),'\n',label} end
+  if n.role=='channel' or n.role=='sluice' then
+    label={'',label,'   •   ',direction(n.dir)}
+    if n.role=='channel' then
+      for _,k in ipairs(cfg.services) do
+        label={'',label,'   •   ',text(k),': ',direction(cfg.side(n,k))}
+      end
+    end
+    if n.role=='sluice' then label={'',label,' (+) / ',direction(cfg.branch(n)),' (−)'} end
+  end
+  if n.span or n.role=='exit' then label=text('reach',label,n.length or 0) end
+  return label
+end
 function view.status(n)
   if not n.entity or not n.entity.valid then return end
   local reason=n.fault or n.wait or (n.refused and 'refused') or 'flow'
   if reason==n.reason then return end
   n.reason=reason
-  local function direction(d) return text(cfg.directions[d%4+1]) end
-  local label=text(reason)
-  if n.role=='channel' or n.role=='sluice' then
-    label={'',label,'   •   ',direction(n.dir)}
-    if n.cfg.service then label={'',label,'   •   ',text(n.cfg.service),': ',direction(cfg.side(n))}
-    elseif n.role=='channel' then label={'',label,'   •   ',text('pass')} end
-    if n.role=='sluice' then label={'',label,' (+) / ',direction(cfg.branch(n)),' (−)'} end
-  end
-  if n.span or n.role=='exit' then label=text('reach',label,n.length or 0) end
-  n.entity.custom_status={label=label,diode=reason=='flow' and diode.green or n.fault and diode.red or diode.yellow}
+  local color=(n.blocked or n.fault) and diode.red or reason=='flow' and diode.green or diode.yellow
+  n.entity.custom_status={label=status_label(n),diode=color}
   if n.note then n.note.destroy(); n.note=nil end
   if n.warning then n.warning.destroy(); n.warning=nil end
   if reason=='gate' or reason=='refused' or n.role=='pump' and n.fault and reason~='off' then
@@ -32,6 +40,7 @@ function view.clear(n)
   if n.warning and n.warning.valid then n.warning.destroy() end
   n.warning=nil
   n.note,n.reason,n.machine,n.water=nil,nil,nil,nil
+  n.scoop,n.rollers=nil,nil
 end
 local function draw(n,name,layer,speed,angle)
   local spec={surface=n.surface,target=n.entity,render_layer=layer,orientation=angle or n.dir/4}
@@ -53,6 +62,16 @@ function view.gate(n,port,still)
     n.group.lifts[n.id]=n
   end
   n.selected=port
+end
+-- Show hardware at inventory contacts, not along every empty stretch of water.
+function view.fitting(n,k,available)
+  local fitting=k=='pickup' and 'scoop' or 'rollers'
+  if n[fitting] then
+    n[fitting].visible=not not available
+  elseif available then
+    local side=cfg.side(n,k)
+    n[fitting]=draw(n,side==0 and fitting or fitting..'-'..side,'lower-object',0,0)
+  end
 end
 function view.section(n)
   if not n.entity or not n.entity.valid then return end
@@ -93,17 +112,17 @@ function view.section(n)
   end
   local role=n.advanced and 'advanced-pump' or n.role
   local part=n.dir==0 and role or role..'-'..n.dir
-  if n.cfg.service then
-    local fitting=n.cfg.service=='pickup' and 'scoop' or 'rollers'
-    local side=cfg.side(n)
-    n.machine=draw(n,side==0 and fitting or fitting..'-'..side,'lower-object',0,0)
+  if n.role=='channel' then
+    for _,k in ipairs(cfg.services) do
+      view.fitting(n,k,cfg.contact(n,k))
+    end
   elseif n.role=='entrance' or n.role=='exit' then
     local hood=draw(n,part,'lower-object',nil,0)
     if not n.length then hood.color={1,.4,.32,1} end
   elseif n.role=='sluice' and n.fill<4 then
     local gate=draw(n,'parked-sluice','lower-object')
     if n.reflected then gate.x_scale=-1 end
-  elseif n.role~='channel' then
+  else
     n.machine=draw(n,part,'lower-object',n.role=='pump' and not n.fault and .35 or 0,0)
     if n.reflected then
       if n.dir%2==0 then n.machine.x_scale=-1 else n.machine.y_scale=-1 end
@@ -112,8 +131,9 @@ function view.section(n)
   end
   view.status(n)
 end
-function view.lift(n)
-  n.machine.animation_speed=8/n.group.period
+function view.lift(n,put,take)
+  if put then n.rollers.animation_speed=8/n.group.period end
+  if take then n.scoop.animation_speed=8/n.group.period end
   n.group.lifts[n.id]=n
 end
 -- Spoilage is native, including in stopped queues. Wake the marker, not the queue.

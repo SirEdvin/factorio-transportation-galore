@@ -42,7 +42,7 @@ listen=function()
   if not state then return end
   local p=enabled and (next(state.pumps)~=nil or next(state.expiry)~=nil or next(state.moving)~=nil)
   if watching~=p then watching=p; script.on_nth_tick(2,p and beat or nil) end
-  local open=state.views and next(state.views)~=nil
+  local open=state.views and (next(state.views)~=nil or state.inspected and next(state.inspected)~=nil)
   if open~=viewing then
     viewing=open
     script.on_nth_tick(12,open and function() ui.refresh();listen() end or nil)
@@ -90,7 +90,7 @@ local function build(event)
   if role=='pump' or role=='sluice' then n.reflected=source and source.reflected or tags.tg_flume_reflected==true end
   orient(n)
   local tag=tags.tg_flume
-  n.cfg=cfg.read(n,source and source.cfg or tag)
+  n.cfg=cfg.restore(n,source and source.cfg or tag)
   e.operable=enabled
   if role=='pump' then
     n.advanced=e.name=='tg-flume-advanced-pump'
@@ -134,6 +134,11 @@ local function changed(event)
   if not e.valid or not roles[e.name] then return end
   local n=storage.flumes.nodes[e.unit_number]
   if not n then return end
+  if event.name==ev.on_player_flipped_entity and n.role=='channel' then
+    -- A native container flip can reverse the entity. Only the banks move here.
+    e.direction=n.dir*4
+    return ui.flip(game.get_player(event.player_index),n)
+  end
   if event.name==ev.script_raised_teleported then
     remove(n,nil,true); build(event); return
   end
@@ -144,11 +149,12 @@ local function configure()
   storage.flumes=storage.flumes or {nodes={},regs={},moving={},pumps={}}
   local state=storage.flumes
   for index in pairs(state.views or {}) do ui.close(index) end
-  state.views,state.reflections={},{}
+  state.views,state.reflections,state.inspected={},{},{}
   state.enabled,state.grid,state.pumps=enabled,{},{}
   state.expiry={}
   for id,n in pairs(state.nodes) do
     if n.entity.valid then
+      n.blocked=nil
       n.force=n.entity.force
       n.entity.operable=enabled
       orient(n)
@@ -160,7 +166,7 @@ local function configure()
         end
         n.cfg={target=count}
       end
-      n.cfg=cfg.read(n,n.cfg)
+      n.cfg=cfg.restore(n,n.cfg)
       if n.motor then cargo.reserve(n);circuit.bind(n,cargo.helper) end
       if n.motor and n.mode==nil then n.mode='water' end
       state.grid[net.key(n,n.x,n.y)]=n
@@ -264,13 +270,15 @@ register(ev.on_entity_settings_pasted,function(event)
   if dst.motor then circuit.flush(dst.group) end
   view.section(dst)
 end)
+register(ev.on_selected_entity_changed,function(event) ui.inspect(event.player_index) end)
 register(ev.on_gui_opened,ui.open)
 for _,event in ipairs{ev.on_gui_click,ev.on_gui_checked_state_changed,ev.on_gui_switch_state_changed,
-    ev.on_gui_selection_state_changed,ev.on_gui_elem_changed,ev.on_gui_text_changed,ev.on_gui_confirmed} do
+    ev.on_gui_selection_state_changed,ev.on_gui_elem_changed,ev.on_gui_text_changed,ev.on_gui_confirmed,ev.on_gui_value_changed} do
   register(event,ui.edit)
 end
 register(ev.on_player_changed_position,ui.moved)
-for _,event in ipairs{ev.on_gui_closed,ev.on_player_changed_force,ev.on_player_changed_surface,
+register(ev.on_gui_closed,ui.closed)
+for _,event in ipairs{ev.on_player_changed_force,ev.on_player_changed_surface,
     ev.on_player_left_game,ev.on_player_removed,ev.on_player_died} do
   register(event,function(data) ui.close(data.player_index) end)
 end

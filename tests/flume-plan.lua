@@ -1,6 +1,7 @@
 -- Stamp a working circuit twice. Supply the pumps last.
 local check=require('profile')
-local read=require('__transportation-galore__.hydraulic-flumes.settings').read
+local cfg=require('__transportation-galore__.hydraulic-flumes.settings')
+local read=cfg.read
 local place=require('flume-scene')
 local ore,crate='iron-ore','tg-flume-crate'
 script.on_init(function()
@@ -17,9 +18,9 @@ local red=defines.wire_connector_id.circuit_red
 local count={type='virtual',name='signal-X',quality='normal'}
 local pump,channel='tg-flume-pump','tg-flume-channel'
 local settings={target=1,mode='water',total=count,read_fleet=true,read_cargo=false}
-local pickup={service='pickup',side=3,use_filters=true,filters={{name='steel-plate'},{name='stone'},
-  {name='coal'},{name='copper-ore'},{name=ore,quality='normal'}},enabled=true,
-  condition={signal=count,op='≥',right={type='virtual',name='signal-E'}}}
+local pickup={side=3,use_filters=true,filters={{name='steel-plate'},{name='stone'},
+  {name='coal'},{name='copper-ore'},{name=ore,quality='normal'}},
+  gates={pickup={signal=count,op='<',right={type='virtual',name='signal-E'}},delivery={signal=count,op='<',limit=0}}}
 local delivery={service='delivery',side=3,deny=true,set_filters=true,enabled=false,
   condition={signal=count,op='≠',limit=0},use_filters=true,filters={[5]={name=ore}}}
 local function at(s,name,x,y)
@@ -29,17 +30,21 @@ local function setup(s)
   local f=game.forces.player
   local channel_role={role='channel'}
   local legacy=read(channel_role,{service='pickup',side=1,filter={name=ore},condition={signal=count,op='=',limit=1}})
-  assert(legacy.enabled and legacy.use_filters and not legacy.set_filters and legacy.filters[1].name==ore)
-  assert(not read(channel_role,{service='delivery',side=2}).use_filters)
+  assert(legacy.side==1 and legacy.gates.pickup.enabled and legacy.use_filters and not legacy.set_filters and legacy.filters[1].name==ore)
+  assert(legacy.gates.pickup.op=='≠' and read(channel_role,legacy).gates.pickup.op=='≠')
+  assert(read(channel_role,nil).side==3 and not read(channel_role,{}).use_filters)
+  local safe=cfg.restore(channel_role,{service='delivery',side=2})
+  assert(safe.use_filters and not safe.deny and not next(safe.filters))
+  assert(not read(channel_role,{side=1,gates={delivery={}}}).side)
   for _,bad in ipairs{{filter={name='missing'}},{filter={name=ore,quality='missing'}},{enabled=true},
       {condition={signal=count,op='?',limit=0}},{condition={signal=count,op='=',right=count,limit=1}},
       {use_filters=true,filters={[6]={name=ore}}},{set_filters='yes'},{deny=1}} do
     bad.service,bad.side='pickup',1
-    assert(not read(channel_role,bad).service)
+    assert(not read(channel_role,bad).side and cfg.restore(channel_role,bad).use_filters)
   end
   local copy=read(channel_role,delivery)
-  assert(copy.set_filters and copy.deny and not copy.enabled and copy.filters[5].name==ore)
-  assert(copy.condition.limit==0 and copy.condition.op=='≠')
+  assert(copy.side==1 and copy.set_filters and copy.deny and not copy.gates.delivery.enabled and copy.filters[5].name==ore)
+  assert(copy.gates.delivery.limit==0 and copy.gates.delivery.op=='=')
   f.technologies['tg-hydraulic-flumes'].researched=true
   f.chart(s,{{-16,-8},{32,32}})
   at(s,'electric-energy-interface',-6,7);at(s,'substation',-2,7);at(s,'substation',12,7);at(s,'substation',15,20)
@@ -88,6 +93,9 @@ local function supply(s,x,y,d,sx,sy,tx,ty,dx,dy)
   local p=assert(s.find_entity(pump,{x,y}))
   local r=assert(s.find_entity('tg-flume-reserve',{x,y}))
   local pick=assert(s.find_entity(channel,{sx-dx,sy-dy}))
+  local banks=pick.custom_status.label
+  assert(banks[4][1]=='tg-flume.delivery' and banks[2][4][1]=='tg-flume.pickup')
+  assert(banks[6][1]==(dx==1 and 'tg-flume.west' or 'tg-flume.south'))
   assert(p.direction==d and r.get_item_count()==0 and not p.get_fluid_segment_fluid(1),serpent.line{p.position,p.direction,d})
   assert(p.get_wire_connector(red,true).is_connected_to(pick.get_wire_connector(red,true)))
   local src,dst=at(s,'steel-chest',sx,sy),at(s,'steel-chest',tx,ty)

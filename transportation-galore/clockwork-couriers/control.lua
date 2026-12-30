@@ -128,7 +128,7 @@ build=function(e,launch,event)
       if inv then inv.clear() end
     end
     if n.role~='arrow' then n.cfg=cfg.read(n,tag) end
-    if n.role=='junction' then n.last,n.turns=3,{} end
+    if n.role=='junction' then n.last=3 end
     if n.role~='junction' and n.role~='arrow' then
       n.inv=e.get_inventory(defines.inventory.chest)
       -- Old blueprint tags predate the native stock checkbox.
@@ -202,7 +202,7 @@ local function configure()
           traffic.resume(n)
         end
         display.beetle(n)
-        if n.cause then display.alert(n,not enabled) end
+        if n.cause or not enabled and n.wait=='unmatched' then display.alert(n,not enabled) end
       else
         traffic.plate(n)
         if n.inv and n.cfg.contents~=nil then n.entity.get_or_create_control_behavior().read_contents=n.cfg.contents end
@@ -303,11 +303,11 @@ local function edit(event)
   if n then traffic.watch(n);listen() end
 end
 for _,event in ipairs{ev.on_gui_click,ev.on_gui_text_changed,ev.on_gui_confirmed,ev.on_gui_checked_state_changed,
-    ev.on_gui_selection_state_changed,ev.on_gui_elem_changed} do register(event,edit) end
+    ev.on_gui_selection_state_changed,ev.on_gui_elem_changed,ev.on_gui_value_changed} do register(event,edit) end
 for _,event in ipairs{ev.on_gui_closed,ev.on_player_changed_force,ev.on_player_changed_surface,ev.on_player_left_game} do
   register(event,function(data)
     if storage.couriers.views[data.player_index] then
-      ui.close(game.get_player(data.player_index));listen()
+      ui.closed(game.get_player(data.player_index),data);listen()
     end
   end)
 end

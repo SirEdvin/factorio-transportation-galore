@@ -113,7 +113,7 @@ script.on_event(defines.events.on_tick,function(event)
     assert(storage.stock.insert{name='tg-flume-channel',count=3}==3);storage.supplied=true
   elseif storage.copy and storage.mirror and storage.rotated then
     local function expect(e,d,side)
-      local label=e.custom_status.label
+      local label=e.custom_status.label[2]
       assert(e.direction==d and label[4][1]=='tg-flume.pickup' and label[6][1]=='tg-flume.'..side,serpent.line(label))
     end
     expect(storage.copy,4,'north');expect(storage.rotated,8,'east');expect(storage.mirror,12,'north')

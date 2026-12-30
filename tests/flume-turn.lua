@@ -23,9 +23,10 @@ script.on_event(defines.events.on_tick,function(event)
       local e=at('tg-flume-'..k,2*i-7,2);storage.parts[i]=e;log('TG_ROT '..e.name..' '..tostring(e.rotatable))
       assert(e.operable)
     end
-    storage.source=place(s,p.force,-5,-4,4,'channel',{service='pickup',side=3,
+    storage.source=place(s,p.force,-5,-4,4,'channel',{side=3,
       use_filters=true,filters={[5]={name='battery'}},set_filters=true,
-      condition={signal={type='virtual',name='signal-A'},op='≥',limit=-1}})
+      gates={pickup={signal={type='virtual',name='signal-A'},op='≥',limit=-1},
+        delivery={signal={type='virtual',name='signal-B'},op='>',limit=2,enabled=false}}})
     local c=at('constant-combinator',-7,2)
     storage.bus=c
     assert(c.get_wire_connector(red,true).connect_to(storage.parts[1].get_wire_connector(red,true)))
@@ -37,37 +38,51 @@ script.on_event(defines.events.on_tick,function(event)
   end
   local ui=p.gui.screen.tg_flume
   if ui and storage.pasted and not storage.manual then
-    local main,circuit=ui.panels.main,ui.panels.circuit
-    assert(circuit.enable.state and circuit.condition.limit.text=='-1')
+    local main,circuit=ui.panels.main.body,ui.panels.circuit.body.controls
+    assert(circuit.pickup.enable.state and circuit.pickup.condition.right.caption=='-1')
+    assert(not circuit.delivery.enable.state and circuit.delivery.condition.right.caption=='2')
+    assert(circuit.pickup.condition.visible and not circuit.delivery.condition.visible)
     local port=storage.parts[1].get_wire_connector(defines.wire_connector_id.circuit_red,false)
     local peer=storage.bus.get_wire_connector(defines.wire_connector_id.circuit_red,false)
     if not storage.opened then
-      assert(main.service.pickup.toggled and circuit.visible and circuit.set.state)
+      assert(ui.panels.circuit.visible and circuit.set.state)
+      assert(circuit.pickup.enable.tooltip[1]=='tg-flume.enable-tip')
+      assert(main.children[1].caption[1]~='' and main.children[1].caption[1]~='tg-flume.blocked')
+      local inputs=ui.panels.circuit.body.children[1].input_wires
+      assert(inputs.red.enabled and inputs.red.state and not inputs.green.enabled)
+      assert(tonumber(inputs.red.tooltip[4])==port.network_id)
+      assert(circuit.delivery.enable.tooltip[1]=='tg-flume.enable-tip')
+      for _,child in pairs(circuit.pickup.children) do assert(child.type~='label' or not child.visible) end
       storage.opened=event.tick;storage.panel=ui
+    end
+    assert(not main.service)
+    if storage.panel~=ui then
+      assert(storage.flips==2 and circuit.set.state)
+      storage.panel=ui
     end
     assert(storage.panel==ui)
     local dt=event.tick-storage.opened
     if dt==12 then assert(port.disconnect_from(peer)) end
     -- Reconnect just after a GUI refresh so the new circuit has a tick to propagate.
     if dt>=26 and dt<38 and event.tick%12==1 then
-      assert(not circuit.visible and circuit.set.state)
+      assert(not ui.panels.circuit.visible and circuit.set.state)
       assert(port.connect_to(peer))
     end
-    if dt==52 then assert(circuit.visible and circuit.set.state);log('TG_REWIRED') end
-    local wired=circuit.visible and circuit.set.state
-    for i,col in ipairs(main.slots.children) do
-      local slot=col['slot'..i]
-      local item=slot.elem_value
+    if dt==52 then assert(ui.panels.circuit.visible and circuit.set.state);storage.rewired=true;log('TG_REWIRED') end
+    local wired=ui.panels.circuit.visible and circuit.set.state
+    local slots=main.filters.slots.children
+    assert(#slots==5)
+    for i,slot in ipairs(slots) do
       local expected=wired and bus[i] or i==5 and 'battery' or nil
-      assert(slot.locked==wired and (type(item)=='table' and item.name or item)==expected,
-        serpent.line{dt,i,slot.locked,wired,item,expected})
-    end
-    if dt>52 then
-      if main.service.pass.toggled then storage.pass=true end
-      if storage.pass and main.service.delivery.toggled then storage.put=true end
-      if not circuit.set.state then
-        assert(storage.put and main.service.pickup.toggled);storage.manual=true;log('TG_MANUAL')
+      assert(slot.enabled==not wired)
+      if script.feature_flags.quality then
+        assert(slot.sprite==(expected and 'item/'..expected or ''),serpent.line{dt,i,slot.sprite,expected})
+      else
+        assert(slot.locked==wired and slot.elem_value==expected,serpent.line{dt,i,slot.elem_value,expected})
       end
+    end
+    if dt>52 and not circuit.set.state then
+      assert(storage.flips==2);storage.manual=true;log('TG_MANUAL')
     end
   end
   if storage.next<=6 and p.is_cursor_empty() then
@@ -84,6 +99,19 @@ end)
 script.on_event(defines.events.on_entity_settings_pasted,function(e)
   assert(e.source==storage.source and e.destination==storage.parts[1]);storage.pasted=true;log('TG_PASTED')
 end)
+script.on_event(defines.events.on_player_flipped_entity,function(e)
+  assert(storage.rewired and e.entity==storage.parts[1] and e.entity.direction==0)
+  local first=not storage.flips
+  assert(e.horizontal==first)
+  local label=e.entity.custom_status.label
+  local status=label[2][2][2][2]
+  assert(status[1]=='tg-flume.blocked' and status[2][1]=='tg-flume.pickup')
+  assert(e.entity.custom_status.diode==defines.entity_status_diode.red)
+  assert(label[4][1]=='tg-flume.delivery' and label[2][4][1]=='tg-flume.pickup')
+  assert(label[6][1]==(first and 'tg-flume.west' or 'tg-flume.east'))
+  assert(label[2][6][1]==(first and 'tg-flume.east' or 'tg-flume.west'))
+  storage.flips=(storage.flips or 0)+1;log('TG_FLIP '..storage.flips)
+end)
 script.on_event(defines.events.on_player_rotated_entity,function(e)
   log('TG_TURN '..e.entity.name..' '..e.previous_direction..' '..e.entity.direction)
   assert(not storage.done)
@@ -93,7 +121,7 @@ script.on_event(defines.events.on_player_rotated_entity,function(e)
   assert(e.entity.direction==(e.previous_direction+(forward and 4 or -4))%16)
   if i<8 then
     local side=({'west','north','east','south'})[1+e.entity.direction/4]
-    assert(e.entity.custom_status.label[6][1]=='tg-flume.'..side)
+    assert(e.entity.custom_status.label[2][6][1]=='tg-flume.'..side)
   end
   storage.turns=i+1
 end)

@@ -2,6 +2,18 @@
 remote.add_interface('tg-postal-test',{gate=function(e,connected,allowed)
   local n = assert(storage.postal.arms[e.unit_number])
   assert(n.green and track.wired(e)==connected and track.permitted(n)==allowed)
+end,restrict=function(e,sender,car,restrict)
+  local p=storage.postal
+  local n,src,w=p.arms[e.unit_number],p.arms[sender.unit_number],p.nodes[car.unit_number]
+  local addr,route=n.address,w.route
+  assert(addr.name=='Wall' and src.address==addr and src.mode=='send' and not src.filter)
+  assert(route.name=='Perimeter' and net.covered(w,addr) and n.mode=='receive')
+  local cfg=net.export(n)
+  if not restrict then assert(cfg.filter=='iron-plate' and not cargo.matches(n,w,1)) end
+  cfg.filter=restrict and 'iron-plate' or nil
+  net.assign(n,cfg)
+  assert(n.address==addr and src.address==addr and w.route==route and net.covered(w,addr))
+  if not restrict then assert(cargo.matches(n,w,1)) end
 end,fit=function(e)
   local actor = assert(e.surface.create_entity{name='character',force=e.force,
     position={e.position.x,e.position.y-4}})

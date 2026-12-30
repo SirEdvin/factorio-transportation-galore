@@ -1,8 +1,10 @@
 """Blender hardware layers. The engine provides the living bodies and machines."""
 import sys
 from pathlib import Path
+from mathutils import Matrix
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'brigade'))
+import model
 from model import b, s, out, m, start, render, box, drum, pipe, worn, steel, black, iron, copper, yellow, red, green
 
 b.context.preferences.filepaths.save_version=0
@@ -117,6 +119,26 @@ def trough(q):
             drum(.23+.07*i,-.88-.117*i*q,.3+.11*m.cos(i+q*7),.134,.08,feed,sides=7)
 
 
+def side_bay(side):
+    # Keep the approach centred and both wire terminals in place. The frame
+    # shares the two-tile width with a ground pad for Factorio's chest layer.
+    if side<0:loading_bay()
+    else:receiving_bay()
+    fit=Matrix.Translation((-.28*side,0,0)) @ Matrix.Diagonal((.68,1,1,1))
+    for obj in model.root.children:
+        basis=obj.matrix_basis
+        obj.data.transform(basis.inverted() @ fit @ basis)
+    contacts(.78)
+    x=side*.625
+    box((x,-.29,.055),(.737,.98,.11),black)
+    for y in (-.71,.095):
+        box((x,y,.121),(.73,.115,.118),iron)
+        for dx in (-.29,.29):drum(x+dx,y,.18,.04,.038,steel,sides=6)
+    for a in (.43,.58):
+        pipe((a*side,.06,.17),(a*side,.42,.17),.053,copper)
+        pipe((a*side,.42,.17),(.21*side,.42,.17),.053,steel)
+
+
 def loading_bay():
     # Open gantry over the outbound skids; leave the cross-slide clear.
     box((0,0,.1),(1.68,1.58,.18),black)
@@ -196,12 +218,13 @@ def intake(frame):
     # Only a confirmed transfer starts this single reach, clamp and draw.
     travel=.64*(1-m.cos(m.pi*max(0,frame-4)/23))
     grip=min(1,max(0,(frame-2)/2))
-    case(0,travel,.332)
+    centre=-.28*min(1,travel/.76)
+    case(centre,travel,.332)
     for side in (-1,1):
-        x=side*.55
+        x=centre+side*.44
         y=travel-.05+.79*max(0,1-frame/3)
-        toe=side*(.54-.225*grip)
-        pipe((x,.98,.46),(x,y,.46),.08,steel)
+        toe=centre+side*(.54-.225*grip)
+        pipe((-.28+side*.4,.98,.46),(x,y,.46),.08,steel)
         pipe((x,y,.46),(toe,y-.185,.46),.076,yellow)
         box((toe,y-.185,.445),(.135,.14,.21),yellow)
         joint(x,y,.46,.104)
@@ -209,10 +232,10 @@ def intake(frame):
 
 def roller():
     # Foreground lip: the carriage and load pass underneath this drum.
-    pipe((-.62,.76,.35),(.62,.76,.35),.11,iron)
+    pipe((-.71,.76,.35),(.15,.76,.35),.11,iron)
     for side in (-1,1):
-        pipe((side*.38,.76,.35),(side*.53,.76,.35),.119,copper)
-        joint(side*.568,.76,.345,.116)
+        pipe((-.28+side*.25,.76,.35),(-.28+side*.36,.76,.35),.119,copper)
+        joint(-.28+side*.39,.76,.345,.116)
 
 
 def vent():
@@ -256,13 +279,13 @@ for role in ('nest','trough','loader','unloader'):
     for frame in range(1 if role=='unloader' else 17):
         start(role)
         q=m.sin(m.pi*max(0,frame-1)/15)**2
-        if not frame or role in ('nest','trough'):contacts(1.24 if role=='nest' else .78)
+        if role in ('nest','trough'):contacts(1.24 if role=='nest' else .78)
         if role=='nest':shutter(q)
         if role=='trough':trough(q)
         if role=='loader':
             if frame:boom(.5-.5*m.cos(m.pi*(frame-1)/15))
-            else:loading_bay()
-        if role=='unloader':receiving_bay()
+            else:side_bay(-1)
+        if role=='unloader':side_bay(1)
         if frame==(0 if role in ('loader','unloader') else 8):save(role,size)
         if role=='loader' and frame==8:save('hoist',size)
         render(f'{role}-{frame}',size)

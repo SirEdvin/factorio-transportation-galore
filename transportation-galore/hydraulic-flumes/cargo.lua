@@ -1,8 +1,6 @@
 local view=require('hydraulic-flumes.display')
-local contact=require('item-contact')
 local wanted=require('item-demand')
 local cfg=require('hydraulic-flumes.settings')
-local circuit=require('hydraulic-flumes.circuit')
 local cargo={}
 local wood,steel='tg-flume-crate','tg-flume-steel-crate'
 local capacity={[wood]=48,[steel]=96}
@@ -80,7 +78,6 @@ function cargo.retire(n)
   view.status(n)
 end
 
-local dx,dy={[0]=0,1,0,-1},{[0]=-1,0,1,0}
 local function matches(filters,deny,s)
   if not filters then return true end
   for _,f in pairs(filters) do
@@ -88,16 +85,14 @@ local function matches(filters,deny,s)
   end
   return deny
 end
-function cargo.service(n)
+function cargo.service(n,service,filters)
   local boat,c,g=n.boat,n.cfg,n.group
-  local pick=c.service=='pickup'
-  if pick==boat.slot.valid_for_read then return end
+  local pick=service=='pickup'
   if pick and (g.draining or n.pick_pump==g.pump.id and n.next_pick>g.pulse) then return end
   n.refused=false
-  local d=cfg.side(n)
-  local e,port,recipe,q=contact(n,{n.x+dx[d],n.y+dy[d]},pick)
+  local e,port,recipe,q=cfg.contact(n,service)
+  view.fitting(n,service,port)
   if not port then return end
-  local filters=circuit.filters(n)
   if not pick then
     return matches(filters,c.deny,boat.slot) and wanted(e,port,boat.slot,recipe,q) and port.transfer_from_stack(boat.slot)>0
   end

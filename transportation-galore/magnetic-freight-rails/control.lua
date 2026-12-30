@@ -14,15 +14,19 @@ local function move()
   listen()
 end
 local function service()
-  T.wake(true)
-  T.service(storage.mag.stations[game.tick%3])
+  local g=storage.mag
+  if next(g.views) then ui.refresh() end
+  if g.count>0 or next(g.power) then
+    T.wake(true)
+    T.service(g.stations[game.tick%3])
+  end
   listen()
 end
 listen=function()
   local g=storage.mag
   if not g then return end
   local f=enabled and next(g.moving)~=nil
-  local s=enabled and (g.count>0 or next(g.power)~=nil)
+  local s=enabled and (g.count>0 or next(g.power)~=nil or next(g.views)~=nil)
   if f~=fast then fast=f; on_tick('magnetic',f and move or nil) end
   if s~=slow then slow=s; script.on_nth_tick(11,s and service or nil) end
 end
@@ -169,7 +173,8 @@ register(ev.on_gui_opened,function(event)
   local n=e and e.valid and storage.mag.nodes[e.unit_number]
   if n and n.inv then ui.open(game.get_player(event.player_index),n,false) end
 end)
-for _,event in ipairs{ev.on_gui_click,ev.on_gui_selection_state_changed,ev.on_gui_confirmed,ev.on_gui_text_changed} do
+for _,event in ipairs{ev.on_gui_click,ev.on_gui_selection_state_changed,ev.on_gui_confirmed,ev.on_gui_text_changed,
+    ev.on_gui_value_changed,ev.on_gui_elem_changed,ev.on_gui_switch_state_changed,ev.on_gui_checked_state_changed} do
   local previous=script.get_event_handler(event)
   script.on_event(event,function(data)
     if previous then previous(data) end
@@ -177,13 +182,14 @@ for _,event in ipairs{ev.on_gui_click,ev.on_gui_selection_state_changed,ev.on_gu
   end)
 end
 for _,event in ipairs{ev.on_gui_closed,ev.on_player_changed_force,ev.on_player_changed_surface,ev.on_player_left_game} do
-  register(event,function(data) ui.close(data.player_index) end)
+  register(event,ui.closed)
 end
 script.on_event('tg-mag-panel',function(event)
   local p=game.get_player(event.player_index)
   local n=enabled and p.selected and storage.mag.nodes[p.selected.unit_number]
   if n and n.inv and ui.can_open(p,n) then p.opened=n.entity
   else ui.open(p,n and n.cfg and n or nil,true) end
+  listen()
 end)
 local function blueprint(e,plan,index)
   local n=e.unit_number and storage.mag.nodes[e.unit_number]

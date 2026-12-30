@@ -59,11 +59,19 @@ local function service(n)
     storage.flumes.moving[b.id]=b
     return 'resuming'
   end
-  if not b.serviced and n.cfg and n.cfg.service then
+  if not b.serviced and n.role=='channel' then
     b.serviced=true
-    if circuit.permits(n) and cargo.service(n) then
+    local put=b.slot.valid_for_read and circuit.permits(n,'delivery')
+    local take=(put or not b.slot.valid_for_read) and circuit.permits(n,'pickup')
+    if not put and not take then return end
+    local filters=circuit.filters(n)
+    put=put and cargo.service(n,'delivery',filters)
+    take=take and not b.slot.valid_for_read and cargo.service(n,'pickup',filters)
+    if put or take then
       circuit.changed(n.group,b)
-      view.lift(n)
+      view.lift(n,put,take)
+      -- A replacement stack of the same item may have a different spoil tick.
+      if put and take then view.boat(n,true) end
     end
   end
 end
@@ -96,8 +104,12 @@ local function grant(requests,moves,taken)
 end
 function traffic.step(g)
   for id,n in pairs(g.lifts) do
-    n.machine.animation_speed=0
-    n.machine.animation_frame=n.selected==1 and 7 or 0
+    if n.machine then
+      n.machine.animation_speed=0
+      n.machine.animation_frame=n.selected==1 and 7 or 0
+    end
+    if n.scoop then n.scoop.animation_speed=0;n.scoop.animation_frame=0 end
+    if n.rollers then n.rollers.animation_speed=0;n.rollers.animation_frame=0 end
     g.lifts[id]=nil
   end
   local pump=g.pump

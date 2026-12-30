@@ -1,6 +1,6 @@
 local check=require('profile')
 local place=require('flume-scene')
-local filters=require('__transportation-galore__.hydraulic-flumes.circuit').filters
+local circuit=require('__transportation-galore__.hydraulic-flumes.circuit')
 local cfg=require('__transportation-galore__.hydraulic-flumes.settings')
 local plate,crate='iron-plate','tg-flume-crate'
 script.on_init(function()
@@ -11,9 +11,9 @@ script.on_init(function()
   s.always_day=true; s.daytime=0
   s.request_to_generate_chunks({0,0},2); s.force_generate_chunk_requests()
   local tiles={}
-  for x=-21,25 do for y=-11,55 do tiles[#tiles+1]={name='stone-path',position={x,y}} end end
+  for x=-21,25 do for y=-11,63 do tiles[#tiles+1]={name='stone-path',position={x,y}} end end
   s.set_tiles(tiles,true,true,true)
-  for _,e in pairs(s.find_entities_filtered{area={{-21,-11},{26,56}},type={'tree','resource','simple-entity'}}) do e.destroy() end
+  for _,e in pairs(s.find_entities_filtered{area={{-21,-11},{26,64}},type={'tree','resource','simple-entity'}}) do e.destroy() end
   log('TG_SCENE_READY '..serpent.line(script.active_mods))
 end)
 local red,green=defines.wire_connector_id.circuit_red,defines.wire_connector_id.circuit_green
@@ -62,6 +62,10 @@ local function connectors(s,t)
   elseif t==50 then
     check_bus(red);check_bus(green,storage.bus)
     assert(e.get_signal(signal('T'),green)==7 and e.get_signal(signal('T'),red)==0)
+    local probe={entity=e,cfg=cfg.pump{wired=true,input_green=false}}
+    assert(circuit.request(probe)==0)
+    probe.cfg.input_green,probe.cfg.input_red=true,false
+    assert(circuit.request(probe)==7)
     assert(port(e,green).disconnect_from(port(storage.bus,green)))
   elseif t==60 then
     check_bus(red);check_bus(green);wire(e,storage.bus,red)
@@ -81,7 +85,7 @@ local function comparisons(s)
   local quality=script.feature_flags.quality and 'uncommon' or 'normal'
   local tests={{'<',-2,-1},{'≤',-1,0},{'=',-1,0},{'≠',0,-1},{'≥',-1,-2},{'>',0,-1}}
   storage.lines={}
-  for i=1,16 do
+  for i=1,20 do
     local x,y=(i-1)%4*12-18,18+math.floor((i-1)/4)*10
     local function at(name,a,b) return (assert(s.create_entity{name=name,position={x+a+.5,y+b+.5},force='player'})) end
     local op,yes,no=table.unpack(tests[(i-1)%6+1])
@@ -93,7 +97,13 @@ local function comparisons(s)
       local gate={signal=signal('A'),op=op,limit=-1}
       if i>6 then gate.right=signal('B');gate.limit=nil end
       local c={service=role,side=3,enabled=true,condition=gate,set_filters=true,use_filters=false}
-      if i>12 then
+      if i>16 then
+        -- Off, empty denylist, exact Take, and an empty allowlist only at Put.
+        c.enabled=false;c.set_filters=false;c.use_filters=i~=17;c.deny=i==18
+        if i==17 then c.filters={{name='battery'}}
+        elseif i==19 then c.filters={{name=plate,quality='normal'}}
+        elseif i==20 and role=='pickup' then c.filters={{name=plate}} end
+      elseif i>12 then
         c.enabled=false;c.set_filters=i<=14;c.deny=i==14 or i==16;c.use_filters=i>14
         c.filters={{name=plate}}
         if i==13 then c.enabled=true;c.use_filters=true end
@@ -132,15 +142,25 @@ local function verify(t)
     local src,dst=a.src.get_item_count(stack),a.dst.get_item_count(stack)
     if i<=12 then
       if t==350 then
-        local slots=filters({entity=a.channel,cfg={set_filters=true}})
+        local probe={entity=a.channel,cfg={set_filters=true}}
+        local slots=circuit.filters(probe)
         assert(#slots==5 and slots[1].name=='coal' and slots[5].name==plate)
         assert(slots[5].quality==(script.feature_flags.quality and 'uncommon' or 'normal'))
+        probe.cfg.input_green=false
+        assert(circuit.filters(probe)[1].name=='battery')
+        probe.cfg.input_red=false
+        assert(#circuit.filters(probe)==0)
         set(a.take,'A',a.yes)
       elseif t==750 then set(a.put,'A',a.yes) end
       assert(src==(t==350 and 17 or 0) and dst==(t>750 and 17 or 0),serpent.line{i,t,src,dst})
       assert(a.src.get_item_count('battery')==1)
+    elseif i==20 then
+      assert(src==0 and dst==0 and a.src.get_item_count('battery')==1)
+      local p=a.src.position
+      local boats=a.src.surface.find_entities_filtered{name='tg-flume-float',area={{p.x-2,p.y},{p.x+5,p.y+4}}}
+      assert(#boats==1 and boats[1].get_item_count(stack)==17)
     else
-      local accept=i==14 or i==15
+      local accept=i==14 or i==15 or i==17 or i==18 or (i==19 and not script.feature_flags.quality)
       assert(src==(accept and 0 or 17) and dst==(accept and 17 or 0),serpent.line{i,t,src,dst})
     end
   end

@@ -47,7 +47,7 @@ local function setup()
   assert(storage.winder.insert{name='coal',count=1}==1)
   put('tg-beetle-arrow',-5,-1,4)
   storage.src=put('tg-beetle-loader',-2,-1,4)
-  put('tg-beetle-junction',0,-1,0)
+  put('tg-beetle-junction',0,-1,4)
   storage.belts={}
   for y=-4,4 do storage.belts[y]=put('transport-belt',2,y,8) end
   put('tg-beetle-arrow',4,-1,8)

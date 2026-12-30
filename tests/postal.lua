@@ -64,7 +64,9 @@ local function setup(s,y,host)
   assert(#line.rack==4 and not box.operable and not box.prototype.selectable_in_game)
   local slot = line.sender.get_inventory(defines.inventory.chest)[1]
   assert(slot.set_stack{name=mail,count=8,ammo=3})
-  assert(line.receiver.insert{name='copper-plate',count=1}==1)
+  if host=='locomotive' then
+    remote.call('tg-postal-test','restrict',line.receiver,line.sender,car,true)
+  else assert(line.receiver.insert{name='copper-plate',count=1}==1) end
   return line
 end
 
@@ -128,6 +130,13 @@ local function drive(line,t)
     log('TG_PICKUP '..car.name..' '..t..' x='..x..' mail=8 freight=75')
   end
   if t==260 then
+    if car.type=='locomotive' then
+      -- Empty, in reach and correctly addressed: only the item filter refused it.
+      assert(x>8 and line.picked and b==8 and dst.get_item_count()==0)
+      remote.call('tg-postal-test','restrict',dst,src,car,false)
+      block=dst.insert{name='copper-plate',count=1}
+      log('TG_FILTER rejected magazines; cleared before reload')
+    end
     assert(x>8 and line.picked and b==8 and block==1 and c==0,'outward x='..x..' rack='..b)
     line.blocked=true
     log('TG_BLOCKED '..t..' x='..x..' rack=8 copper=1')

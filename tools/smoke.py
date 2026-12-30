@@ -48,7 +48,7 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         shutil.copyfile(archive, mods / archive.name)
     elif legacy:
         # Keep the original ZIP and saves immutable; load only the built candidate.
-        assert (benchmark or fixture.name in ('flume-migration.lua', 'courier-upgrade.lua', 'biter-upgrade.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua')) and INFO['version'] != '0.1.1'
+        assert (benchmark or fixture.name in ('flume-migration.lua', 'courier-upgrade.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua')) and INFO['version'] != '0.1.1'
         old = legacy / mode
         source = old / 'mods' / 'transportation-galore_0.1.1.zip'
         assert hashlib.sha256(source.read_bytes()).hexdigest() in (
@@ -85,7 +85,7 @@ end})
     automation = fixture.name == 'biter-legacy-automation.lua'
     if fixture.name.startswith('flume') or automation:
         shutil.copyfile(ROOT / 'tests/flume-scene.lua', probe / 'flume-scene.lua')
-    if routes or fixture.name.startswith('biter-'):
+    if routes or fixture.name.startswith('biter-') or fixture.name == 'courier-defense.lua':
         shutil.copyfile(ROOT / 'tests/biter-scene.lua', probe / 'biter-scene.lua')
     windows = fixture.name in ('transport-windows.lua', 'transport-shortcuts.lua')
     if routes or benchmark or windows or fixture.name == 'transport-plans.lua' or fixture.name.startswith('courier-'):
@@ -123,11 +123,11 @@ end})
     config.write_text(f'[path]\nread-data={engine}/data\nwrite-data={case}\n'
                       '[other]\ncheck-updates=false\nautosave-interval=0\n'
                       '[graphics]\ncache-sprite-atlas=false\n')
-    interactive = windows or fixture.name == 'quantum-panel.lua'
+    interactive = windows or fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua')
     if interactive and demo:
         with config.open('a') as out:
             out.write('[interface]\n')
-            if fixture.name == 'quantum-panel.lua':
+            if fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua'):
                 out.write('hide-achievement-popups=true\nshow-tips-and-tricks-notifications=false\n')
             out.write('ui-scale-mode=manual-pixels\ncustom-ui-scale=' +
                       ('0.75' if os.getenv('TG_COMPACT') == '1' else '1') + '\n')
@@ -153,7 +153,8 @@ end})
                         proc.stdin.flush()
                     proc.wait(timeout=20)
                 else:
-                    proc.wait(timeout=300 if interactive and demo else 180)
+                    long_walk = fixture.name in ('biter-range.lua', 'biter-return-feed.lua') and '--test-save' in args
+                    proc.wait(timeout=600 if long_walk else 300 if interactive and demo else 180)
             finally:
                 if proc.poll() is None:
                     proc.kill()
@@ -331,7 +332,7 @@ end})
                 f"s.forced_value={str(state not in ('disabled', 'off-' + m)).lower()} end" for m in methods))
             for package in ((source, archive) if legacy else (archive,)):
                 (probe / 'case.lua').write_text(
-                    f"return {{name='{state}', direct={str(bool(released or not legacy)).lower()}, legacy={str(package == source).lower()}}}")
+                    f"return {{name='{state}', direct={str(bool(released or not legacy)).lower()}, matched={str(bool(legacy)).lower()}, legacy={str(package == source).lower()}}}")
                 version = package.stem.split('_')[-1]
                 label = f'{version}-{state}' if not released else ('released-' if package == source else 'candidate-') + state
                 profile.write_text(current.replace(INFO['version'], version))
@@ -341,6 +342,13 @@ end})
                 scene = case / f'{label}.zip'
                 phase(label + '-map', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
                 measure(label, scene)
+        if not legacy and os.getenv('TG_WINDOW_BENCH') == '1':
+            # Same active map, player and cargo assertions; alternate to expose timing drift.
+            for i, state in enumerate(('closed', 'open', 'open', 'closed')):
+                (probe / 'case.lua').write_text(f"return {{name='active', direct=true, window='{state}'}}")
+                text = phase(f'window-{i}-{state}', ['--test-save', scene, '--test-ticks', '9100'], 'TG_BENCH_OK')
+                sample, = [line.split('TG_WINDOW_TIME ')[1] for line in text.splitlines() if 'TG_WINDOW_TIME ' in line]
+                print(mode, 'wall time per tick', sample, flush=True)
         if released or not legacy:
             # Inspect the real fast-listener flags in a disposable, untimed replay.
             (mods / archive.name).rename(case / archive.name)
@@ -355,13 +363,18 @@ end})
             with (mods / archive.stem / 'control.lua').open('a') as controller:
                 controller.write('\n' + (ROOT / 'tests/transport-drain.lua').read_text())
             (probe / 'settings-final-fixes.lua').unlink()
-            (probe / 'case.lua').write_text("return {name='active', direct=true, legacy=false, drain=true}")
+            if not legacy:
+                (probe / 'case.lua').write_text("return {name='idle', direct=true, probe=true}")
+                phase('factory-dormant', ['--test-save', case / f"{INFO['version']}-idle.zip",
+                                          '--test-ticks', '9100'], 'TG_DORMANT')
+            (probe / 'case.lua').write_text("return {name='active', direct=true, drain=true," +
+                                            ("matched=true}" if legacy else "probe=true}"))
             active = 'candidate-active.zip' if released else f"{INFO['version']}-active.zip"
             phase('factory-drain', ['--test-save', case / active,
-                                    '--test-ticks', '10500'], 'TG_DRAINED')
+                                    '--test-ticks', '15500'], 'TG_DRAINED')
         return
 
-    if legacy and fixture.name in ('courier-upgrade.lua', 'biter-upgrade.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua'):
+    if legacy and fixture.name in ('courier-upgrade.lua', 'postal-upgrade.lua', 'magnetic-alerts.lua', 'quantum.lua'):
         # Generate live work on the actual old player ZIP, not the candidate.
         (mods / archive.name).unlink()
         shutil.copyfile(source, mods / source.name)
@@ -373,20 +386,8 @@ end})
         (mods / source.name).unlink()
         shutil.copyfile(archive, mods / archive.name)
         profile.write_text(current)
-        if fixture.name != 'biter-upgrade.lua':
-            ticks = '500' if fixture.name == 'courier-upgrade.lua' else '800'
-            phase('upgrade', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
-            return
-        original = cold.rename(cold.with_name('legacy.zip'))
-        for enabled in (True, False):
-            scene = case / 'upgrade-input.zip'
-            shutil.copyfile(original, scene)
-            startup('cargo-biters', enabled)
-            snapshot('upgrade' if enabled else 'disable')
-            for name in (('active',) if enabled else ('disabled', 'resumed')):
-                startup('cargo-biters', name != 'disabled')
-                phase(name, ['--test-save', cold, '--test-arg', name, '--test-ticks', '5000'], 'TG_DELIVERED')
-            cold.rename(cold.with_name('active.zip' if enabled else 'disabled.zip'))
+        ticks = '500' if fixture.name == 'courier-upgrade.lua' else '800'
+        phase('upgrade', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
         return
     if legacy:
         shutil.copyfile(old / 'saves/tg.zip', scene)
@@ -406,7 +407,35 @@ end})
         startup('hydraulic-flumes', True)
         verify('resumed', cold)
         return
-    phase('create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+    if fixture.name == 'biter-eggs.lua' and not demo:
+        settings = case / 'map.json'
+        for name in ('wild', 'peaceful', 'synthetic'):
+            scene = case / f'{name}.zip'
+            settings.write_text(json.dumps(dict(width=128, height=128, peaceful_mode=name == 'peaceful',
+                autoplace_controls={'enemy-base': dict(frequency=1, size=0 if name == 'synthetic' else 1)})))
+            phase(name + '-create', ['--create', scene, '--map-gen-settings', settings, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+            if name == 'wild':
+                snapshot()
+                phase('expiry', ['--test-save', cold, '--test-arg', name, '--test-ticks', '433000'], 'TG_DELIVERED')
+            else:
+                phase(name, ['--test-save', scene, '--test-arg', name, '--test-ticks', '2400'], 'TG_DELIVERED')
+        startup('cargo-biters', False)
+        phase('disabled', ['--test-save', cold, '--test-arg', 'disabled', '--test-ticks', '60'], 'TG_DELIVERED')
+        if mode == 'base':
+            startup('cargo-biters', True)
+            info = probe / 'info.json'
+            info.write_text(json.dumps({**json.loads(info.read_text()), 'spoiling_required': True}))
+            phase('spoil-only', ['--test-save', case / 'peaceful.zip', '--test-arg', 'spoil-only',
+                                 '--test-ticks', '100'], 'TG_DELIVERED')
+        return
+    layout = []
+    if fixture.name in ('biter-range.lua', 'biter-return-feed.lua'):
+        # Avoid simulating expanding wild colonies along the entire measured corridor.
+        settings = case / 'corridor.json'
+        settings.write_text(json.dumps(dict(width=2688, height=160,
+            autoplace_controls={'enemy-base': dict(frequency=1, size=0)})))
+        layout = ['--map-gen-settings', settings]
+    phase('create', ['--create', scene, '--map-gen-seed', '1', *layout], 'TG_SCENE_READY')
     if direct_ticks is not None:
         phase('cold', ['--test-save', scene, '--test-arg', mode, '--test-ticks', str(direct_ticks)], 'TG_DELIVERED')
         return
@@ -418,17 +447,25 @@ end})
             scene = case / 'saves/_autosave-changeover.zip'
             phase('refill', ['--load-game', scene, *args], 'TG_DELIVERED')
             return
+        if fixture.name == 'biter-recovery.lua':
+            print('After TG_RESCUE hover the stranded worker and press Ctrl+Shift+B.')
+        if fixture.name == 'biter-nest.lua':
+            print('After TG_REWIRED, Shift-click iron into the nest and back. Check Breed if and leave G > 0. Watch delivery and return.')
         if fixture.name == 'biter-editor.lua':
-            print('Keep the nest open. Enable the route, move plates up after pickup, disable after the next pickup. Each complete edit takes effect immediately.')
+            print('After TG_EDIT edit Wall supply. Test Escape and right-click clearing, then select Set requests.')
+            print('Try uncommon magazines in Space Age. Set 4 normal firearm magazines in Wall supply; the wired iron request stays separate.')
         if fixture.name == 'quantum-panel.lua':
-            print('On the second end, pick up and replace the copper first. On both ends: Interplanetary in Space Age only, then 40 kg, then 0427 and Enter.')
+            print('First follow TG_LIMIT: mass 1000, cancel an edit, mass 0, iron plate, count 2147483647 then 1 then 2147483647, clear item. Type 33 kg, press Enter after TG_LIMIT confirm. At TG_LIMIT reach, type 44 kg without confirming. Wait for TG_PANEL. On the second end, pick up and replace the copper first. On both ends: Interplanetary in Space Age only, then 40 kg, then 0427 and Enter.')
             print('After the swap, follow TG_TYPE in demo.log: 04, wait for 27, type 27 then Enter. Wait for TG_DELIVERED.')
         if fixture.name == 'quantum-copy.lua':
             print('Follow the prompts: Shift-right-click the source, then Shift-left-click the middle chamber.')
+        if fixture.name == 'magnetic-panel.lua':
+            print('Ctrl+Shift+M on coil. Cancel 121 and 0, boost 1 then 120, brake 120, 0, 1, set 12, boost. '
+                  'Escape. Loaded run with 400 iron plates, cancel a count edit, try iron ore and a shell, clear and use Empty return.')
         if fixture.name == 'transport-shortcuts.lua':
-            print('Follow TG_SHORTCUT in demo.log: Ctrl+Shift+G for loader, Ctrl+Shift+M for coil, switch and empty ground, then postal and link shortcuts. Escape after TG_CANCEL; Q clears the link tool.')
+            print('Follow TG_SHORTCUT in demo.log: Ctrl+Shift+G for loader, Ctrl+Shift+M for coil, switch and empty ground, then the postal shortcut. Escape after TG_CANCEL.')
         elif windows:
-            print('Click each building four tiles north of the player. Close each window on TG_CLOSE in demo.log.')
+            print('Click each building four tiles north of the player; use Ctrl+Shift+G over the final junction. Close each window on TG_CLOSE in demo.log. On TG_MAIL select iron plate, reopen its picker and cancel with Escape, close the chest, then right-click to clear after reopening.')
         print('Close Factorio after TG_DELIVERED.', flush=True)
         phase('demo', ['--load-game', scene, '--disable-audio', '--window-size', '1280x720'],
               'TG_DELIVERED')
@@ -483,7 +520,8 @@ end})
         phase('after', ['--test-save', cold.with_name('after.zip'), '--test-arg', mode,
                         '--test-ticks', '19500'], 'TG_DELIVERED')
     ticks = {'quantum-planets.lua': '19500', 'courier-power.lua': '2600', 'courier-queue.lua': '2800', 'flumes.lua': '2500', 'flume-fleet.lua': '3900',
-             'flume-wires.lua': '2900', 'biters.lua': '3500', 'biter-returns.lua': '4000'}.get(fixture.name, '800')
+             'flume-wires.lua': '2900', 'biter-saddle.lua': '24500', 'biter-docking.lua': '3200',
+             'biters.lua': '3500', 'biter-returns.lua': '4000', 'biter-groups.lua': '3800'}.get(fixture.name, '800')
     replay = phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
     if fixture.name == 'quantum-planets.lua' and mode == 'space-age':
         scene = case / 'cooling.zip'

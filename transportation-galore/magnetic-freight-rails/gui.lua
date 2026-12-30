@@ -2,6 +2,7 @@ local C=require('magnetic-freight-rails.cargo')
 local E=require('magnetic-freight-rails.energy')
 local T=require('magnetic-freight-rails.traffic')
 local path=require('magnetic-freight-rails.path')
+local picker=require('value-picker')
 local ui={}
 local letters={'A','B','C','D','E','F','G','H'}
 local function text(k,...) return {'tg-mag.'..k,...} end
@@ -42,6 +43,7 @@ end
 function ui.close(index)
   local v=storage.mag.views[index]
   if not v then return end
+  picker.dismiss(v)
   storage.mag.views[index]=nil
   -- Pre-upgrade previews left per-player labels on the track.
   for _,o in pairs(v.overlay or {}) do if o.valid then o.destroy() end end
@@ -49,19 +51,50 @@ function ui.close(index)
 end
 local function label(r,s) return r.add{type='label',caption=s} end
 local function button(r,k) return r.add{type='button',caption=text(k)} end
-local function row(r) return r.add{type='flow',direction='horizontal'} end
+local function row(parent)
+  local line=parent.add{type='flow'}
+  line.style.vertical_align='center';line.style.horizontally_stretchable=true
+  return line
+end
+local function spring(line)
+  line.add{type='empty-widget'}.style.horizontally_stretchable=true
+end
+local function switch(line,left,right,state)
+  return line.add{type='switch',switch_state=state and 'right' or 'left',
+    left_label_caption=text(left),right_label_caption=text(right)}
+end
 local function list(r,items,index)
   local d=r.add{type='drop-down',items=items,selected_index=index}
-  d.style.width=items==letters and 60 or 128
+  d.style.width=items==letters and 64 or 156
   return d
 end
-local function number(r,value)
-  local f=r.add{type='textfield',numeric=true,allow_negative=false,allow_decimal=false,text=tostring(value)}
-  f.style.width=85
-  return f
-end
 local function report(v,key,...)
-  v.result.caption=text(key,...)
+  v.result.visible=key~=nil
+  v.result.caption=key and text(key,...) or ''
+  if key~='prediction' then v.steps.visible=false end
+  v.result.style.font_color=key=='prediction' and {1,1,1} or {1,.72,.28}
+end
+local function size_grid(grid,narrow)
+  grid.style.horizontal_spacing=narrow and 5 or 16
+  grid.children[1].style.minimal_width=narrow and 36 or 102
+  grid.children[2].style.minimal_width=narrow and 50 or 80
+end
+local function checkpoints(v)
+  local grid=v.steps.add{type='table',column_count=3}
+  grid.style.horizontally_stretchable=true
+  grid.style.column_alignments[2]='right';grid.style.column_alignments[3]='right'
+  grid.style.vertical_spacing=0
+  local function header(key,help)
+    local h=label(grid,text(key));h.style.font='default-bold';h.tooltip=text(help)
+  end
+  header('at','point-tip');header('units','speed-tip');header('brakes','brakes-tip')
+  size_grid(grid,v.narrow)
+  return grid
+end
+local function valid_sample(v,item)
+  if item.name==C.shell then report(v,'bad-shell');return false end
+  if v.amount<1 or v.amount>4*item.stack_size then report(v,'bad-count',4*item.stack_size);return false end
+  return true
 end
 local function preview(v,back)
   v.steps.clear()
@@ -82,13 +115,13 @@ local function preview(v,back)
     end
   elseif v.item.elem_value then
     local p=prototypes.item[v.item.elem_value]
-    local count=tonumber(v.count.text)
-    if not count or count<1 or count>4*p.stack_size or p.name==C.shell then report(v,'bad-count'); return end
-    mass=50000+p.weight*count
+    if not valid_sample(v,p) then return end
+    mass=50000+p.weight*v.amount
   end
   local route,err=path.preview(source,address,home)
   if err then report(v,err); return end
   if route[1].n.role~='coil' or route[1].n.cfg.brake or route[1].n.cfg.speed==0 then report(v,'first'); return end
+  local grid=checkpoints(v)
   local k,gate=0,1
   while not route[gate].gate do gate=gate+1 end
   local first=gate
@@ -110,12 +143,16 @@ local function preview(v,back)
     local stop=math.ceil(k/E.pulse)
     if reason or s.limit or s.gate or node.role=='coil' then
       local point=node.role=='coil' and text(node.cfg.brake and 'brake' or 'boost') or node.entity.localised_name
-      label(v.steps,text('speed',point,math.floor(node.x),math.floor(node.y),speed,s.limit or 120,stop))
+      local position=text('point',point,math.floor(node.x),math.floor(node.y))
+      local name=label(grid,point)
+      name.tooltip=position;name.style.maximal_width=102
+      label(grid,text('speed',speed,s.limit or 120)).tooltip=position
+      label(grid,tostring(stop)).tooltip=text('brakes-tip')
     end
     if reason then
       local distance=(s.start+(node.role=='coil' and s.len or 0))/1000
       v.steps.visible=true
-      report(v,'prediction',mass/1000,distance,text(reason),speed,stop)
+      report(v,'prediction',mass/1000,distance,text(reason))
       return
     end
   end
@@ -136,54 +173,122 @@ local function recovery(v,p)
   end
   if not next(v.claims) then label(pane,text('none')) end
 end
+local function heading(v)
+  local n,r=v.node,v.root
+  local bar=row(r)
+  local caption=not n and text('recover') or n.inv and text('routing') or n.entity.localised_name
+  local name=bar.add{type='label',style='frame_title',caption=caption}
+  if v.floating then
+    local space=bar.add{type='empty-widget',style='draggable_space'}
+    name.drag_target=r;space.drag_target=r
+    space.style.horizontally_stretchable=true;space.style.height=24
+  else spring(bar) end
+  if n then
+    v.rescue=bar.add{type='sprite-button',style='frame_action_button',sprite='item/'..C.shell,tooltip=text('recover')}
+  end
+  if v.floating then
+    v.close=bar.add{type='sprite-button',style='frame_action_button',sprite='utility/close',tooltip={'gui.close'}}
+  end
+end
+local function section(body)
+  local group=body.add{type='flow',direction='vertical'}
+  group.style.padding=12;group.style.vertical_spacing=6;group.style.horizontally_stretchable=true
+  return group
+end
+local function track(v,body)
+  local n=v.node
+  local group=section(body);group.name='track'
+  body.style.width=396
+  local camera=group.add{type='camera',position=n.entity.position,surface_index=n.surface.index,zoom=2}
+  camera.style.size={372,126};camera.ignored_by_interaction=true
+  if n.role=='coil' then
+    local line=row(group)
+    line.name='settings'
+    v.mode=switch(line,'boost','brake',n.cfg.brake)
+    spring(line);label(line,text('speed-label'))
+    v.speed=picker.slot(line,'target_speed',n.cfg.speed);label(line,text('units'))
+  else
+    local grid=group.add{type='table',column_count=4}
+    grid.style.horizontal_spacing=12;grid.style.vertical_spacing=4
+    v.rules={}
+    for i,c in ipairs(letters) do
+      label(grid,c).style.font='default-bold'
+      v.rules[i]=list(grid,{text('unset'),text('ahead'),text('right')},n.cfg[i])
+    end
+  end
+end
+local function station(v,body)
+  local c=v.node.cfg
+  local route=section(body)
+  route.style.top_padding=8;route.style.bottom_padding=8;route.style.vertical_spacing=4
+  v.mode=switch(route,'loader','receiver',c.receiver)
+  local line=row(route)
+  label(line,text('address'));spring(line);v.address=list(line,letters,c.address)
+  if not c.receiver then
+    line=row(route);label(line,text('target'));spring(line);v.target=list(line,letters,c.target)
+  end
+  local header=body.add{type='frame',style='repeated_subheader_frame'}
+  header.style.horizontally_stretchable=true;header.style.left_padding=12
+  header.add{type='label',style='heading_2_label',caption=text('forecast'),tooltip=text('assume')}
+  local forecast=section(body);forecast.name='planner'
+  forecast.style.top_padding=8;forecast.style.bottom_padding=8;forecast.style.vertical_spacing=4
+  if not c.receiver then
+    line=row(forecast)
+    v.sample=label(line,text('sample'));v.sample.tooltip=text('hint');spring(line)
+    v.item=line.add{type='choose-elem-button',name='sample',elem_type='item',tooltip=text('hint')}
+    v.amount=50
+    v.count=picker.slot(line,'quantity',v.amount)
+    v.count.visible=false;v.count.enabled=false
+  end
+  v.denied=forecast.add{type='checkbox',name='blocked',caption=text('deny'),tooltip=text('deny-tip'),state=false}
+  local actions=row(forecast)
+  if not c.receiver then v.out=button(actions,'predict');v.out.style.padding=0 end
+  v.back=button(actions,'return');v.back.style.padding=0;v.back.style.horizontally_stretchable=true
+  v.result=forecast.add{type='label',name='forecast',visible=false}
+  v.result.style.single_line=false;v.result.style.font='default-bold'
+  v.result.style.top_margin=2
+  v.steps=forecast.add{type='scroll-pane',name='checkpoints'}
+  v.steps.style.maximal_height=106;v.steps.style.horizontally_stretchable=true
+  v.steps.visible=false
+end
+-- The native circuit pane can stay open even after the last wire is removed.
+local function fit(v,p)
+  local narrow=p.display_resolution.width/p.display_scale<1536
+  if v.narrow==narrow then return end
+  v.narrow=narrow
+  if v.steps.visible then size_grid(v.steps.children[1],narrow) end
+  v.root.style.width=narrow and 212 or 332
+  v.result.style.width=narrow and 162 or 282
+  v.notice.style.maximal_width=narrow and 162 or 282
+  if v.out then
+    v.sample.caption=text(narrow and 'sample-short' or 'sample')
+    v.out.caption=text(narrow and 'loaded-short' or 'predict')
+    v.back.caption=text(narrow and 'return-short' or 'return')
+    v.out.style.width=narrow and 80 or 138
+    v.back.style.width=narrow and 80 or 138
+  end
+end
 function ui.open(p,n,floating)
   if n and (not n.cfg or not ui.can_open(p,n)) or not n and not allowed(p,'open_gui') then return end
+  local old=storage.mag.views[p.index]
+  if old and old.resume and old.node==n and old.root.valid then return end
   ui.close(p.index)
   if floating then p.opened=nil end
   local parent=floating and p.gui.screen or p.gui.relative
-  local args={type='frame',name='tg_mag',caption=n and n.entity.localised_name or text('recover'),direction='vertical'}
+  local args={type='frame',name='tg_mag',direction='vertical'}
   if not floating then args.anchor={gui=defines.relative_gui_type.container_gui,position=defines.relative_gui_position.right,name=n.entity.name} end
   local r=parent.add(args)
   local v={index=p.index,root=r,node=n,original=n and n.cfg,rev=n and n.rev,floating=floating}
   storage.mag.views[p.index]=v
-  if not n then recovery(v,p)
-  elseif n.inv then
-    local line=row(r)
-    v.mode=list(line,{text('loader'),text('receiver')},n.cfg.receiver and 2 or 1)
-    label(line,text('address')); v.address=list(line,letters,n.cfg.address)
-    label(line,text('target')); v.target=list(line,letters,n.cfg.target)
-    label(r,text('assume'))
-    local opts=row(r)
-    if not n.cfg.receiver then
-      v.item=opts.add{type='choose-elem-button',elem_type='item'}
-      v.count=number(opts,50)
-      v.out=button(opts,'predict')
-    end
-    v.back=button(opts,'return')
-    v.denied=r.add{type='checkbox',caption=text('deny'),state=false}
-    v.result=label(r,text('hint'))
-    v.result.style.single_line=false
-    v.result.style.maximal_width=415
-    v.steps=r.add{type='scroll-pane'}
-    v.steps.style.maximal_height=112
-    v.steps.visible=false
-  elseif n.role=='coil' then
-    local line=row(r)
-    v.mode=list(line,{text('boost'),text('brake')},n.cfg.brake and 2 or 1)
-    v.speed=number(line,n.cfg.speed); label(line,text('range'))
-  else
-    local grid=r.add{type='table',column_count=4}
-    v.rules={}
-    for i,c in ipairs(letters) do
-      label(grid,c); v.rules[i]=list(grid,{text('unset'),text('ahead'),text('right')},n.cfg[i])
-    end
-  end
-  local line=row(r)
+  heading(v)
   if n then
-    v.rescue=button(line,'recover')
-    v.notice=label(r,''); v.notice.style.single_line=false; v.notice.style.maximal_width=370
-  end
-  v.close=button(line,'close')
+    local body=r.add{type='frame',name='body',direction='vertical',style='inside_shallow_frame'}
+    body.style.horizontally_stretchable=true
+    if n.inv then station(v,body) else track(v,body) end
+    v.notice=label(r,'');v.notice.visible=false;v.notice.style.single_line=false
+    v.notice.style.maximal_width=372;v.notice.style.font_color={1,.72,.28}
+    if n.inv then fit(v,p) end
+  else recovery(v,p) end
   if floating then r.auto_center=true; p.opened=r end
 end
 function ui.update(n,t)
@@ -197,17 +302,47 @@ function ui.update(n,t)
 end
 local ev=defines.events
 local function sync(v,key)
+  picker.dismiss(v)
   local n=v.node
   v.original,v.rev=n.cfg,n.rev
   if n.inv then
-    v.mode.selected_index=n.cfg.receiver and 2 or 1
-    v.address.selected_index,v.target.selected_index=n.cfg.address,n.cfg.target
-    v.steps.visible=false; report(v,'hint')
+    v.mode.switch_state=n.cfg.receiver and 'right' or 'left'
+    v.address.selected_index=n.cfg.address
+    if v.target then v.target.selected_index=n.cfg.target end
+    report(v)
   elseif v.speed then
-    v.mode.selected_index=n.cfg.brake and 2 or 1
-    v.speed.text=tostring(n.cfg.speed)
+    v.mode.switch_state=n.cfg.brake and 'right' or 'left'
+    picker.show(v.speed,n.cfg.speed)
   else for i,l in ipairs(v.rules) do l.selected_index=n.cfg[i] end end
+  v.notice.visible=key~=nil
   v.notice.caption=key and text(key) or ''
+end
+function ui.closed(event)
+  local v=storage.mag.views[event.player_index]
+  if v and v.picker and event.name==ev.on_gui_closed then
+    picker.dismiss(v);v.resume=true
+  else ui.close(event.player_index) end
+end
+function ui.refresh()
+  for index,v in pairs(storage.mag.views) do
+    local p,n=game.get_player(index),v.node
+    if not p or not v.root.valid or not allowed(p,'open_gui') or n and not access(p,n) then ui.close(index)
+    elseif v.resume then
+      local owner=v.floating and v.root or n.entity
+      if p.opened_gui_type==defines.gui_type.none then p.opened=owner end
+      v.resume=nil
+      if p.opened~=owner then ui.close(index) end
+    elseif n and (v.rev~=n.rev or v.original~=n.cfg) then
+      if n.inv and n.cfg.receiver~=v.original.receiver then ui.open(p,n,v.floating)
+      else sync(v,'changed') end
+    elseif n and n.inv then fit(v,p) end
+  end
+end
+local function sample(v)
+  local item=v.item.elem_value
+  v.count.enabled=item~=nil and item~=C.shell
+  v.count.visible=v.count.enabled
+  if not item or valid_sample(v,prototypes.item[item]) then report(v) end
 end
 function ui.edit(event)
   local v=storage.mag.views[event.player_index]
@@ -215,9 +350,11 @@ function ui.edit(event)
   if not v or not v.root.valid or not el.valid then return end
   local p=game.get_player(v.index)
   local n=v.node
+  if v.resume or p.opened~=(v.floating and v.root or n.entity) then return end
   local parent=el
-  while parent and parent~=v.root do parent=parent.parent end
-  if not parent or p.opened~=(v.floating and v.root or n.entity) then return end
+  local owner=v.picker and v.picker.root or v.root
+  while parent and parent~=owner do parent=parent.parent end
+  if not parent then return end
   local click=event.name==ev.on_gui_click
   if click and el==v.close then ui.close(p.index); return end
   if not allowed(p,'open_gui') or not allowed(p,'gui_click') then ui.close(p.index); return end
@@ -238,24 +375,43 @@ function ui.edit(event)
     return
   end
   if not access(p,n) then ui.close(p.index); return end
-  if v.rev~=n.rev or v.original~=n.cfg then sync(v,'changed'); return end
+  if v.rev~=n.rev or v.original~=n.cfg then ui.refresh(); return end
+  if v.picker then
+    local d=v.picker
+    local value=picker.edit(d,event)
+    if value==nil then return end
+    picker.dismiss(v)
+    if value==false then return end
+    if d.owner==v.count then
+      if d.item==v.item.elem_value then v.amount=value;picker.show(v.count,value) end
+      sample(v);return
+    end
+    if not allowed(p,'paste_entity_settings') then sync(v,'changed');return end
+    ui.update(n,{speed=value,brake=n.cfg.brake});sync(v);return true
+  end
+  if el==v.item and event.name==ev.on_gui_elem_changed then sample(v);return end
+  if el==v.denied and event.name==ev.on_gui_checked_state_changed then report(v);return end
   if click then
+    if el==v.speed then
+      v.picker=picker.open(p,el,n.cfg.speed,'constant-only',{title=text('set-speed'),min=n.cfg.brake and 0 or 1,max=120})
+    elseif el==v.count and el.enabled then
+      local item=v.item.elem_value
+      v.picker=picker.open(p,el,v.amount,'constant-only',{title=text('set-count',prototypes.item[item].localised_name),min=1,max=4*prototypes.item[item].stack_size})
+      v.picker.item=item
+    end
+    if v.picker then v.root.enabled=false;return end
     if el==v.rescue then ui.open(p,nil,true)
     elseif el==v.out or el==v.back then preview(v,el==v.back) end
     return
   end
-  if event.name==ev.on_gui_text_changed then
-    if el==v.speed then v.notice.caption=text('pending') end
-    return
-  end
-  if event.name==ev.on_gui_confirmed and el~=v.speed then return end
+  if event.name~=ev.on_gui_selection_state_changed and event.name~=ev.on_gui_switch_state_changed then return end
   if not allowed(p,'paste_entity_settings') then sync(v,'changed'); return end
   local t={}
   if n.inv then
-    t.receiver,t.address,t.target=v.mode.selected_index==2,v.address.selected_index,v.target.selected_index
+    t.receiver,t.address,t.target=v.mode.switch_state=='right',v.address.selected_index,v.target and v.target.selected_index or n.cfg.target
   elseif v.speed then
-    t.brake,t.speed=v.mode.selected_index==2,tonumber(v.speed.text)
-    if not t.speed or t.speed%1~=0 or t.speed<0 or t.speed>120 or not t.brake and t.speed==0 then
+    t.brake,t.speed=v.mode.switch_state=='right',n.cfg.speed
+    if not t.brake and t.speed==0 then
       sync(v,'range'); return
     end
   else for i,l in ipairs(v.rules) do t[i]=l.selected_index end end

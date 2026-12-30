@@ -49,17 +49,17 @@ local function energy(a)
   return n
 end
 local function measure(key,a,t)
-  local e=a.g and energy(a) or a.trough.get_item_count(scene.feed)
+  local e=a.g and energy(a) or a.home.get_item_count(scene.feed)
   if t==15600 then a.start=e;a.before=a.count;a.reserve=a.rest end
   if t==54000 then
     local items=a.count-a.before
     local delta=a.start-e
     log('TG_WINDOW '..key..' ticks=15600:54000 items='..items..' start='..a.start..' end='..e..' delta='..delta)
     assert(items==(key=='bulk' and 25600 or (key=='light' or key=='port40') and 2560 or 64))
-    if a.trough then
-      assert(a.start==76 and delta==0) -- The first meal covers the whole window.
+    if a.home then
+      assert(a.start==0 and delta==0) -- The first meal covers the whole window.
       local used=a.reserve-a.rest
-      assert(math.abs(used-8*(17*40+32*(80+20*8/12)))<1,used)
+      assert(math.abs(used-8*32*(80+20*8/12))<1,used)
       log('TG_RESERVE '..a.reserve..' '..a.rest..' kJ spent='..used)
     end
     if a.amount then assert(math.abs(delta-128*8000000)<1) end
@@ -69,13 +69,46 @@ local function receive(key,a,count,t)
   if a.count==0 then log('TG_FIRST '..key..' feed=1200 receipt='..t) end
   a.count=a.count+count
 end
+-- Only the requester can supply this machine. Pause the section with stock
+-- still at the provider, let the line drain, then restore the same section.
+local function factory(s,t)
+  if t==2 then
+    local f=game.create_force('gear-line')
+    local n=scene.stamp({{'nest',-38.5,23.5},{'provider',-33,24},
+      {'requester',-21,24,{requests={scene.request(iron,12)}}}},f)
+    local function at(name,x,y,d)
+      return assert(s.create_entity{name=name,position={x,y},force=f,direction=d or 0})
+    end
+    at('electric-energy-interface',-15,19);at('substation',-18,19)
+    at('inserter',-19.5,23.5,12);at('inserter',-15.5,23.5,12)
+    n.out=at('steel-chest',-14.5,23.5)
+    n.machine=at('assembling-machine-2',-17.5,23.5);n.machine.set_recipe('iron-gear-wheel')
+    scene.hatch(n[1],1);scene.stock(n[1],scene.feed,4);scene.stock(n[2],iron,24)
+    storage.line=n
+  end
+  local n=storage.line
+  if not n then return end
+  if not n.paused and n[3].get_item_count(iron)>0 then
+    scene.point(n[3]).get_section(1).active=false;n.paused=t
+  end
+  if t==2600 or t==3600 or t==5900 then
+    local done=t==5900 and 12 or 6
+    assert(n.paused and n.machine.products_finished==done and n.out.get_item_count('iron-gear-wheel')==done,
+      serpent.line{t,n.paused,n.machine.products_finished,n.out.get_item_count()})
+    assert(n[2].get_item_count(iron)==24-2*done and n[3].get_item_count()==0 and n[1].get_item_count('tg-biter-saddle')==1)
+    log('TG_GEARS '..t..' '..done)
+    if t==3600 then scene.point(n[3]).get_section(1).active=true end
+    if t==5900 then storage.line=nil end
+  end
+end
 script.on_event(defines.events.on_tick,function(event)
   local t,s=event.tick,game.surfaces[1]
+  if t<=5900 then factory(s,t) end
   if t==2 then
-    local nodes=scene.stamp({{'nest',-8.5,-24.5,{2}},{'trough',-5,-24,{1,3}},
-      {'loader',0,-24,{2,4},{wait=0}},{'unloader',32,-24,{3},{item=scene.item(ammo),target=8}}})
-    scene.hatch(nodes[1],1);scene.stock(nodes[2],scene.feed,80)
-    storage.cases={biter={src=nodes[3],dst=nodes[4],trough=nodes[2],count=0},port32=robots(s,32,-35,1),
+    -- Both stations are in range. The 3.5-tile approach plus 28.5 back is 32 empty.
+    local nodes=scene.stamp({{'nest',3.5,-24.5},{'provider',0,-24},
+      {'requester',32,-24,{requests={scene.request(ammo,8)}}}})
+    storage.cases={biter={src=nodes[2],dst=nodes[3],home=nodes[1],count=0},port32=robots(s,32,-35,1),
       port40=robots(s,40,-14,10),light=pair(s,7,10),bulk=pair(s,28,100)}
   end
   if t==1200 then
@@ -90,8 +123,12 @@ script.on_event(defines.events.on_tick,function(event)
     local due=(t-1200)%period==0
     if due then
       assert(key=='port40' or a.count==(t-1200)/period*(period==4800 and 8 or 2*(a.amount or 10)),key..' shortfall '..t..' count='..a.count)
+      if a.home and t>1200 then
+        assert(s.count_entities_filtered{name='tg-cargo-biter'}==0 and scene.bags(ammo)==0)
+        assert(a.home.get_item_count('tg-biter-saddle')==1 and a.home.get_item_count('tg-biter-worker')==1)
+        a.rest=a.home.get_inventory(defines.inventory.chest).find_item_stack('tg-biter-worker').tags.energy
+      end
       if t==15600 or t==54000 then measure(key,a,t) end
-      if a.trough then assert(#s.find_entities_filtered{name='tg-cargo-biter'}==0 and scene.bags(ammo)==0) end
     end
     if t<54000 then
       if a.port then
@@ -109,12 +146,9 @@ script.on_event(defines.events.on_tick,function(event)
           end
           if n>0 then receive(key,a,n,t) end
         end
-      elseif a.trough then
-        if due then scene.stock(a.src,ammo,8);a.rest=nil end
-        if not a.rest and (t-1200)%period>1500 then
-          local u=s.find_entities_filtered{name='tg-cargo-biter',area={{-9.5,-23.5},{-7.5,-21.5}}}[1]
-          if u and u.disabled_by_script then a.rest=tonumber(u.custom_status.label[2]) end
-        end
+      elseif a.home then
+        if t==1200 then scene.hatch(a.home,1);scene.stock(a.home,scene.feed,4) end
+        if due then scene.stock(a.src,ammo,8) end
         local n=a.dst.remove_item{name=ammo,count=8}
         if n>0 then receive(key,a,n,t) end
       else

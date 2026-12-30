@@ -1,4 +1,5 @@
 local cfg=require('hydraulic-flumes.settings')
+local selector=require('circuit-selector')
 local circuit={}
 local ids=defines.wire_connector_id
 local function external(n,id)
@@ -14,16 +15,14 @@ end
 function circuit.connected(n)
   return external(n,ids.circuit_red) or external(n,ids.circuit_green)
 end
-local function read(n,s)
-  return n.entity.get_signal(s,ids.circuit_red,ids.circuit_green)
-end
+local read=selector.read
 function circuit.request(n)
   return n.cfg.wired and circuit.connected(n) and math.max(0,read(n,n.cfg.input)) or n.cfg.target
 end
-function circuit.permits(n)
-  if not n.cfg.enabled or not circuit.connected(n) then return true end
-  local c=n.cfg.condition
-  return cfg.compare[c.op](read(n,c.signal),c.right and read(n,c.right) or c.limit)
+function circuit.permits(n,service)
+  local c=n.cfg.gates and n.cfg.gates[service]
+  if not c or not c.enabled or not circuit.connected(n) then return true end
+  return not cfg.compare[c.op](read(n,c.signal),c.right and read(n,c.right) or c.limit)
 end
 
 -- Keep just the first five combined signals, even on a large bus.
@@ -31,18 +30,11 @@ function circuit.filters(n)
   local c=n.cfg
   if not c.set_filters or not circuit.connected(n) then return c.use_filters and c.filters or nil end
   local slots={}
-  for _,entry in ipairs(n.entity.get_signals(ids.circuit_red,ids.circuit_green) or {}) do
+  if c.input_red==false and c.input_green==false then return slots end
+  for _,entry in ipairs(n.entity.get_signals(selector.inputs(c)) or {}) do
     local s=entry.signal
     if entry.count>0 and (s.type or 'item')=='item' then
-      local q=s.quality or 'normal'
-      for i=1,5 do
-        local f=slots[i]
-        if not f or s.name<f.name or s.name==f.name and q<f.quality then
-          table.insert(slots,i,{name=s.name,quality=q})
-          slots[6]=nil
-          break
-        end
-      end
+      selector.insert_item(slots,s)
     end
   end
   return slots
@@ -103,6 +95,8 @@ function circuit.flush(g)
   local n=g.pump
   local c=n.cfg
   local red,green=circuit.networks(n)
+  if c.output_red==false then red=nil end
+  if c.output_green==false then green=nil end
   if not g.dirty and g.red==red and g.green==green and g.mapping==c then return end
   local values={}
   if red or green then

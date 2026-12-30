@@ -39,7 +39,7 @@ local function suspended(s,r)
     assert(colony.bags(cargo)==0 and s.count_entities_filtered{name='tg-cargo-biter'}==0)
     local wrecks=s.find_entities_filtered{name='tg-biter-wreck'};assert(#wrecks==1)
     local box=wrecks[1];r.wreck=box
-    assert(box.get_item_count(cargo)==count and box.get_item_count(worker)==1)
+    assert(box.get_item_count(cargo)==count and box.get_item_count(worker)==1 and box.get_item_count('tg-biter-saddle')==1)
     local tags=box.get_inventory(defines.inventory.chest).find_item_stack(worker).tags
     assert(tags.hp==180 and tags.energy>=0)
     r.energy=r.energy or tags.energy;assert(tags.energy==r.energy)
@@ -55,7 +55,7 @@ local function recover(r)
   if method=='postal' then
     assert(r.car.destroy{raise_destroy=true})
   elseif method=='biters' then
-    assert(r.bag.transfer_from_inventory(r.wreck.get_inventory(defines.inventory.chest))==count+1)
+    assert(r.bag.transfer_from_inventory(r.wreck.get_inventory(defines.inventory.chest))==count+2)
     assert(r.wreck.destroy{raise_destroy=true})
   elseif method=='magnetic' then
     remote.call('tg-recover-test','claim',r.hold,r.bag)
@@ -74,7 +74,7 @@ local function recovered(s,r)
     end
     assert(not r.rack.valid and kits==2 and mail==count and r.dst.get_item_count()==0,serpent.line{kits,mail})
   elseif method=='biters' then
-    assert(r.bag.get_item_count(worker)==1 and r.bag.find_item_stack(worker).tags.energy==r.energy)
+    assert(r.bag.get_item_count('tg-biter-saddle')==1 and r.bag.get_item_count(worker)==1 and r.bag.find_item_stack(worker).tags.energy==r.energy)
     assert(r.bag.get_item_count(cargo)==count and r.dst.get_item_count()==0 and colony.bags(cargo)==0)
     assert(s.count_entities_filtered{name={'tg-biter-cache','tg-biter-wreck','tg-cargo-biter'}}==0)
   elseif method=='magnetic' then

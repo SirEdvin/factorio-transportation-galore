@@ -2,7 +2,8 @@
 -- from the live guns: their inserters would immediately drain our four targets.
 local scene=require('courier-scene')
 local put=scene.put
-scene.prepare(96,88)
+local colony=require('biter-scene')
+scene.prepare(208,88)
 local ammo='firearm-magazine'
 local function make(name,x,y,d,force)
   return assert(game.surfaces[1].create_entity{name=name,position={x,y},direction=d or 0,force=force or 'player'})
@@ -10,7 +11,18 @@ end
 local function stock(e,n) assert(e.insert{name=ammo,count=n}==n) end
 local function lane(y,kind)
   local l={y=y,kind=kind,guns={},stops={},first={},targets={}}
-  if kind=='belt' then
+  local ground=kind=='starter' or kind=='reinforced'
+  local offset=ground and 110 or 0
+  local f=ground and game.create_force(kind) or game.forces.player
+  local function at(name,x,dy,d) return make(name,x+offset,y+dy,d,f) end
+  if ground then
+    local rows={{'nest',offset+4.5,y+5.5},{'nest',offset+60.5,y+5.5},{'provider',offset,y}}
+    for i,x in ipairs{24,48,80} do
+      rows[#rows+1]={'requester',offset+x,y,{requests={colony.request(ammo,2+i*2)}}}
+    end
+    l.nodes=colony.stamp(rows,f)
+    if kind=='reinforced' then f.technologies['tg-biter-capacity'].researched=true end
+  elseif kind=='belt' then
     for x=0,80 do make('transport-belt',x+.5,y+.5,4) end
   else
     l.src=put('loader',0,y,4,'player')
@@ -24,16 +36,18 @@ local function lane(y,kind)
   if kind=='control' then
     for _,e in ipairs(l.stops) do stock(e,4) end
     stock(l.src,20)
-    l.gate=put('junction',4,y,4,'player',{sort=true,exits={{rule='loaded',gate='A',positive=true}}})
+    local coal={{name='coal'}}
+    l.gate=put('junction',4,y,4,'player',{exits={{},coal,coal,coal}})
   else
-    l.feed=make('steel-chest',-1.5,y+.5)
-    make('inserter',-.5,y+.5,12)
+    local edge=ground and -1 or 0
+    l.feed=at('steel-chest',edge-1.5,.5)
+    l.arm=at('inserter',edge-.5,.5,12)
     for i,x in ipairs{24,48,80} do
-      make('inserter',x+.5,y-.5,8)
-      l.guns[i]=make('gun-turret',x,y-2)
+      at('inserter',x+.5,edge-.5,8)
+      l.guns[i]=at('gun-turret',x,edge-2)
     end
     for _,x in ipairs{0,24,48,80} do
-      make('substation',x+4,y-4);make('electric-energy-interface',x+7,y-4)
+      at('substation',x+4,edge-4);at('electric-energy-interface',x+7,edge-4)
     end
   end
   return l
@@ -42,6 +56,10 @@ local function start(l)
   if l.w then
     l.b=put('beetle',40,l.y+2,12,'player')
     l.box=l.b.surface.find_entity('tg-beetle-basket',l.b.position)
+  end
+  if l.nodes then
+    assert(l.arm.drop_target==l.nodes[3])
+    colony.hatch(l.nodes[1],1);colony.stock(l.nodes[1],colony.feed,4)
   end
   if l.feed then stock(l.feed,800) end
 end
@@ -64,12 +82,13 @@ local function control(t,l)
     for _,e in ipairs(l.stops) do assert(e.get_item_count(ammo)==4) end
     assert(l.w.get_item_count('coal')==8)
     l.bus=scene.probe(l.gate)
+    l.bus.get_or_create_control_behavior().get_section(1).set_slot(1,{value={type='virtual',name='signal-E',quality='normal'},min=1024})
   elseif t==11230 then
     at(0,0,12,278);assert(l.src.get_item_count(ammo)==0)
   elseif t==11350 or t==11950 then
-    at(3,0,12,275);assert(b.custom_status.label[2][1]=='tg-beetle.gate')
+    at(3,0,12,275);assert(b.custom_status.label[2][1]=='tg-beetle.unmatched')
     if t==11950 then
-      l.bus.get_or_create_control_behavior().get_section(1).set_slot(1,{value={type='virtual',name='signal-A',quality='normal'},min=1})
+      l.bus.get_or_create_control_behavior().get_section(1).set_slot(2,{value={type='item',name=ammo,quality='normal'},min=1024})
     end
   elseif t==12020 then
     assert(b.position.x>5.5);l.bus.destroy()
@@ -85,7 +104,7 @@ local function fire(t,l)
     local e=l.targets[i]
     if live then
       if not e then
-        e=make('small-biter',g.position.x,l.y-12,0,'enemy');e.disabled_by_script=true;l.targets[i]=e
+        e=make('small-biter',g.position.x,g.position.y-10,0,'enemy');e.disabled_by_script=true;l.targets[i]=e
       end
       e.health=e.max_health
     elseif e then e.destroy();l.targets[i]=nil end
@@ -106,11 +125,28 @@ script.on_event(defines.events.on_tick,function(event)
     game.get_player(1).teleport({-8,-8})
     game.forces.player.technologies['circuit-network'].researched=true
     storage.control=lane(4,'control');storage.loop=lane(40,'courier');storage.belt=lane(80,'belt')
-  elseif t==2500 then start(storage.control);start(storage.loop);start(storage.belt) end
+    storage.lines={storage.loop,storage.belt,lane(40,'starter'),lane(80,'reinforced')}
+  elseif t==2500 then start(storage.control);for _,l in ipairs(storage.lines) do start(l) end end
   if t<2500 then return end
-  control(t,storage.control);fire(t,storage.loop);fire(t,storage.belt)
-  if t==38000 then
-    assert(storage.belt.total>storage.loop.total)
+  control(t,storage.control)
+  for _,l in ipairs(storage.lines) do
+    if t<=38000 then fire(t,l) end
+    if l.nodes and t==38000 then
+      assert(l.total<storage.belt.total)
+      -- Clear demand only after both firing windows; allow a loaded return.
+      for i=4,6 do colony.point(l.nodes[i]).get_section(1).active=false end
+    end
+    if l.nodes and t==45000 then
+      local home=l.nodes[1]
+      assert(home.get_item_count(colony.feed)==0 and l.nodes[2].get_item_count()==0)
+      assert(home.get_item_count('tg-biter-saddle')==1 and home.get_item_count('tg-biter-worker')==1)
+      local w=home.get_inventory(defines.inventory.chest).find_item_stack('tg-biter-worker')
+      assert(w.tags.energy>0 and w.tags.energy<128000)
+      log('TG_HOME '..l.kind..' energy='..w.tags.energy)
+    end
+  end
+  if t==45000 then
+    assert(storage.belt.total>storage.loop.total and colony.bags(ammo)==0)
     log('TG_DELIVERED three turret comparison');script.finish_test(true)
   end
 end)

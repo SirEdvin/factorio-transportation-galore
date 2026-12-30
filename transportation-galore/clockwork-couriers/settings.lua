@@ -1,5 +1,6 @@
 local cargo = require('clockwork-couriers.cargo')
-local cfg = {ops={'any','=','>=','>','<=','<','!='}, rules={'closed','item','loaded','empty','otherwise'},
+local selector=require('circuit-selector')
+local cfg = {ops={'any','=','>=','>','<=','<','!='},
   modes={'wind','deploy','collect'}, directions={'north','east','south','west'},
   local_keys={'occupied','spring','flywheel','reserve'}, fleet_keys={'total','moving','working','waiting','parked','collapsed'},
   signals={occupied='O',spring='S',flywheel='J',reserve='R',total='T',moving='M',working='W',waiting='Q',parked='P',collapsed='C'}}
@@ -37,17 +38,35 @@ end
 -- Only copy player choices. Blueprint tags are not runtime state.
 function cfg.read(n,tag)
   local t=type(tag)=='table' and tag or {}
-  local c={pass=t.pass==true,sort=t.sort==true,mode=cfg.modes[choice(cfg.modes,t.mode)],
-    commands=t.commands==true or t.mode=='wire',filter=filter(t.filter),exits={},signals={}}
-  local maximum=n.role=='loader' and 48 or 2147483647
-  local minimum=n.role=='loader' and 1 or 0
-  c.limit=type(t.limit)=='number' and math.min(maximum,math.max(minimum,math.floor(t.limit))) or minimum*12
-  -- Old plans stored 12 for the default. New explicit 12 carries full=false.
-  if n.role=='loader' then c.full=t.full==true or (t.full==nil and c.limit==12) end
-  for i=1,4 do
-    local e=type(t.exits)=='table' and t.exits[i]
-    if type(e)~='table' then e={} end
-    c.exits[i]={rule=cfg.rules[choice(cfg.rules,e.rule)],filter=filter(e.filter),gate=letter(e.gate),positive=e.positive==true}
+  if n.role=='junction' then
+    local exits={}
+    for i=1,4 do
+      local e=type(t.exits)=='table' and (t.exits[i] or t.exits[tostring(i)])
+      local slots={}
+      if type(e)=='table' then
+        if e.rule=='item' then slots[1]=filter(e.filter)
+        else
+          -- Sparse blueprint slot indices arrive as strings.
+          for j=1,5 do slots[j]=filter(e[j] or e[tostring(j)]) end
+        end
+      end
+      exits[i]=slots
+    end
+    return {exits=exits}
+  end
+  local c={pass=t.pass==true,mode=cfg.modes[choice(cfg.modes,t.mode)],
+    commands=t.commands==true or t.mode=='wire',filter=filter(t.filter),signals={}}
+  if n.role=='loader' then
+    -- Older plans stored 12 for Full and had a separate pass-through flag.
+    if c.pass then c.limit=0
+    elseif not t.full then
+      if type(t.limit)=='number' and t.limit%1==0 and t.limit>=0 and t.limit<=48 then
+        if t.limit~=12 or t.full==false then c.limit=t.limit end
+      else c.limit=selector.signal(t.limit) end
+    end
+    c.full,c.pass=c.limit==nil,c.limit==0
+  else
+    c.limit=type(t.limit)=='number' and math.min(2147483647,math.max(0,math.floor(t.limit))) or 0
   end
   for k,default in pairs(cfg.signals) do c.signals[k]=letter(type(t.signals)=='table' and t.signals[k],default) end
   for _,k in ipairs{'occupied','cargo','spring','flywheel','reserve','fleet'} do c[k]=t[k]==true end
@@ -64,6 +83,15 @@ function cfg.wired(n)
   return n.entity.force.technologies['circuit-network'].researched
     and (external(n,wire.circuit_red) or external(n,wire.circuit_green))
 end
+function cfg.minimum(n)
+  local limit=n.cfg.limit
+  if type(limit)=='number' then return limit end
+  if limit and cfg.wired(n) then
+    local count=selector.read(n,limit)
+    if count>0 then return count end
+  end
+  return n.capacity
+end
 local function active(n,key)
   return n.entity.get_signal({type='virtual',name='signal-'..key},wire.circuit_red,wire.circuit_green)>0
 end
@@ -74,38 +102,42 @@ function cfg.mode(n)
   return deploy and 'deploy' or 'collect'
 end
 
-local function rank(exit,s)
-  if exit.rule=='otherwise' then return 1 end
-  if exit.rule=='empty' and not s.valid_for_read or exit.rule=='loaded' and s.valid_for_read then return 2 end
-  local f=exit.filter
-  if exit.rule=='item' and f and cargo.matches(s,f) then
-    return not f.quality and 3 or f.comparator=='=' and 5 or 4
-  end
-end
-
 -- Store exits relative to the plate, including after blueprint rotation or mirroring.
 function cfg.direction(e,i)
   return (e.direction/4+(e.mirroring and 1-i or i-1))%4
 end
 
-function cfg.select(n,b)
-  if not n.cfg.sort then return b.dir end
-  local best,mask,matched = 0,0,false
-  for i,exit in ipairs(n.cfg.exits) do
-    local score=rank(exit,b.slot)
-    if score then
-      matched=true
-      if not exit.gate or not cfg.wired(n) or active(n,exit.gate)==exit.positive then
-        if score>best then best,mask=score,0 end
-        if score==best then mask=mask+2^cfg.direction(n.entity,i) end
-      end
+cfg.compass={'N','E','S','W'}
+function cfg.live(n)
+  if not cfg.wired(n) then return end
+  local groups,rows={},{}
+  for i=1,4 do
+    local letter=cfg.compass[cfg.direction(n.entity,i)+1]
+    local count=selector.read(n,{type='virtual',name='signal-'..letter})
+    if count~=0 then
+      groups[count]=groups[count] or {count=count}
+      rows[i]=groups[count]
     end
   end
-  if mask==0 then return nil,matched and 'gate' or 'unmatched' end
-  for i=1,4 do
-    local d=((n.turns[mask] or 3)+i)%4
-    if bit32.band(mask,2^d)~=0 then return d,mask end
+  if not next(groups) then return rows end
+  for _,entry in ipairs(n.entity.get_signals(wire.circuit_red,wire.circuit_green) or {}) do
+    local slots=groups[entry.count]
+    if slots and (entry.signal.type or 'item')=='item' then selector.insert_item(slots,entry.signal,'=') end
   end
+  return rows
+end
+
+function cfg.select(n,b,live)
+  local fallback
+  for i,manual in ipairs(n.cfg.exits) do
+    local slots=live and live[i] or manual
+    -- An active group with no items is restrictive, not a blank manual exit.
+    if not fallback and not next(slots) then fallback=i end
+    for j=1,5 do
+      if slots[j] and cargo.matches(b.slot,slots[j]) then return cfg.direction(n.entity,i) end
+    end
+  end
+  if fallback then return cfg.direction(n.entity,fallback) end
 end
 
 return cfg

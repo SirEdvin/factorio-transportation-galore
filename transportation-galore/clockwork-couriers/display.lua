@@ -14,7 +14,7 @@ function display.alert(b,clear)
   for _,p in pairs(game.connected_players) do
     if clear or p.force~=b.entity.force then
       p.remove_alert{type=defines.alert_type.custom,entity=b.entity,icon=icon}
-    else p.add_custom_alert(b.entity,icon,text(b.cause),true) end
+    else p.add_custom_alert(b.entity,icon,text(b.cause or b.wait),true) end
   end
 end
 
@@ -131,16 +131,9 @@ function display.station(n)
     return
   end
   if role=='junction' then
-    status(n,text(c.sort and 'sort' or 'cross'),true)
-    if c.sort then
-      art.sort=animation(n,'sort',storage.couriers.enabled and .08 or 0)
-      for i,exit in ipairs(c.exits) do
-        if exit.rule=='item' and exit.filter then
-          local d=delta[cfg.direction(e,i)+1]
-          art[i]=sprite(n,'item/'..exit.filter.name,{d[1]*.45,d[2]*.45},.33,true)
-        end
-      end
-    end
+    status(n,text('priority',text(cfg.directions[e.direction/4+1])),true)
+    art.sort=animation(n,'sort',storage.couriers.enabled and .08 or 0)
+    art.exit=sprite(n,prefix..'turn',{0,0},1,true,e.direction/16)
     return
   end
   art.tool=animation(n,n.winder and 'chuck' or role,0,'air-object')
