@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-12-30
+  Info:
+    - Breaking update. Back up your save and matching mods together. On the old version, stop orders, let workers return, recover stranded workers and wrecks, then empty and mine the colony buildings. Old orders and blueprints are not converted.
+    - Drain flumes, empty exchange chambers and collect all courier beetles before updating. Load a copy first. Rebuild colonies, set requests again and check courier exits, junctions and both banks of every channel before restarting.
+  Features:
+    - Cargo biters automatically deliver from provider bays to requester bays in connected colonies. Use shared request groups or circuit requests. Returning workers can seek another nest if their home is full.
+    - Build Culture nests with slightly damaged biter eggs from wild biter spawners. If enemy bases were disabled at map creation, synthesize eggs in a chemical plant instead.
+    - Flumes can unload and refill a crate from opposite banks in one visit. Flip a channel to swap banks. Circuits can disable Take and Put independently.
+  Changes:
+    - Rotate or flip courier stations to choose the exit. Loaders wait for a full basket by default. Junctions have five filters per side and resume automatically after a No route alert.
+    - Set limits with a slider or exact number and edit filters in individual slots. Magnetic freight forecasts leave cargo and charge untouched.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.4
 Date: 2026-12-27
   Info:
