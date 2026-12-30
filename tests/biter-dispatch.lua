@@ -24,6 +24,14 @@ local function setup(s)
   -- Withdraw some surplus and top up a request while the worker is on its way.
   local race=scene.stamp({{'nest',-16.5,12.5},at(-3,13),at(6,13,req(iron,20))},game.create_force('race'))
   storage.race=race;scene.stock(race[2],iron,20);equip(race[1])
+  -- Neither a resident swap nor capacity research changes the inventory counts.
+  for i,name in ipairs{'swap','research'} do
+    local y=-13*i
+    local lane=scene.stamp({{'nest',-13.5,y-1.5},at(-10,y-1),at(19,y-1,req(scene.ammo,12))},game.create_force(name))
+    storage[name]=lane
+    scene.stock(lane[2],scene.ammo,12);equip(lane[1])
+    lane[1].get_inventory(defines.inventory.chest).find_item_stack('tg-biter-worker').tags={hp=170,energy=i==1 and 0 or 3000}
+  end
   if script.active_mods['space-age'] then
     local unsafe=scene.stamp({{'nest',-18.5,25.5},at(-3,25),at(6,25,req('biter-egg',1))})
     storage.unsafe=unsafe;scene.stock(unsafe[2],'biter-egg',1)
@@ -49,6 +57,11 @@ local function reservations(n,q)
   src.promised[key],dst.incoming[key]=15,25
   local function worker(home) return {at=home,home=home,energy=128000} end
   local x,y=worker(a),worker(b)
+  -- A silent removal invalidates the point before the destruction callback runs.
+  local removed=scene.stamp({{'requester',18,-1}})[1]
+  local point=scene.point(removed)
+  assert(removed.destroy() and not point.valid)
+  g.requester[2]={entity=removed,logistic=point}
   assert(market.assign(x) and market.assign(y) and not market.assign(worker(a)))
   assert(src.promised[key]==60 and dst.incoming[key]==70)
   market.release(x);market.release(x)
@@ -91,6 +104,15 @@ script.on_event(defines.events.on_tick,function(event)
     assert(r[2].remove_item{name=iron,count=13}==13);scene.stock(r[3],iron,10)
     scene.stock(n[4],gear,3);reservations(n,storage.q);backoff(n)
   end
+  if t==300 then
+    local swap,tech=storage.swap,storage.research
+    for _,lane in ipairs{swap,tech} do
+      assert(lane[1].get_item_count('tg-biter-worker')==1 and lane[2].get_item_count(scene.ammo)==12)
+    end
+    assert(swap[1].remove_item{name='tg-biter-worker',count=1}==1)
+    cargo.worker(swap[1].get_inventory(defines.inventory.chest),170,128000)
+    tech[1].force.technologies['tg-biter-capacity'].researched=true
+  end
   if t==1800 then
     assert(a==40 and b==80 and n[5].get_item_count(gear)==0 and n[4].get_item_count(gear)==3,serpent.line{a,b})
     if storage.q~='normal' then assert(n[3].get_item_count(scene.item(iron))==20) end
@@ -103,6 +125,9 @@ script.on_event(defines.events.on_tick,function(event)
     assert(n[4].remove_item{name=iron,quality=storage.q,count=1}==1);scene.stock(n[3],iron,1,storage.q)
   end
   if t==4000 then
+    for _,lane in ipairs{storage.swap,storage.research} do
+      assert(lane[3].get_item_count(scene.ammo)==12,lane[1].force.name..' did not wake dispatch')
+    end
     assert(a==40 and b==80 and r[2].get_item_count()==0 and r[3].get_item_count()==20)
     assert(s.count_entities_filtered{name='tg-cargo-biter'}==0 and scene.bags(iron,storage.q)==0)
     log('TG_DELIVERED two nests 45, no reverse gears, pickup race, partial and renewed demand');script.finish_test(true)

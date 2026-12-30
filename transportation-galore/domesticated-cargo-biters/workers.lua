@@ -279,6 +279,7 @@ local function deploy(n)
   local c=storage.colony
   if #n.group.provider==0 or #n.group.requester==0 then return end
   -- Inserters can fill the reserve between polls, just before a departure.
+  n.wait_energy=nil
   workers.observe(n)
   while n.inside>0 and n.saddles>0 do
     local resident,saddle,energy=housing.ready(n)
@@ -286,7 +287,10 @@ local function deploy(n)
     local hp=(resident.tags or {}).hp
     local w={at=n,home=n,energy=math.min(market.full+market.pellet,energy),
       hp=type(hp)=='number' and math.min(180,math.max(1,hp)) or 180}
-    if not market.assign(w) then return end
+    if not market.assign(w) then
+      if w.unfunded then n.wait_energy=energy end
+      return
+    end
     local spawn={name='tg-cargo-biter',force=n.force,position=n.point}
     local u=n.surface.can_place_entity(spawn) and n.surface.create_entity(spawn)
     if not u then
@@ -337,7 +341,12 @@ function workers.observe(n)
   local inside,saddles,food=housing.count(n)
   if inside~=n.inside or saddles~=n.saddles or food~=n.food then
     n.inside,n.saddles,n.food=inside,saddles,food
+    n.wait_energy=nil
     net.wake(n)
+  elseif n.wait_energy then
+    -- Only a rejected, underfunded booking needs to watch for same-count swaps.
+    local _,_,energy=housing.ready(n)
+    if energy~=n.wait_energy then n.wait_energy=nil;net.wake(n) end
   end
   if inside>=50 then n.breeding=false
   elseif inside<20 then n.breeding=true end

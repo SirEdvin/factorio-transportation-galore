@@ -109,7 +109,11 @@ function net.rebuild(a,all)
     if n.role~='nest' then net.station_status(n) end
     for id,edge in pairs(n.edges) do
       local peer=c.nodes[id]
-      if not peer or peer.group~=n.group then net.unlink(edge) end
+      -- A coverage split is not a manual retry. Keep suspensions and recent
+      -- casualties until the endpoint is removed or the connection recovers.
+      if not peer or peer.group~=n.group and not edge.fault and not (edge.loss and game.tick-edge.loss<=3600) then
+        net.unlink(edge)
+      end
     end
   end
 end

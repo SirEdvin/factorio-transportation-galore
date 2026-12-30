@@ -34,7 +34,8 @@ end
 -- Read Factorio's compiled totals, including local and shared sections,
 -- multipliers and the additive circuit section. Never publish editor drafts.
 local function requests(n)
-  return n.logistic.filters or {}
+  -- Silent removal can invalidate the point before on_object_destroyed runs.
+  return n.logistic and n.logistic.valid and n.logistic.filters or {}
 end
 local function wanted(f)
   return f.name and (not f.type or f.type=='item') and f.count>0 and f.quality and f.comparator=='='
@@ -232,6 +233,7 @@ local function accept(w,r)
   if w.energy<=0 or not funded(w,r) then
     if w.energy<market.full then eat=market.refuel(w,r) end
     if not eat then
+      w.unfunded=true
       for _,j in ipairs(r.jobs) do settle(j,0,true) end
       return false
     end

@@ -56,6 +56,15 @@ script.on_event(defines.events.on_tick,function(event)
   if u and storage.deaths<2 and u.position.x>1 then
     assert(u.die());storage.deaths=storage.deaths+1;equip(n[1])
   end
+  -- Interrupt coverage without replacing either endpoint. This is not a manual retry.
+  if storage.deaths==2 and not storage.split then
+    assert(n[1].order_deconstruction(p.force));storage.split=t
+  elseif storage.split and t==storage.split+60 then
+    n[1].cancel_deconstruction(p.force)
+    assert(not n[1].to_be_deconstructed())
+  elseif storage.split and t>storage.split+60 then
+    assert(not u,'reconnected coverage sent a replacement through danger')
+  end
   local away=unit(s,r[1].force)
   if away and away.position.x>0 then
     assert(r[1].order_deconstruction(r[1].force))

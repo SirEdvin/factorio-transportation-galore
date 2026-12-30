@@ -234,6 +234,11 @@ end
 for _,event in ipairs{ev.on_research_finished,ev.on_research_reversed} do
   register(event,function(data)
     if data.research.name=='tg-cargo-biters' then eggs(data.research.force) end
+    if enabled and data.research.name=='tg-biter-capacity' then
+      for _,n in pairs(storage.colony.nodes) do
+        if n.role=='nest' and n.force==data.research.force then net.wake(n) end
+      end
+    end
   end)
 end
 for _,event in ipairs{ev.on_marked_for_deconstruction,ev.on_cancelled_deconstruction,ev.script_raised_teleported} do
