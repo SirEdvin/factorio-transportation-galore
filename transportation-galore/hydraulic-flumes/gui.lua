@@ -154,11 +154,18 @@ local function channel(v,left,right)
   end
   v.set=check(right,'set',c.set_filters);v.set.tooltip=text('set-tip')
 end
+-- A rewire can replace the last network between refreshes, even if the
+-- channel still looks connected when the player confirms the draft.
+local function rewired(v,r,b)
+  return (v.red or v.green) and not (r and r==v.red or b and b==v.green)
+end
 local function update(p,v)
   local n=v.node
   local c,g=n.cfg,n.group
   v.status.caption=text(n.reason)
   local r,b=circuit.networks(n)
+  local reset=rewired(v,r,b)
+  v.red,v.green=r,b
   local connected=not not (r or b)
   if v.circuit.visible~=connected then
     v.circuit.visible=connected
@@ -196,7 +203,7 @@ local function update(p,v)
     v.flush.enabled=g.fluid~=nil and allowed(p,'flush_opened_entity_fluid_system')
   else
     for k,f in pairs(v.gates) do
-      if not connected and f.pending then show_gate(f,c.gates and c.gates[k]) end
+      if (reset or not connected) and f.pending then show_gate(f,c.gates and c.gates[k]) end
       f.condition.visible=f.enable.state
       f.warning.visible=f.pending==true
     end
@@ -204,7 +211,7 @@ local function update(p,v)
     v.use.enabled=not live
     v.use.state=live or c.use_filters or false
     v.deny.enabled=v.use.state
-    if v.picker and (v.picker.signal and not connected or not v.picker.signal and live) then dismiss(v) end
+    if v.picker and (v.picker.signal and (reset or not connected) or not v.picker.signal and live) then dismiss(v) end
     if live or v.manual~=c.filters then
       local slots=live and circuit.filters(n) or c.filters or {}
       for i,e in ipairs(v.slots) do
@@ -369,6 +376,7 @@ function ui.edit(event)
   local p,n,e=game.get_player(event.player_index),v.node,event.element
   if not current(p,v) or not allowed(p,'gui_click') then return ui.close(p.index) end
   if not e or not e.valid or not e.enabled then return end
+  if v.gates and rewired(v,circuit.networks(n)) then return update(p,v) end
   local value
   if v.picker then
     local d=v.picker

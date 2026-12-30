@@ -451,6 +451,7 @@ end
 function traffic.free(b) return not b.grid.owners[key(b.x,b.y)] end
 
 function traffic.resume(b)
+  if not storage.couriers.enabled then return end
   if b.wait=='unmatched' then display.alert(b,not live(b)) end
   if not live(b) then
     storage.couriers.active[b.id]=nil

@@ -1363,7 +1363,9 @@ tests/flume-fleet.lua` for a cold reload in a gate queue, partial transfers,
 independent pickup clocks and draining with a full reserve. Run
 `python3 -B tools/smoke.py tests/flume-wires.lua` for a covered-load reload,
 both wire colors, stopped cargo, report switches, remapping, rebuilds,
-filters and all six comparisons.
+filters and all six comparisons. Run `python3 -B tools/smoke.py
+tests/flume-picker.lua --direct-ticks 60` for signed slider values and a
+rewire between opening and confirming a condition in the same tick.
 Run `tests/flume-meter.lua --direct-ticks 4200` for matched minutes across
 both pumps, both fluids and four fleet states. Use `tests/flume-depth.lua --demo`
 for the dry, shallow, stopped and running views; close after the fork comparison.

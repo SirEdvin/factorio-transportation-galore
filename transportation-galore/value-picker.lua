@@ -38,7 +38,13 @@ end
 -- Dense small numbers, then 10, 20, ... 100, 200, ... . The field owns
 -- the exact value; approximating the thumb never changes the typed integer.
 local function steps(min,max)
-  local values={math.max(0,min)}
+  if min<0 then
+    local negative,values=steps(0,-min),{}
+    for i=#negative,2,-1 do values[#values+1]=-negative[i] end
+    for _,x in ipairs(steps(0,max)) do values[#values+1]=x end
+    return values
+  end
+  local values={min}
   if max<=120 then
     for i=min+1,max do values[#values+1]=i end
     return values
