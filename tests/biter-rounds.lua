@@ -30,31 +30,31 @@ local function inspect(l,t)
     assert(not l.rest and (not l.u or u==l.u));l.u=u
     assert(tonumber(u.custom_status.label[2])>=0)
   end
-  local a,b,c=n[4].get_item_count(),n[5].get_item_count(),n[6].get_item_count()
-  local loaded=n[3].get_item_count()==0
+  local a,b,c=n[3].get_item_count(),n[4].get_item_count(),n[5].get_item_count()
+  local loaded=n[2].get_item_count()==0
   if loaded and not l.load then
     assert(a+b+c==0 and u and math.abs(u.position.x+3)<1)
     l.load=t;l.speed=u.speed
     local caption=u.custom_status.label[3]
-    assert(caption:find(ammo,1,true) and (not l.manual or caption:find(iron,1,true)))
+    assert(caption:find(ammo,1,true) and (not l.mixed or caption:find(iron,1,true)))
     log('TG_PICK '..l.y..' '..t..' '..caption..' speed='..u.speed)
   end
   if a>0 and not l.a then
-    assert(u and math.abs(u.position.x-1)<1 and a==(l.manual and 8 or 4) and b+c==0 and u.speed>l.speed)
+    assert(u and math.abs(u.position.x-1)<1 and a==(l.mixed and 8 or 4) and b+c==0 and u.speed>l.speed)
     l.a=t;l.speed=u.speed
   end
   if b>0 and not l.b then
-    assert(u and math.abs(u.position.x-5)<1 and b==(l.manual and 20 or 6) and l.a and c==0 and u.speed>l.speed)
+    assert(u and math.abs(u.position.x-5)<1 and b==(l.mixed and 20 or 6) and l.a and c==0 and u.speed>l.speed)
     l.b=t;l.speed=u.speed
   end
   if c>0 and not l.c then
-    assert(u and math.abs(u.position.x-9)<1 and c==(l.manual and 10 or 8) and l.b and u.speed>l.speed)
-    assert(n[4].get_item_count(ammo)+n[6].get_item_count(ammo)+(l.manual and 0 or n[5].get_item_count(ammo))==18)
-    assert(not l.manual or n[5].get_item_count(iron)==20)
+    assert(u and math.abs(u.position.x-9)<1 and c==(l.mixed and 10 or 8) and l.b and u.speed>l.speed)
+    assert(n[3].get_item_count(ammo)+n[5].get_item_count(ammo)+(l.mixed and 0 or n[4].get_item_count(ammo))==18)
+    assert(not l.mixed or n[4].get_item_count(iron)==20)
     l.c=t;log('TG_DROPS '..l.y..' '..l.a..' '..l.b..' '..l.c)
   end
   if l.c and not u and not l.rest then
-    l.rest=t;assert(n[2].get_item_count(feed)==8)
+    l.rest=t;assert(n[1].get_item_count(feed)==0 and n[1].get_item_count('tg-biter-saddle')==1)
     log('TG_SLEEP '..l.y..' '..t..' pellets=4')
   end
 end
@@ -62,14 +62,15 @@ script.on_event(defines.events.on_tick,function(e)
   local t=e.tick
   if t<2 or storage.done then return end
   if t==2 then
-    game.forces.player.technologies['tg-biter-capacity'].researched=true
     factory(game.surfaces[1])
     storage.lines={}
     for _,y in ipairs{-5,5} do
-      local n=scene.line(y,y>0,y>0)
-      scene.stock(n[3],ammo,18);if y>0 then scene.stock(n[3],iron,20) end
-      scene.stock(n[2],feed,12);scene.hatch(n[1],1)
-      table.insert(storage.lines,{n=n,y=y,manual=y>0})
+      local f=y>0 and game.create_force('mixed') or game.forces.player
+      f.technologies['tg-biter-capacity'].researched=true
+      local n=scene.line(y,y>0,f)
+      scene.stock(n[2],ammo,18);if y>0 then scene.stock(n[2],iron,20) end
+      scene.stock(n[1],feed,4);scene.hatch(n[1],1)
+      table.insert(storage.lines,{n=n,y=y,mixed=y>0})
     end
   end
   if not script.test_arg then capture(t,game.surfaces[1]) end
@@ -78,7 +79,7 @@ script.on_event(defines.events.on_tick,function(e)
   if a and b and t>math.max(a,b)+240 then
     assert(scene.bags(ammo)+scene.bags(iron)==0)
     storage.done=true
-    log('TG_DELIVERED automatic 4/6/8 and ordered 8/20/10');script.finish_test(true)
+    log('TG_DELIVERED automatic 4/6/8 and mixed 8/20/10');script.finish_test(true)
   end
   assert(t<4000,'stalled '..serpent.line(storage.lines))
 end)

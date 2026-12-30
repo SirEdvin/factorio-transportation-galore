@@ -1,15 +1,14 @@
 -- Exercise keyboard and quickbar entry points separately from ordinary clicks.
 require('courier-scene').prepare(72,20,function(f)
   f.technologies['circuit-network'].researched=true
-  f.technologies['tg-cargo-biters'].researched=true
+  assert(not prototypes.item['tg-biter-link'])
 end)
 local steps={
   {'loader','tg-beetle-loader','tg_beetle'},
   {'coil','tg-mag-coil','tg_mag'},
   {'switch','tg-mag-branch','tg_mag'},
   {'recovery',nil,'tg_mag'},
-  {'postal',nil,'tg_postal_manager'},
-  {'link'}
+  {'postal',nil,'tg_postal_manager'}
 }
 script.on_event(defines.events.on_tick,function(event)
   local t,p=event.tick,game.connected_players[1]
@@ -34,13 +33,12 @@ script.on_event(defines.events.on_tick,function(event)
     end
     return
   end
-  if key=='link' then
-    if p.is_cursor_empty() then return end
-    assert(p.cursor_stack.valid_for_read and p.cursor_stack.name=='tg-biter-link')
-  else
-    if not p.opened then return end
-    assert(root and not (p.gui.relative[name] and p.gui.screen[name]),key)
-    if key=='loader' then assert(p.opened==storage.target) else assert(p.opened==root) end
+  if not p.opened then return end
+  assert(root and not (p.gui.relative[name] and p.gui.screen[name]),key)
+  if key=='loader' then assert(p.opened==storage.target) else assert(p.opened==root) end
+  if key=='coil' then
+    local speed=assert(root.body.track.settings.target_speed)
+    assert(speed.type=='sprite-button' and tonumber(speed.caption)==tonumber(storage.target.custom_status.label[4]))
   end
   -- The native chest is not rendered on the tick its open event fires.
   storage.open=storage.open or t

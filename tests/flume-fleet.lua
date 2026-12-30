@@ -59,6 +59,8 @@ local function setup(s)
   for x=0,16 do
     local service=(x==1 or x==2) and 'pickup' or (x==4 or x==7 or x==10 or x==14) and 'delivery' or nil
     local cfg=service and {service=service,side=3,filter={name=plate}}
+    -- The furnace spans two channels. Reserve its plates for the pickup at x=1.
+    if x==0 then cfg={side=3,deny=true,filter={name=plate}} end
     if x==10 then cfg.condition={signal={type='virtual',name='signal-D'},op='≥',limit=0} end
     local e=place(s,'player',x,0,x==16 and 8 or 4,x==11 and 'sluice' or 'channel',cfg)
     if x==10 then storage.stop=e elseif x==11 then storage.gate=e end

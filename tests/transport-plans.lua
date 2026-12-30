@@ -10,7 +10,7 @@ local specs={
     condition={signal=signal,op='>',limit=5}}},
   {pump,'tg_flume',{target=3,wired=true,read_fleet=true}},
   {'tg-beetle-loader','tg_courier',{limit=17,full=false}},
-  {'tg-biter-loader','tg_colony',{cfg={wait=18,gate=true,emergency=true}}},
+  {'tg-biter-nest','tg_colony',{cfg={breed={enabled=true,limit=18}}}},
   {'tg-quantum-exchange-chamber','tg_quantum',{frequency=427,gate='G',mass=42,contents=true}},
   {'tg-mag-station','tg_mag',{address=4,target=5}},
   {'tg-postal-station','tg_postal',{mode='send',address='Wall',green=true}}
@@ -20,7 +20,7 @@ local function wire(e) return e.get_wire_connector(red,true) end
 local alternate={
   [arm]={version=1,take={{f=-3.5,r=.5}},put={{f=3.5,r=.5}}},
   [pump]={target=6},['tg-beetle-loader']={limit=23,full=false},
-  ['tg-biter-loader']={cfg={wait=36}},['tg-quantum-exchange-chamber']={frequency=341},
+  ['tg-biter-nest']={cfg={breed={enabled=true,limit=36}}},['tg-quantum-exchange-chamber']={frequency=341},
   ['tg-mag-station']={address=7,target=8}
 }
 local function owner(e)
@@ -96,6 +96,17 @@ end)
 script.on_event(defines.events.on_tick,function(event)
   local t,s,p=event.tick,game.surfaces[1],game.get_player(1)
   if t==2 then setup(s,p)
+  elseif t==10 or t==40 then
+    local e=storage.sources[t==10 and 'tg-quantum-exchange-chamber' or 'tg-postal-station']
+    p.opened=e
+    storage.panel=assert(t==10 and p.gui.screen.tg_quantum or p.gui.relative.tg_postal)
+    assert(e.order_deconstruction(p.force,p,0));storage.marked=e
+  elseif t==30 or t==60 then
+    local e=storage.marked
+    assert(e.valid and e.to_be_deconstructed() and e.get_item_count()==3)
+    assert(not storage.panel.valid,e.name..' retained its settings panel during deconstruction')
+    e.cancel_deconstruction(p.force,p);p.opened=nil
+    assert(not e.to_be_deconstructed());log('TG_UNMARK '..e.name)
   elseif t==92 then
     capture(s,p,-5,6);p.build_from_cursor{position={24,12}}
     capture(s,p,-5,3);p.build_from_cursor{position={24,24}};assert(p.clear_cursor())

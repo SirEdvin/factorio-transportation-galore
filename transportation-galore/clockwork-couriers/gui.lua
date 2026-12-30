@@ -1,6 +1,8 @@
+local window=require('machine-window')
 local cfg=require('clockwork-couriers.settings')
 local display=require('clockwork-couriers.display')
 local net=require('clockwork-couriers.network')
+local picker=require('value-picker')
 local text=display.text
 local ui={}
 local letters={}
@@ -15,6 +17,7 @@ end
 function ui.close(p)
   local v=storage.couriers.views[p.index]
   storage.couriers.views[p.index]=nil
+  if v then picker.dismiss(v) end
   if v and v.root.valid then v.root.destroy() end
 end
 local function row(parent) return parent.add{type='flow',direction='horizontal'} end
@@ -30,82 +33,124 @@ local function signal(parent,current)
   elem.style.width=65
   return elem
 end
-local function filter(parent,f)
-  local quality=script.feature_flags.quality
-  local item=parent.add{type='choose-elem-button',elem_type=quality and 'item-with-quality' or 'item'}
-  if f then item.elem_value=quality and {name=f.name,quality=f.quality or 'normal'} or f.name end
-  if not quality then return {item=item} end
-  local op=list(parent,cfg.ops,f and f.comparator,true)
-  op.set_item(1,text('any'))
-  op.style.width=86
-  return {item=item,op=op}
-end
-local function read_filter(f)
-  local item=f.item.elem_value
-  if not item then return end
-  if not f.op then return {name=item} end
-  item.comparator=cfg.ops[f.op.selected_index]
+local function filter(parent,f,name)
+  name=name or 'cargo_filter'
+  if script.feature_flags.quality then return picker.slot(parent,name,f) end
+  local item=parent.add{type='choose-elem-button',name=name,elem_type='item'}
+  item.elem_value=f and f.name
   return item
 end
+local function amount(c)
+  if c.limit==0 then return text('unlimited') end
+  return tostring(c.limit)
+end
 
+local function refresh_exits(v)
+  local n=v.node
+  local live=cfg.live(n)
+  for i,r in ipairs(v.exits) do
+    local group=live and live[i]
+    local slots=group or n.cfg.exits[i]
+    local dir=cfg.direction(n.entity,i)+1
+    local letter=cfg.compass[dir]
+    r.label.caption=text(cfg.directions[dir])
+    r.label.tooltip=group and text('group',letter,group.count) or live and text('channel',letter) or text('side')
+    for j,e in ipairs(r.slots) do
+      if group and v.picker and v.picker.owner==e then picker.dismiss(v) end
+      if group or not e.enabled then
+        e.enabled=not group
+        if script.feature_flags.quality then picker.show(e,slots[j])
+        else e.elem_value=slots[j] and slots[j].name end
+      end
+    end
+  end
+end
 local function junction(v,c)
-  v.sort=check(v.root,'sort',c.sort)
+  v.close=window.title(v.root,v.root,v.node.entity.localised_name)
+  local body=window.body(v.root,306)
   v.exits={}
   for i,exit in ipairs(c.exits) do
-    local line=row(v.root)
-    label(line,cfg.directions[cfg.direction(v.node.entity,i)+1]).style.width=55
-    v.exits[i]={rule=list(line,cfg.rules,exit.rule),filter=filter(line,exit.filter)}
+    local line=row(body)
+    line.style.vertical_align='center'
+    local r={label=label(line,'side'),slots={}}
+    r.label.style.width=74
+    local slots=line.add{type='table',name='slots',style='filter_slot_table',column_count=5}
+    for j=1,5 do
+      local e=filter(slots,exit[j],'slot'..j)
+      e.tags={exit=i,slot=j}
+      r.slots[j]=e
+    end
+    v.exits[i]=r
   end
-  v.circuit=v.root.add{type='flow',direction='vertical'}
-  label(v.circuit,'condition')
-  for i,r in ipairs(v.exits) do
-    local line=row(v.circuit)
-    local exit=c.exits[i]
-    label(line,cfg.directions[cfg.direction(v.node.entity,i)+1]).style.width=55
-    r.gated=check(line,'gate-label',exit.gate~=nil)
-    r.signal=signal(line,exit.gate or 'A')
-    r.positive=check(line,'positive',exit.positive)
-  end
+  refresh_exits(v)
+end
+
+local function minimum(v)
+  local c=v.node.cfg
+  local offline=type(c.limit)=='table' and not v.circuit.visible
+  v.override.state=not c.full
+  v.override.tooltip=text(v.circuit.visible and 'minimum-wired' or 'minimum-help')
+  v.limit.visible=not c.full and not offline
+  v.full.visible=not v.limit.visible
+  v.full.tooltip=offline and text('disconnected') or v.override.tooltip
+  if v.limit.visible then picker.show(v.limit,c.limit) end
 end
 
 local function station(v,c)
-  local n,frame=v.node,v.root
-  local line=row(frame)
-  label(line,'departure')
-  v.heading=list(line,cfg.directions,cfg.directions[v.dir/4+1])
-  v.pass=check(frame,'pass',c.pass)
-  if n.winder then
-    v.mode=list(frame,cfg.modes,c.mode)
-    v.energy=frame.add{type='label',caption=text('energy',n.kj,2*n.spring/1000)}
-  else
-    line=row(frame)
-    label(line,'filter')
-    v.filter=filter(line,c.filter)
-    line=row(frame)
-    label(line,n.role=='loader' and 'minimum' or 'target')
-    v.limit=line.add{type='textfield',numeric=true,allow_negative=false,allow_decimal=false,text=c.full and '' or tostring(c.limit)}
-    v.limit.style.width=100
-    v.notice=frame.add{type='label',caption=''}
+  local n=v.node
+  local p=game.get_player(v.root.player_index)
+  local narrow=p.display_resolution.width/p.display_scale<1536
+  local body=window.body(v.root,narrow and 190 or 270);body.style.padding=0
+  local settings=window.group(body,'settings')
+  local function line(parent)
+    local f=row(parent);f.style.vertical_align='center';f.style.horizontally_stretchable=true
+    return f
   end
-  v.circuit=frame.add{type='flow',direction='vertical'}
-  frame=v.circuit
+  local function align(f) f.add{type='empty-widget'}.style.horizontally_stretchable=true end
   if n.winder then
-    v.commands=check(frame,'wire',c.commands)
+    v.mode=list(settings,cfg.modes,c.mode)
+    v.mode.style.horizontally_stretchable=true
+    v.energy=settings.add{type='label',caption=text('energy',n.kj,2*n.spring/1000)}
+  else
+    local f=line(settings)
+    label(f,'filter');align(f);v.filter=filter(f,c.filter)
+    f=line(settings)
+    if n.role=='loader' then
+      v.override=check(f,'minimum',not c.full);align(f)
+      v.full=label(f,'full-load');v.full.style.font='default-bold'
+      v.limit=picker.slot(f,'threshold')
+    else
+      label(f,'target');align(f)
+      v.limit=f.add{type='button',name='threshold',caption=amount(c),tooltip=text('target-help')}
+      v.limit.style.width=96;v.limit.style.padding=0
+    end
+  end
+  if n.role~='loader' then v.pass=check(settings,n.winder and 'partial-charge' or 'partial-drop',c.pass) end
+  v.circuit=body.add{type='flow',direction='vertical',visible=cfg.wired(n)}
+  v.circuit.style.horizontally_stretchable=true
+  if v.override then minimum(v) end
+  window.header(v.circuit,text('reports'),true)
+  local signals=window.group(v.circuit,'signals');signals.style.vertical_spacing=3
+  if n.winder then
+    v.commands=check(signals,'wire',c.commands)
     v.commands.tooltip=text('commands')
   end
-  label(frame,'reports')
   v.outputs,v.signals={},{}
-  line=row(frame)
-  for _,key in ipairs{'cargo','fleet'} do v.outputs[key]=check(line,key,c[key]) end
-  local grid=frame.add{type='table',column_count=2}
-  for _,keys in ipairs{cfg.local_keys,cfg.fleet_keys} do
-    for _,key in ipairs(keys) do
-      if n.winder or (key~='flywheel' and key~='reserve') then
-        local pair=row(grid)
-        v.signals[key]=signal(pair,c.signals[key])
-        if keys==cfg.local_keys then v.outputs[key]=check(pair,key,c[key]) else label(pair,key) end
-      end
+  v.outputs.cargo=check(signals,'cargo',c.cargo)
+  for _,key in ipairs(cfg.local_keys) do
+    if n.winder or (key~='flywheel' and key~='reserve') then
+      local f=line(signals)
+      v.outputs[key]=check(f,key,c[key]);align(f)
+      v.signals[key]=signal(f,c.signals[key])
     end
+  end
+  signals.add{type='line'}
+  v.outputs.fleet=check(signals,'fleet',c.fleet)
+  v.fleet=signals.add{type='flow',direction='vertical',visible=c.fleet}
+  v.fleet.style.horizontally_stretchable=true
+  for _,key in ipairs(cfg.fleet_keys) do
+    local f=line(v.fleet)
+    label(f,key);align(f);v.signals[key]=signal(f,c.signals[key])
   end
 end
 
@@ -113,7 +158,7 @@ local function accessible(p,v)
   local n=v.node
   return v.root.valid and storage.couriers.enabled and storage.couriers.nodes[n.id]==n
     and ui.allowed(p,n.entity,'open_gui') and n.entity.force==v.force and n.entity.surface==v.surface
-    and p.opened==(n.inv and n.entity or v.root)
+    and (p.opened==(n.inv and n.entity or v.root) or v.resume and not p.opened)
 end
 local function stale(v)
   local n=v.node
@@ -122,10 +167,10 @@ end
 local function populate(v)
   local n=v.node
   v.dir,v.mirror,v.original=n.entity.direction,n.entity.mirroring,n.cfg
-  v.editing=nil
+  picker.dismiss(v)
   v.root.clear()
-  if n.inv then station(v,n.cfg) else junction(v,n.cfg) end
-  v.circuit.visible=cfg.wired(n)
+  if n.inv then station(v,n.cfg)
+  else junction(v,n.cfg) end
 end
 function ui.open(p,n)
   if not n or not n.cfg or n.role=='arrow' or not storage.couriers.enabled or not ui.allowed(p,n.entity,'open_gui') then return end
@@ -136,7 +181,8 @@ function ui.open(p,n)
     if p.opened~=e then p.opened=e;return end
   else p.opened=nil end
   local parent=n.inv and p.gui.relative or p.gui.screen
-  local args={type='frame',name='tg_beetle',direction='vertical',caption=e.localised_name}
+  local args={type='frame',name='tg_beetle',direction='vertical'}
+  args.caption=n.inv and text(n.winder and 'winding' or n.role) or nil
   if n.inv then args.anchor={gui=defines.relative_gui_type.container_gui,
     position=defines.relative_gui_position.right,name=e.name} end
   local v={node=n,root=parent.add(args),force=e.force,surface=e.surface}
@@ -144,82 +190,117 @@ function ui.open(p,n)
   populate(v)
   if not n.inv then v.root.auto_center=true;p.opened=v.root end
 end
+function ui.closed(p,event)
+  local v=storage.couriers.views[p.index]
+  if v and v.picker and event.name==defines.events.on_gui_closed then
+    picker.dismiss(v)
+    v.resume=true
+  else ui.close(p) end
+end
 function ui.refresh()
   for index,v in pairs(storage.couriers.views) do
     local p=game.get_player(index)
     if not accessible(p,v) then ui.close(p)
+    elseif v.resume then
+      v.resume=nil
+      if p.opened_gui_type==defines.gui_type.none then p.opened=v.node.inv and v.node.entity or v.root end
     elseif stale(v) then populate(v);p.print(text('stale'))
-    else v.circuit.visible=cfg.wired(v.node) end
+    elseif v.exits then refresh_exits(v)
+    else
+      local wired=cfg.wired(v.node)
+      if v.circuit.visible~=wired then
+        v.circuit.visible=wired
+        if v.override then
+          if v.picker and v.picker.owner==v.limit then picker.dismiss(v) end
+          minimum(v)
+        end
+      end
+    end
   end
 end
 
-local function commit(v,e)
+local function commit(v,e,value)
   local n=v.node
   local c=cfg.read(n,n.cfg)
   if e==v.limit then
-    local value=tonumber(e.text)
-    local loader=n.role=='loader'
-    if loader and e.text=='' then c.full=true
-    elseif not value or value%1~=0 or value<(loader and 1 or 0) or value>(loader and 48 or 2147483647) then
-      e.text=c.full and '' or tostring(c.limit)
-      v.notice.caption=text('invalid')
-      return false
-    else
-      c.limit=value
-      if loader then c.full=false end
-    end
-    v.notice.caption=''
-  elseif e==v.sort then c.sort=e.state
-  elseif e==v.heading then
-    n.entity.direction=(e.selected_index-1)*4
-    v.dir=n.entity.direction
+    c.limit=value
+    if v.override then c.full,c.pass=value==nil,false
+    else e.caption=amount(c) end
   elseif e==v.pass then c.pass=e.state
   elseif e==v.mode then c.mode=cfg.modes[e.selected_index]
   elseif e==v.commands then c.commands=e.state
-  elseif v.filter and (e==v.filter.item or e==v.filter.op) then c.filter=read_filter(v.filter)
+  elseif e==v.filter then c.filter=value
   elseif v.exits then
-    for i,r in ipairs(v.exits) do
-      local exit=c.exits[i]
-      if e==r.rule then exit.rule=cfg.rules[e.selected_index]
-      elseif e==r.filter.item or e==r.filter.op then exit.filter=read_filter(r.filter)
-      elseif e==r.gated or e==r.signal or e==r.positive then
-        exit.gate=r.gated.state and letters[r.signal.selected_index] or nil
-        exit.positive=r.positive.state
-      end
-    end
+    local i,j=e.tags.exit,e.tags.slot
+    local live=cfg.live(n)
+    if not i or v.exits[i].slots[j]~=e or live and live[i] then return refresh_exits(v) end
+    c.exits[i][j]=value
   else
     for k,elem in pairs(v.outputs) do if e==elem then c[k]=elem.state end end
     for k,elem in pairs(v.signals) do if e==elem then c.signals[k]=letters[elem.selected_index] end end
   end
   n.cfg=cfg.read(n,c)
+  if v.fleet then v.fleet.visible=n.cfg.fleet end
   v.original=n.cfg
   display.station(n)
   net.update(n)
-  return true
+  if e==v.limit and v.override then minimum(v)
+  elseif e.type=='sprite-button' then picker.show(e,value) end
+  return n
 end
 function ui.edit(event)
   local v=storage.couriers.views[event.player_index]
   if not v then return end
   local p,e=game.get_player(event.player_index),event.element
-  if not accessible(p,v) or not ui.allowed(p,v.node.entity,'paste_entity_settings') then return ui.close(p) end
+  if v.resume or not accessible(p,v) or not ui.allowed(p,v.node.entity,'paste_entity_settings') then return ui.close(p) end
   if stale(v) then populate(v);p.print(text('stale'));return end
   if not e or not e.valid or not e.enabled then return end
+  if v.picker then
+    local d=v.picker
+    if d.signal and not cfg.wired(v.node) then return picker.dismiss(v) end
+    local value=picker.edit(d,event)
+    if value==nil then return end
+    picker.dismiss(v)
+    if value~=false and d.owner.valid then return commit(v,d.owner,value) end
+    return
+  end
   local parent=e.parent
   while parent and parent~=v.root do
     if parent==v.circuit and not cfg.wired(v.node) then populate(v);return end
     parent=parent.parent
   end
   if not parent then return end
+  if e==v.close then return ui.close(p) end
   local ev=defines.events
-  if event.name==ev.on_gui_text_changed then
-    if e==v.limit then v.editing=true;v.notice.caption=text('pending') end
-    return
+  local enable=e==v.override and event.name==ev.on_gui_checked_state_changed
+  if enable then
+    if not e.state then return commit(v,v.limit,nil) end
+    -- Keep Full until a complete choice is accepted, even on Escape.
+    e.state=false
+    e=v.limit
   end
-  if v.editing and (e~=v.limit or event.name==ev.on_gui_confirmed) then
-    v.editing=nil
-    commit(v,v.limit)
+  if enable or event.name==ev.on_gui_click then
+    local n=v.node
+    local clear=event.button==defines.mouse_button_type.right
+    if e==v.limit then
+      if clear then return commit(v,e,not v.override and 0 or nil) end
+      local mode=v.override and cfg.wired(n) and 'signal' or 'constant-only'
+      v.picker=picker.open(p,e,n.cfg.limit or n.capacity,mode,v.override and {min=0,max=48} or nil)
+    elseif e.type=='sprite-button' and (e==v.filter or e.tags.exit) then
+      local f=n.cfg.filter
+      if v.exits then
+        refresh_exits(v)
+        if not e.enabled then return end
+        f=n.cfg.exits[e.tags.exit][e.tags.slot]
+      end
+      if clear then return commit(v,e,nil) end
+      v.picker=picker.open(p,e,f,'filter',{ops=cfg.ops})
+    end
+    if v.picker then v.root.enabled=false end
+  elseif event.name==ev.on_gui_elem_changed then
+    return commit(v,e,e.elem_value and {name=e.elem_value})
+  elseif event.name==ev.on_gui_checked_state_changed or event.name==ev.on_gui_selection_state_changed then
+    return commit(v,e)
   end
-  if event.name~=ev.on_gui_click and event.name~=ev.on_gui_confirmed then commit(v,e) end
-  return v.node
 end
 return ui

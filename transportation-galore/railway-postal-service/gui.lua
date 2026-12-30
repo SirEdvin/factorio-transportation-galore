@@ -1,3 +1,4 @@
+local window=require('machine-window')
 local net = require('railway-postal-service.network')
 local cargo = require('railway-postal-service.cargo')
 local track = require('railway-postal-service.track')
@@ -15,11 +16,15 @@ local function allowed(player, action)
 end
 ui.allowed = allowed
 
+local function available(player,e)
+  return e.valid and e.force==player.force and not e.to_be_deconstructed() and allowed(player,'open_gui')
+end
+
 local function refresh_wires()
   for index,v in pairs(storage.postal.views) do
     if v.circuit then
       local p,n = game.get_player(index),v.node
-      if not v.root.valid or not n.entity.valid or p.opened~=n.entity or p.force~=n.entity.force then ui.close(p)
+      if not v.root.valid or p.opened~=n.entity or not available(p,n.entity) then ui.close(p)
       else v.circuit.visible = track.wired(n.entity) end
     end
   end
@@ -50,7 +55,7 @@ end
 local function panel(player,n)
   ui.close(player)
   local e, scope = n.entity, n.scope
-  if not e.valid or e.force~=player.force then return end
+  if not available(player,e) then return end
   local companion = e.type=='fluid-wagon'
   local spec = {type='frame',name='tg_postal',direction='vertical',caption=text('title')}
   if not companion then
@@ -89,25 +94,44 @@ local function panel(player,n)
     end
     label(frame,text('empty-slot'))
   else
-    v.mode = frame.add{type='switch',left_label_caption=text('send'),right_label_caption=text('receive'),
+    frame.caption = text('routing')
+    local narrow = player.display_resolution.width/player.display_scale<1536
+    local body = window.body(frame,narrow and 190 or 270)
+    body.style.padding = 0
+    local settings = window.group(body,'settings')
+    v.mode = settings.add{type='switch',name='mode',left_label_caption=text('send'),right_label_caption=text('receive'),
       switch_state=n.mode=='send' and 'left' or 'right'}
-    v.address = choices(frame,scope.addresses,n.address,'address')
-    local line = row(frame)
+    label(settings,text('address'))
+    local names = {text('none')}
+    for _, addr in ipairs(scope.addresses) do names[#names+1] = addr.name end
+    v.address = settings.add{type='drop-down',name='destination',items=names,selected_index=n.address and n.address.id+1 or 1}
+    v.address.style.horizontally_stretchable = true
+    v.address.tooltip = n.address and n.address.name or text('none')
+    local line = settings.add{type='flow',name='accept'}
+    line.style.horizontally_stretchable = true
+    line.style.vertical_align = 'center'
+    line.visible = n.mode=='receive'
     label(line,text('filter'))
-    v.filter = line.add{type='choose-elem-button',elem_type='item',item=n.filter}
-    v.circuit = frame.add{type='frame',style='inside_shallow_frame',direction='vertical'}
-    v.circuit.style.padding=8
-    v.circuit.visible = track.wired(e)
-    v.green = v.circuit.add{type='checkbox',caption=text('green'),state=n.green or false}
-    label(v.circuit,text('red'))
-    ui.listen()
+    line.add{type='empty-widget'}.style.horizontally_stretchable = true
+    v.filter = line.add{type='choose-elem-button',name='receive_filter',elem_type='item',item=n.filter,tooltip=text('filter-tip')}
     if prototypes.entity['elevated-straight-rail'] then
-      v.high = frame.add{type='checkbox',caption=text('high'),state=n.high}
+      v.high = settings.add{type='checkbox',caption=text('high'),state=n.high}
     end
+    v.circuit = body.add{type='flow',direction='vertical',visible=track.wired(e)}
+    v.circuit.style.horizontally_stretchable = true
+    window.header(v.circuit,{'gui-arithmetic.input'},true)
+    local input = window.group(v.circuit,'gate')
+    v.green = input.add{type='checkbox',caption=text('green'),tooltip=text('wires'),state=n.green or false}
+    label(input,text('red')).tooltip = text('wires')
+    ui.listen()
   end
   local line = row(frame)
-  button(line,'refresh')
-  button(line,'manage')
+  local refresh = button(line,'refresh')
+  local manage = button(line,'manage')
+  if not n.rack then
+    refresh.style.width = 70;refresh.style.padding = 0
+    manage.style.width = 114;manage.style.padding = 0;manage.style.horizontally_stretchable = true
+  end
   if companion then
     button(line,'close')
     player.opened = frame
@@ -118,7 +142,8 @@ end
 local function manager(player, surface, route)
   ui.close(player)
   player.opened = nil
-  local frame = player.gui.screen.add{type='frame',name='tg_postal_manager',caption=text('title'),direction='vertical'}
+  local frame = player.gui.screen.add{type='frame',name='tg_postal_manager',direction='vertical'}
+  window.title(frame,frame,text('title')).tags={action='close'}
   local scope = net.scope(player.force,surface)
   local v = {root=frame,scope=scope,force=player.force.index,surfaces={},editing=route,names={},members={}}
   storage.postal.views[player.index] = v
@@ -129,19 +154,24 @@ local function manager(player, surface, route)
     if s==surface then selected=#names end
   end
   v.surface = line.add{type='drop-down',items=names,selected_index=selected}
-  button(line,'refresh'); button(line,'close')
+  v.surface.style.horizontally_stretchable = true
+  button(line,'refresh')
   if prototypes.entity['elevated-straight-rail'] then
     v.high = frame.add{type='checkbox',caption=text('next-high'),state=storage.postal.elevated[player.index] or false}
   end
   local add = row(frame)
+  add.style.top_margin = 6
   v.new = add.add{type='textfield',text=''}
+  v.new.style.horizontally_stretchable = true
   button(add,'new-address'); button(add,'new-route')
   v.notice = label(frame,'')
+  v.notice.style.single_line = false;v.notice.style.maximal_width = 530
   local scroll = frame.add{type='scroll-pane',direction='vertical'}
   scroll.style.maximal_height = 375
   scroll.style.minimal_width = 530
   for _, kind in ipairs{'routes','addresses'} do
-    label(scroll,text(kind)).style = 'heading_2_label'
+    window.header(scroll,text(kind),kind=='addresses')
+    if #scope[kind]==0 then label(scroll,text('empty-'..kind)) end
     v.names[kind] = {}
     for id, item in ipairs(scope[kind]) do
       local r = row(scroll)
@@ -155,7 +185,10 @@ local function manager(player, surface, route)
       end
     end
   end
-  if route then v.coverage = label(frame,text('editing',route.name)) end
+  if route then
+    v.coverage = label(frame,text('editing',route.name))
+    v.coverage.style.maximal_width = 530;v.coverage.style.single_line = false
+  end
   player.opened = frame
   frame.force_auto_center()
 end
@@ -169,7 +202,7 @@ local function valid_view(event)
   if el~=v.root then return end
   if v.node then
     local n=v.node
-    if not n.entity.valid or v.opened~=player.opened or n.entity.force~=player.force
+    if not available(player,n.entity) or v.opened~=player.opened
       or storage.postal.nodes[n.id]~=n or n.scope~=v.scope or n.entity.surface~=v.scope.surface then return end
   elseif player.opened~=v.root then return end
   return v,player
@@ -281,6 +314,8 @@ local function changed(event)
       local target = track.target(n.entity,cfg.high)
       if not target then player.print(text('no-rail'));panel(player,n);return end
       net.assign(n,cfg)
+      v.filter.parent.visible = n.mode=='receive'
+      v.address.tooltip = n.address and n.address.name or text('none')
       track.place(n,target)
       net.refresh(v.scope)
     end

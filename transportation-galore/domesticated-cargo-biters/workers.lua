@@ -2,14 +2,14 @@ local net=require('domesticated-cargo-biters.network')
 local market=require('domesticated-cargo-biters.market')
 local cargo=require('domesticated-cargo-biters.custody')
 local display=require('domesticated-cargo-biters.display')
-local plans=require('domesticated-cargo-biters.plans')
 local workers={}
-local feed='tg-biter-feed'
+local housing=require('domesticated-cargo-biters.housing')
+local selector=require('circuit-selector')
 local function stop_service(w)
   local n=w.service
   if n then
     n.serving,w.service,w.action=nil,nil,nil
-    display.service(n,false)
+    display.service(n,n.phase=='incubating')
     net.wake(n)
   end
 end
@@ -59,23 +59,51 @@ function workers.recover(w,dead,buffer)
   local surface=w.home.surface
   if u.valid and u.surface==surface then w.position=u.position end
   local cache=cargo.cache(surface,w.position,w.home.force)
-  if dead then assert(cache.inv.insert{name='tg-biter-broken',count=1}==1)
-  else cargo.worker(cache.inv,u.valid and u.health or w.hp,w.energy) end
+  if dead then
+    assert(cache.inv.insert{name='tg-biter-broken',quality=w.gear[2].quality.name,count=1}==1)
+    w.gear.clear()
+  else
+    local tags=w.gear[1].tags or {}
+    tags.hp,tags.energy=u.valid and u.health or w.hp,w.energy
+    w.gear[1].tags=tags
+    assert(cargo.empty(w.gear,cache.inv))
+  end
+  w.gear.destroy()
   if w.bag then assert(cargo.empty(w.bag,cache.inv)); w.bag.destroy() end
-  w.home.population=w.home.population-1
   forget(w)
   cargo.expose(cache,buffer)
 end
-local function rest(home,hp,energy)
-  -- Leave the best-fed worker on top; dispatch need not scan sleeping animals.
-  local list=home.sleepers
-  local i=#list+1
-  while i>1 and list[i-1].energy>energy do i=i-1 end
-  table.insert(list,i,{hp=hp,energy=energy})
+-- Keep the original home responsible until a physical handoff succeeds.
+local function alternate(w)
+  local a=w.at
+  local best,distance
+  for _,n in ipairs(a.group.nest) do
+    if n~=a then
+      local path=net.route(a,n)
+      if path and (not distance or path.distance<distance) and housing.fits(n,w.gear) then
+        best,distance=n,path.distance
+      end
+    end
+  end
+  return best
 end
-local function sleep(w)
-  rest(w.home,w.entity.health,w.energy)
-  forget(w)
+local function rest(w)
+  local a=w.at
+  local tags=w.gear[1].tags or {}
+  tags.hp,tags.energy=w.entity.health,w.energy
+  w.gear[1].tags=tags
+  if housing.dock(a,w.gear) then
+    forget(w)
+    workers.observe(a)
+    return
+  end
+  w.return_to=alternate(w)
+  if not w.return_to then
+    w.return_to=a
+    park(w,'nest-full')
+    return
+  end
+  return w.return_to
 end
 local function send(w,to,edge)
   local u,c=w.entity,storage.colony
@@ -87,7 +115,7 @@ local function send(w,to,edge)
   if slow and not w.bag and not w.eat and w.round then
     market.release(w); net.schedule(w,6); return
   end
-  if edge and edge.trial then edge.trial=w; net.invalidate(edge) end
+  if edge and edge.trial then edge.trial=w; net.wake(edge.a) end
   local speed=slow and .0125 or .05/(1+ratio*.5)
   u.speed=speed
   w.leg={to=to,edge=edge,start=u.position,length=distance,rate=rate,tick=game.tick,last=u.position}
@@ -173,15 +201,14 @@ local function complete(w)
   local n,action=w.at,w.action
   stop_service(w)
   if not net.docked(w.entity,n) then return end
-  n.present=nil -- Notice consumption even if an inserter restores the last observed count.
   if action=='eat' then
-    local needed=(w.eat or market.hungry(w)) and market.portions(n,w.energy) or 0
-    if needed>0 then w.energy=w.energy+market.pellet*n.inv.remove{name=feed,count=needed} end
-    if not w.eat then w.round.cursor=w.round.cursor+1 end
+    local needed=market.portions(n,w.energy)
+    if needed>0 then w.energy=w.energy+market.pellet*housing.meal(n,needed) end
     w.eat=nil
+    if n.role=='nest' then workers.observe(n) end
   else
     local moved=market.service(w)
-    if n.role=='unloader' and moved>0 then display.retract(n,w) end
+    if moved>0 then display.retract(n,w) end
   end
   display.worker(w)
 end
@@ -201,23 +228,38 @@ local function advance(w)
   if not net.docked(u,a) then send(w,a); return end
   local s=market.next(w)
   if not s and w.bag then park(w,'stranded');return end
-  if not s and market.assign(w) then s=market.next(w) end
-  local target=s and s.node or w.home
-  if w.eat and (not market.food(w.eat) or not net.route(a,w.eat)) then w.eat=market.nearest(a) end
-  if s and not w.bag and w.energy<=0 and not w.eat and s.action~='eat' then
-    market.release(w); park(w,'hungry'); return
+  if not s and not w.return_to and market.assign(w) then s=market.next(w) end
+  local target=s and s.node or w.return_to or w.home
+  if w.eat and (not market.food(w.eat) or not net.route(a,w.eat)) then w.eat=w.round and market.refuel(w,w.round) end
+  -- A refused delivery costs a loaded trip back, not the empty one we budgeted.
+  if s and s.action=='return' and a~=target and not w.eat and w.energy<market.full and market.hungry(w) then
+    w.eat=market.refuel(w,w.round)
   end
-  if a.role=='trough' and market.food(a) and w.energy<market.full and a~=target and market.hungry(w) then w.eat=a end
+  if s and not w.bag and w.energy<=0 and not w.eat and s.action~='eat' then
+    market.release(w); s,target=nil,w.home
+  end
+  if a.role=='nest' and market.food(a) and w.energy<market.full and a~=target and market.hungry(w) then w.eat=a end
   if w.eat then target=w.eat end
   if a==target then
-    if w.eat then begin(w,'eat')
-    elseif s then begin(w,s.action)
-    else sleep(w) end
-    return
+    if w.eat then begin(w,'eat');return end
+    if s then begin(w,s.action);return end
+    target=rest(w)
+    if not target then return end
   end
   local path=net.route(a,target)
+  if not path and (w.return_to or not s and not w.bag) then
+    if a.role=='nest' then
+      w.return_to=a
+      target=rest(w)
+      if not target then return end
+    else
+      w.return_to=alternate(w)
+      target=w.return_to or w.home
+    end
+    path=net.route(a,target)
+  end
   if not path then park(w,'stranded'); return end
-  local edge=a.edges[path.next.id]
+  local edge=net.approach(a,path.next)
   if not net.open(edge) or not net.live(path.next) then park(w,'stranded'); return end
   send(w,path.next,edge)
 end
@@ -227,27 +269,23 @@ function workers.changed()
   for _,w in pairs(storage.colony.workers) do
     if not net.live(w.home) then workers.recover(w,false)
     elseif not net.live(w.at) then
-      -- Retreat along a former incident link, never across a newly split colony.
-      local goal=w.home
-      local exit
-      for _,n in ipairs(w.at.exits or {}) do
-        if net.route(n,goal) then exit=n; break end
-      end
-      if not exit then workers.recover(w,false)
-      else
-        finish_leg(w,'interrupted'); stop_service(w); unpark(w)
-        w.at,w.eat=exit,nil
-        net.schedule(w,1)
-      end
+      -- Losing the last physical stop must not invent a new one.
+      workers.recover(w,false)
     elseif w.leg and not valid_leg(w) then finish_leg(w,'interrupted'); net.schedule(w,1)
     elseif not w.leg and not w.service then net.wake(w.at) end
   end
 end
 local function deploy(n)
   local c=storage.colony
-  while #n.sleepers>0 do
-    local w=n.sleepers[#n.sleepers]
-    w.at,w.home=n,n
+  if #n.group.provider==0 or #n.group.requester==0 then return end
+  -- Inserters can fill the reserve between polls, just before a departure.
+  workers.observe(n)
+  while n.inside>0 and n.saddles>0 do
+    local resident,saddle,energy=housing.ready(n)
+    if not resident then return end
+    local hp=(resident.tags or {}).hp
+    local w={at=n,home=n,energy=math.min(market.full+market.pellet,energy),
+      hp=type(hp)=='number' and math.min(180,math.max(1,hp)) or 180}
     if not market.assign(w) then return end
     local spawn={name='tg-cargo-biter',force=n.force,position=n.point}
     local u=n.surface.can_place_entity(spawn) and n.surface.create_entity(spawn)
@@ -256,7 +294,9 @@ local function deploy(n)
       n.door=n.door or {entrance=n}
       net.schedule(n.door,90); return
     end
-    table.remove(n.sleepers)
+    -- A failed spawn never touches either public stack.
+    w.gear=game.create_inventory(2)
+    assert(cargo.move(w.gear[1],resident,1)==1 and cargo.move(w.gear[2],saddle,1)==1)
     w.entity,w.id,w.position=u,u.unit_number,u.position
     w.reg=script.register_on_object_destroyed(u)
     c.regs[w.reg],c.workers[w.id],n.away[w.id]=w,w,w
@@ -264,6 +304,8 @@ local function deploy(n)
     u.disabled_by_script=true
     display.worker(w)
     advance(w)
+    workers.observe(n)
+    if not u.valid then return end
   end
 end
 function workers.dispatch(g)
@@ -275,46 +317,86 @@ function workers.dispatch(g)
     end
   end
   for _,n in ipairs(g.nest) do
-    if net.live(n) and plans.check(n) and not (n.door and n.door.due) then deploy(n) end
+    if net.live(n) and not (n.door and n.door.due) then deploy(n) end
   end
+end
+local function permitted(n)
+  local gate=n.cfg.breed
+  if not gate.enabled or not net.connected(n) then return true end
+  return selector.compare[gate.op](selector.read(n,gate.signal),gate.right and selector.read(n,gate.right) or gate.limit)
+end
+local function state(n,key)
+  if n.phase==key then return end
+  n.phase=key
+  local diode=defines.entity_status_diode
+  n.entity.custom_status={label={'tg-biter.'..key},diode=key=='paused' and diode.red or (key=='food-low' or key=='no-space') and diode.yellow or diode.green}
+  display.service(n,key=='incubating' or n.serving~=nil)
 end
 function workers.observe(n)
   if n.role~='nest' then market.observe(n); return end
-  if n.population>=8 then return end
-  local inv=n.inv
-  local s=inv.find_item_stack('tg-biter-worker')
-  if s then
-    local tags=s.tags or {}
-    local hp=type(tags.hp)=='number' and math.min(180,math.max(1,tags.hp)) or 180
-    local energy=type(tags.energy)=='number' and math.min(market.full+market.pellet,math.max(0,tags.energy)) or 0
-    s.clear()
-    rest(n,hp,energy)
-    n.population=n.population+1; net.wake(n); return
+  local inside,saddles,food=housing.count(n)
+  if inside~=n.inside or saddles~=n.saddles or food~=n.food then
+    n.inside,n.saddles,n.food=inside,saddles,food
+    net.wake(n)
   end
-  if n.paid or n.population>=n.cfg.target or not market.open(n) then return end
-  local saddle=inv.find_item_stack('tg-biter-saddle')
-  if not saddle or inv.get_item_count(feed)<2 then return end
-  n.paid=game.create_inventory(3)
-  assert(cargo.move(n.paid[1],saddle,1)==1)
-  local remaining=2
-  for i=2,3 do
-    if remaining>0 then remaining=remaining-cargo.move(n.paid[i],inv.find_item_stack(feed),remaining) end
+  if inside>=50 then n.breeding=false
+  elseif inside<20 then n.breeding=true end
+  if n.paid and (inside>=50 or n.refunding) then
+    net.schedule(n)
+    if not cargo.empty(n.paid,n.inv) then
+      n.refunding=true
+      state(n,'no-space');return
+    end
+    n.paid.destroy()
+    n.paid,n.remaining,n.refunding=nil,nil,nil
   end
-  assert(remaining==0)
-  n.population=n.population+1
-  display.service(n,true); net.schedule(n,180)
+  if not n.breeding then state(n,'dormant'); return end
+  if not permitted(n) then
+    if n.paid then net.schedule(n) end
+    state(n,'paused');return
+  end
+  if not n.paid then
+    -- Give a newly dispatched worker its first meal before prepaying another birth.
+    if n.serving or n.born==game.tick then
+      state(n,n.serving and 'feeding' or 'ready');return
+    end
+    if food<2 then state(n,'food-low');return end
+    if not n.inv.can_insert{name='tg-biter-worker',count=1} then state(n,'no-space');return end
+    n.paid,n.remaining=housing.reserve(n),180
+  elseif n.due then return
+  elseif n.phase=='incubating' then
+    -- Only a scheduled slice advances paid work, not a simultaneous inventory refresh.
+    n.remaining=n.remaining-6
+  end
+  if n.remaining==0 then
+    if not n.inv.can_insert{name='tg-biter-worker',count=1} then state(n,'no-space');return end
+    cargo.worker(n.inv,180,0)
+    n.paid.destroy()
+    n.paid,n.remaining,n.born=nil,nil,game.tick
+    workers.observe(n)
+    return
+  end
+  state(n,'incubating')
+  net.schedule(n,6)
 end
-function workers.hatch(n)
-  n.paid.clear(); n.paid.destroy(); n.paid=nil
-  rest(n,180,0)
-  display.service(n,false); net.wake(n)
+local function evacuate(n,inv,buffer)
+  if buffer and buffer.valid then cargo.empty(inv,buffer) end
+  while not inv.is_empty() do
+    local cache=cargo.cache(n.surface,{n.x,n.y},n.force)
+    cargo.empty(inv,cache.inv)
+    assert(not cache.inv.is_empty())
+    cargo.expose(cache)
+  end
+end
+-- Drain storage from preview saves once; it is never a return destination.
+function workers.retire_rooms(n,buffer)
+  if not n.rooms then return end
+  for _,room in ipairs(n.rooms) do
+    if room.valid then evacuate(n,room,buffer);room.entity_owner.destroy() end
+  end
+  n.rooms=nil
 end
 function workers.evacuate(n,buffer,stock)
-  n.exits={}
-  for _,peer in ipairs(n.neighbors or {}) do
-    local edge=n.edges[peer.id]
-    if edge and not edge.fault then table.insert(n.exits,peer) end
-  end
   net.schedule(n)
   if n.door then net.schedule(n.door) end
   if n.serving then
@@ -323,14 +405,9 @@ function workers.evacuate(n,buffer,stock)
   end
   display.service(n,false)
   if n.away then for _,w in pairs(n.away) do workers.recover(w,false,buffer) end end
-  if not (n.paid or n.sleepers and #n.sleepers>0 or stock and not stock.is_empty()) then return end
-  local cache=cargo.cache(n.surface,{n.x,n.y},n.force)
-  if n.paid then assert(cargo.empty(n.paid,cache.inv)); n.paid.destroy(); n.paid=nil end
-  if n.sleepers then
-    for _,w in ipairs(n.sleepers) do cargo.worker(cache.inv,w.hp,w.energy) end
-    n.sleepers,n.population={},0
-  end
-  if stock then assert(cargo.empty(stock,cache.inv)) end
-  cargo.expose(cache,buffer)
+  if n.paid then evacuate(n,n.paid,buffer); n.paid.destroy(); n.paid,n.remaining=nil,nil end
+  workers.retire_rooms(n,buffer)
+  n.phase,n.refunding=nil,nil
+  if stock then evacuate(n,stock,buffer) end
 end
 return workers

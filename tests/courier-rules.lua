@@ -18,17 +18,17 @@ local function setup(s)
     return assert(s.create_entity{name=name,position={x+.5,y+.5},force='player'})
   end
   for _,y in ipairs{0,4,8,12,16,20,24,28} do at('assembling-machine-1',2,y) end
-  -- Unwired, prefer the exact item to a loaded basket or Otherwise. A silent
-  -- wire gates just that exit, leaving the next strongest match.
+  -- A later exact-quality match cannot overtake the first match. A live
+  -- group with no items disables just that side, not all manual choices.
   storage.rank={}
   for i,y in ipairs{0,8} do
     local load=put('loader',17,y,4,'player')
     assert(load.insert{name='iron-plate',count=12}==12)
-    local junction=put('junction',19,y,4,'player',{sort=true,exits={
-      {rule='otherwise'},{rule='item',filter={name='iron-plate'},gate='A',positive=true},
-      {rule='closed'},{rule='loaded'}}})
+    local junction=put('junction',19,y,4,'player',{exits={
+      {},{[5]={name='iron-plate'}},{},{{name='iron-plate',quality='normal',comparator='='}}}})
     if i==2 then
       local bus=at('constant-combinator',21,y)
+      bus.get_or_create_control_behavior().get_section(1).set_slot(1,{value={type='virtual',name='signal-S',quality='normal'},min=-12})
       local id=defines.wire_connector_id.circuit_green
       assert(bus.get_wire_connector(id,true).connect_to(junction.get_wire_connector(id,true)))
     end
@@ -41,10 +41,12 @@ local function setup(s)
   storage.turn=go(0,8,4);put('arrow',4,8,8,'player')
   storage.jumper=go(0,12,4);storage.walker=go(4,13,0);put('junction',4,12,4,'player')
   storage.gated=go(0,16,4)
-  local junction=put('junction',4,16,4,'player',{sort=true,exits={{rule='otherwise',gate='A',positive=true}}})
+  local coal={{name='coal'}}
+  local junction=put('junction',4,16,4,'player',{exits={{},coal,coal,coal}})
   storage.probe=scene.probe(junction)
+  storage.probe.get_or_create_control_behavior().get_section(1).set_slot(1,{value={type='virtual',name='signal-E',quality='normal'},min=1024})
   storage.exit=go(0,20,4);put('junction',4,20,4,'player');storage.parked=put('beetle',5,20,4,'player')
-  storage.none=go(0,24,4);put('junction',4,24,4,'player',{sort=true})
+  storage.none=go(0,24,4);put('junction',4,24,4,'player',{exits={coal,coal,coal,coal}})
   storage.cancel=go(0,28,4)
   storage.water=go(0,32,4);s.set_tiles({{name='water',position={1,32}}},true)
   storage.car=go(0,36,4);storage.vehicle=at('car',1,36)
@@ -85,7 +87,7 @@ script.on_event(defines.events.on_tick,function(event)
     expect(storage.short,0,'exhausted',7)
     expect(storage.jumper,0,'traffic',320)
     assert(storage.walker.position.y<13.5)
-    expect(storage.gated,0,'gate',320);expect(storage.none,0,'unmatched',320)
+    expect(storage.gated,0,'unmatched',320);expect(storage.none,0,'unmatched',320)
     expect(storage.exit,0,'exit',320)
     for _,v in ipairs{'car','trap','landing'} do expect(storage[v],0,'yield',320) end
     for _,v in ipairs{'water','gate'} do expect(storage[v],0,'blocked',320) end
@@ -93,14 +95,16 @@ script.on_event(defines.events.on_tick,function(event)
     expect(storage.east,10,'head-on',320);expect(storage.west,12,'head-on',320)
     scene.no_captions()
     local alert=defines.alert_type.custom
-    local found=false
+    local found,missing=false,false
     for _,types in pairs(game.get_player(1).get_alerts{type=alert}) do
       for _,a in pairs(types[alert] or {}) do
         assert(a.target~=storage.car and a.target~=storage.trap and a.target~=storage.landing)
+        if a.target==storage.gated and a.message[1]=='tg-beetle.unmatched' then missing=true end
         if a.target==storage.left and a.message[1]=='tg-beetle.head-on' then found=true end
       end
     end
     assert(found,'missing head-on alert')
+    assert(missing,'missing no-route alert')
     assert(storage.parked.destroy{raise_destroy=true})
     for _,x in ipairs{0,4} do assert(s.create_entity{name='steel-chest',position={x+.5,28.5},force='player'}) end
     expect(storage.exitWait,10,'yield',320);storage.crossing.destroy()
@@ -133,10 +137,14 @@ script.on_event(defines.events.on_tick,function(event)
   elseif t==452 then
     expect(storage.trap,0,'blocked',320)
     assert(storage.loop.position.x==4.5 and storage.bank.energy==1520000)
-    expect(storage.short,0,'exhausted',7);expect(storage.gated,0,'gate',320)
+    expect(storage.short,0,'exhausted',7);expect(storage.gated,0,'unmatched',320)
     storage.probe.destroy()
   elseif t==545 then
     assert(storage.gated.position.x>.5)
+    local alert=defines.alert_type.custom
+    for _,types in pairs(game.get_player(1).get_alerts{type=alert}) do
+      for _,a in pairs(types[alert] or {}) do assert(a.target~=storage.gated,'stale route alert') end
+    end
     for i,b in ipairs(storage.rank) do
       assert(b.position.x==19.5 and (i==1 and b.position.y>1 or i==2 and b.position.y<8),serpent.line(b.position))
       assert(s.find_entity('tg-beetle-basket',b.position).get_item_count('iron-plate')==12)

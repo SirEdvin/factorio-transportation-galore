@@ -249,11 +249,11 @@ register(ev.on_gui_opened,function(data)
   if e and e.valid and e.name==name then ui.open(game.get_player(data.player_index),storage.quantum.nodes[e.unit_number]) end
 end)
 for _,event in ipairs{ev.on_gui_click,ev.on_gui_confirmed,ev.on_gui_text_changed,ev.on_gui_selection_state_changed,
-    ev.on_gui_checked_state_changed,ev.on_gui_elem_changed,ev.on_gui_inventory_action} do
+    ev.on_gui_checked_state_changed,ev.on_gui_elem_changed,ev.on_gui_inventory_action,ev.on_gui_value_changed} do
   register(event,function(data) ui.edit(data,update) end)
 end
 for _,event in ipairs{ev.on_gui_closed,ev.on_player_left_game,ev.on_player_changed_surface,ev.on_player_changed_force} do
-  register(event,function(data) ui.close(data.player_index) end)
+  register(event,ui.closed)
 end
 local function blueprint(e,plan,index)
   local n=e.name==name and storage.quantum.nodes[e.unit_number]

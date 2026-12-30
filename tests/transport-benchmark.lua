@@ -32,6 +32,27 @@ local function row(y)
   end
   return source,sink
 end
+local function colony()
+  local n=put('tg-biter-nest',8.5,16.5)
+  local inv=n.get_inventory(defines.inventory.chest)
+  for i=1,50 do
+    inv[i].set_stack{name='tg-biter-worker',count=1};inv[i].tags={hp=180,energy=128000}
+  end
+  add(n,'tg-biter-saddle',2);add(n,'tg-biter-feed',100)
+  local function order(x,item)
+    local e=put('tg-biter-requester',x,17)
+    local p=e.get_logistic_point(defines.logistic_member_index.logistic_container)
+    assert(not p.enabled)
+    p.get_section(1).set_slot(1,{value={type='item',name=item,quality='normal'},min=12})
+    return e
+  end
+  local a={nest=n,src=put('tg-biter-provider',13,17),blocked=order(36,'copper-plate'),dst=order(24,iron),count=0}
+  for x=33,38 do for y=14,20 do
+    if x==33 or x==38 or y==14 or y==20 then put('stone-wall',x+.5,y+.5) end
+  end end
+  if active then add(a.src,'copper-plate',12);add(a.src,iron,120) end
+  storage.colony=a
+end
 local function factory()
   put('electric-energy-interface',-5,5);put('substation',1,5);put('substation',14,5)
   put('straight-rail',1,21,4);put('pipe',-.5,10.5)
@@ -58,7 +79,10 @@ local function factory()
     assert(game.surfaces[1].find_entity('pipe',{-.5,10.5}).add_fluid_segment_fluid(1,{name='water',amount=water})==water)
   end
   put('tg-postal-station',1,24,0,{tg_postal={mode='send',address='Wall',high=false}})
-  put('tg-biter-loader',10,21);put('tg-mag-station',22.5,21.5,4);put('tg-quantum-exchange-chamber',30.5,21.5)
+  if scenario.legacy then put('tg-biter-loader',10,21)
+  elseif scenario.matched then put('tg-biter-provider',10,21)
+  else colony() end
+  put('tg-mag-station',22.5,21.5,4);put('tg-quantum-exchange-chamber',30.5,21.5)
   local f=game.forces.player
   local w=courier.put('burner',12,34,12,f)
   storage.src=courier.put('loader',0,32,4,f)
@@ -118,17 +142,26 @@ if scenario.drain then
       assert(not remote.call('tg-drain','listening','brigade'))
       assert(not remote.call('clockwork-couriers-probe','live'))
       assert(not remote.call('hydraulic-flumes-probe','live'))
+      if not scenario.probe then log('TG_DRAINED factory');script.finish_test(true) end
+    elseif scenario.probe and t==15000 then
+      -- The third path trial may still be queued at the end of timing.
+      local a=storage.colony
+      remote.call('tg-drain','colony',true,a.src.unit_number,a.blocked.unit_number)
+      assert(a.src.get_item_count('copper-plate')==12 and a.blocked.get_item_count()==0)
       log('TG_DRAINED factory');script.finish_test(true)
     end
   end)
 end
+-- --benchmark has no editor. Compare only like-for-like --test-save runs
+-- with the same character, factory and sampling interval, not GPU frame time.
+local timer,window
 script.on_nth_tick(120,function(e)
   local t=e.tick
   if t>9000 then return end
   if t==120 then
     check()
     -- Unlike --benchmark, --test-save can put a character on the first crane.
-    if scenario.drain then
+    if scenario.drain or scenario.probe or scenario.window then
       for _,p in pairs(game.connected_players) do assert(p.teleport({-6,-6})) end
     end
     for _,name in ipairs(names) do
@@ -141,6 +174,11 @@ script.on_nth_tick(120,function(e)
     end
     factory();storage.bq,storage.fq,storage.cq=0,0,0
   elseif t>120 and active then
+    local a=storage.colony
+    if a then
+      local count=recycle(a.src,a.dst)
+      if t>3000 then a.count=a.count+count end
+    end
     local b=recycle(storage.a,storage.b)
     local f=recycle(storage.c,storage.d)
     local c=recycle(storage.src,storage.dst)
@@ -152,7 +190,35 @@ script.on_nth_tick(120,function(e)
       storage.bq=storage.bq+b;storage.fq=storage.fq+f;storage.cq=storage.cq+c
     end
   end
+  if scenario.window and t==240 then
+    local p=assert(game.get_player(1))
+    assert(p.teleport({1.5,6.5}))
+    if scenario.window=='open' then
+      p.opened=assert(p.surface.find_entity('tg-flume-channel',{1.5,9.5}))
+      window=assert(p.gui.screen.tg_flume)
+      local slot=window.panels.main.body.filters.slots.children[1]
+      if script.feature_flags.quality then assert(slot.sprite=='item/iron-plate')
+      else assert(slot.elem_value==iron) end
+    end
+  elseif scenario.window and t==3000 then timer=helpers.create_profiler() end
   if t==9000 then
+    if timer then
+      timer.stop();timer.divide(6000)
+      local p=game.get_player(1)
+      assert(p.opened==window and (not window or window.valid) and not p.gui.screen.tg_value_picker)
+      log{'','TG_WINDOW_TIME '..scenario.window..' ',timer}
+    end
+    local a=storage.colony
+    if a then
+      assert(a.blocked.get_item_count()==0 and a.nest.get_item_count('tg-biter-feed')==100)
+      if active then assert(a.count>0 and a.count%12==0)
+      else assert(a.nest.get_item_count('tg-biter-worker')==50 and a.nest.get_item_count('tg-biter-saddle')==2) end
+      log('TG_COLONY '..case..' receipts='..a.count..' home='..a.nest.get_item_count('tg-biter-worker'))
+      if scenario.probe and not active then
+        remote.call('tg-drain','colony',false)
+        log('TG_DORMANT');script.finish_test(true)
+      end
+    end
     local b,f,c=storage.bq,storage.fq,storage.cq
     log('TG_RESULT '..case..' '..b..' '..f..' '..c)
     if active then
@@ -182,5 +248,6 @@ script.on_nth_tick(120,function(e)
       end
     end
     log('TG_BENCH_OK '..case)
+    if scenario.window then assert(timer);script.finish_test(true) end
   end
 end)

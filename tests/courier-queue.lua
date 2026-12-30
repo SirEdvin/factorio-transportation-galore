@@ -1,5 +1,4 @@
--- Interrupt the first of two equal exits after admission. Only a completed
--- crossing advances the turn, including across a real process restart.
+-- Interrupt the first matching exit after admission and restart with a queued follower.
 local scene=require('courier-scene')
 local put=scene.put
 scene.prepare(36,80)
@@ -35,7 +34,7 @@ script.on_event(defines.events.on_tick,function(event)
       local y=i==4 and 72 or i*8
       assert(put('loader',1,y,4,'player').insert{name=iron,count=12}==12)
       assert(put('loader',2,y-1,8,'player').insert{name=copper,count=12}==12)
-      put('junction',2,y,4,'player',{sort=true,exits={{rule='loaded'},{rule='loaded'}}})
+      put('junction',2,y,4,'player',{exits={{{name=iron}},{{name=iron},{name=copper}}}})
       local l={y=y,east=put('unloader',3,y,4,'player'),south=put('unloader',2,y+1,8,'player')}
       l.b,l.box=launch(0,y,4);storage.lanes[i]=l
     end
@@ -75,7 +74,7 @@ script.on_event(defines.events.on_tick,function(event)
   if t==2800 then
     assert(storage.arrived and storage.robot and not c.b.valid and not c.box.valid)
     assert(a.east.get_item_count(iron)==12 and a.south.get_item_count(copper)==12)
-    for _,l in ipairs{b,c,d} do assert(l.east.get_item_count(copper)==12 and l.south.get_item_count()==0) end
+    for _,l in ipairs{b,c,d} do assert(l.south.get_item_count(copper)==12 and l.east.get_item_count()==0) end
     local spilled=0
     for _,v in pairs(s.find_entities_filtered{type='item-entity'}) do
       if v.stack.name==iron then spilled=spilled+v.stack.count end
@@ -83,6 +82,6 @@ script.on_event(defines.events.on_tick,function(event)
     assert(spilled==12 and p.get_item_count(iron)==12 and storage.bin.get_item_count(iron)==12,
       serpent.line{spilled,p.get_item_count(iron),storage.bin.get_item_count(iron)})
     scene.no_captions()
-    log('TG_DELIVERED queue, rotation, mining, robot and salvage');script.finish_test(true)
+    log('TG_DELIVERED queue, priority, mining, robot and salvage');script.finish_test(true)
   end
 end)

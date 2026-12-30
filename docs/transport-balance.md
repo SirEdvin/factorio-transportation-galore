@@ -58,8 +58,8 @@ needs another installation, frequency and two reset conditions.
 
 ## Three-turret ammunition round
 
-`python3 -B tools/smoke.py tests/courier-defense.lua --direct-ticks 38500`
-produced the same results in base and Space Age 2.1.25. Both start at tick
+`python3 -B tools/smoke.py tests/courier-defense.lua --direct-ticks 45500`
+produced the same results in base and Space Age 2.1.25. All lines start at tick
 2,500 with 800 firearm magazines in a steel chest, one yellow inserter feeding
 the line and one at each gun (24, 48 and 80 tiles). The guns start empty.
 The fixture supplies identical electric grids at the four inserters. A burner
@@ -68,28 +68,106 @@ extra feed arm, paving, automatic fuel supply or circuit is in the line bill.
 
 | Line | First magazine in each gun, seconds from start | Intermittent damage | Five minutes sustained damage |
 | --- | --- | ---: | ---: |
-| 164-tile courier round | 22.10 / 29.10 / 38.10 | 360 / 360 / 360 | 1,990 / 1,790 / 1,790 |
+| 164-tile courier round | 22.20 / 29.20 / 38.20 | 360 / 360 / 360 | 1,990 / 1,790 / 1,790 |
 | Yellow belt | 13.65 / 38.12 / 66.85 | 360 / 360 / 360 | 13,270 / 1,990 / 8,440 |
+| One worker, 120 kg | 21.33 / 57.43 / 72.13 | 360 / 360 / 360 | 790 / 1,140 / 1,485 |
+| One worker, 240 kg | 20.43 / 53.63 / 68.33 | 360 / 360 / 360 | 990 / 1,440 / 1,990 |
 
 These are turret damage counters, not magazines moved. After warm-up each
 gun faced a stationary small biter with health restored every tick, first
 for four two-second bursts 50 seconds apart, then continuously over ticks
 20,000–38,000. The belt won sustained fire (23,700 vs 5,570 total), unevenly:
-the one feed arm and pickups matter. Both source chests still held 292;
+the one feed arm and pickups matter. All source chests still held 292;
 material in transit or buffered isn't damage. The courier stocked the far gun
 sooner and matched the bursts using seven fixed tiles and one moving beetle
 (48 iron equivalent), but needs two clear lanes. The belt spans 80 tiles
 between endpoints: **81** pieces including both pickup and drop tiles,
 123 iron for 41 crafts with one spare. It needs no line fuel or return path.
 
-At full demand, budget 41 s walking, 2 s winding and four 1 s services:
+One worker can cover intermittent attacks without a continuous strip of
+belt, but this is not a cheap replacement for a straight belt. Under sustained
+fire the starter delivered 3,415 damage (11.38/s), reinforced 4,420 (14.73/s)
+and the belt 23,700 (79/s). Each colony uses one red provider and three blue
+requesters (targets 4, 6, 8). Two overlapping 65×65 nest squares cover the
+80-tile span. The second nest extends coverage only. The first gets one
+reusable saddle and six pellets (two for birth, four for travel). The worker
+can go straight back to the provider between jobs. After requests stop at
+tick 38,000, both workers return with their saddle by 45,000, leaving 61,840
+and 64,460 kJ respectively from 128,000. No refill or second worker.
+
+That's 34 occupied tiles plus walkable approaches. The colony costs 826.8
+iron, 489.5 copper, 93 coal, 1,920 petroleum gas, 140 water and four eggs
+before food. A fish makes ten pellets. Every line adds the same steel chest
+and four inserters (56 iron, six copper); identical guns and fixture grids
+are excluded. The tests use stone paths under all lanes, not a paving bill.
+The 2×2 bays put each arm one tile farther out than on the belt.
+
+`tests/biter-matched.lua --direct-ticks 55000` also feeds a gear assembler
+through one requester. Disabling its section after the first receipt left
+six gears at ticks 2,600 and 3,600 with twelve plates still at the provider.
+Re-enabling the section at 3,600 produced twelve gears in total by 5,900,
+with the provider empty and the saddle back, in both editions.
+
+At full courier demand, budget 41 s walking, 2 s winding and four 1 s services:
 12 magazines per 47 s (15.32/min). The 82-tile return costs 410 kJ of
 820 kJ per lap (17.45 kW fuel, 68.33 kJ per magazine when full). A separate
 control checks consecutive satisfied returns 43 s apart, both at 156 tiles
 remaining, then 4+4 delivered, four returned and eight loaded. The optional
-junction adds four iron plus the signal source and wiring. With a silent wire
-it held 12 magazines and 275 tiles of charge for ten seconds; A released it
-and removing the wire let the following round pass without a signal.
+junction adds four iron plus the signal source and wiring. With the other three
+exits filtered to coal, **E = 1024** alone left no matching cargo. The beetle
+waited ten seconds with 12 magazines and 275 tiles of charge. Adding
+**firearm magazine = 1024** released it. Disconnecting the wire restored the
+blank east exit for the following round.
+
+## Automatic colony in the mixed factory
+
+`TG_WINDOW_BENCH=1 python3 -B tools/smoke.py tests/transport-benchmark.lua`
+on headless Factorio 2.1.25, seed 1, package `9c737a58eb6b`. Each value is the
+mean whole-game update time for ticks 3,001–9,000 of a separate run,
+including the test companion. No GUI was open. An earlier Space Age active
+run overlapped client startup and ranged from 0.575 to 1.606 ms/tick;
+the repeat below ran without graphical clients.
+
+| Setup | Base ms/tick | Space Age ms/tick |
+| --- | --- | --- |
+| All methods off | 0.1213 / 0.1254 / 0.1225 | 0.1169 / 0.1295 / 0.1208 |
+| Enabled, unbuilt | 0.1116 / 0.1185 / 0.1088 | 0.1204 / 0.1179 / 0.1206 |
+| Built, dormant | 0.1627 / 0.1618 / 0.1653 | 0.1567 / 0.1603 / 0.1765 |
+| Active, one sealed requester | 0.3916 / 0.3784 / 0.3803 | 0.3647 / 0.3805 / 0.3697 |
+
+Both built cases use one nest with 50 residents, two saddles and 100 pellets,
+one provider and two requesters. Walls seal the copper requester. The other
+lines use seven cranes, a 20-tile flume loop, two courier docks, two turns,
+a burner, one postal station, one magnetic station and one untuned chamber.
+The active run adds five crates and one beetle. In every timed active window
+the open requester received 120 iron plates in batches of 12. The two working
+crane lines each moved 1,500 plates, the flume 2,976 and the beetle 72.
+These are recycled receipts, not net factory output.
+
+### Does editing the pickup affect delivery?
+
+Four additional `--test-save` replays used the same active save, player
+position and interval. The open case kept the iron plate channel selected
+with its filter visible. All four replays in each edition produced the
+same receipts as above. The picker only handles input while editing; it
+registers no tick handler. The machine window still refreshes while open.
+
+| Elapsed ms/tick | Closed | Open | Open | Closed |
+| --- | ---: | ---: | ---: | ---: |
+| Base | 0.4396 | 0.4488 | 0.4202 | 0.4017 |
+| Space Age | 0.4402 | 0.4507 | 0.4528 | 0.4491 |
+
+These are elapsed times with a player, not the playerless update samples
+above or a measure of rendering cost. Both open means were slightly higher;
+the base runs varied more than the difference. Don't use these timings to
+predict a per-window cost.
+
+Separate diagnostic runs in both editions counted 100 aggregate inventory
+checks in 100 dormant seconds, no resident searches and no dispatch attempts.
+The active control exercised both paths. A moving worker retains its command:
+`advance` diverts an existing leg to the watchdog rather than sending it again.
+At tick 15,000 the sealed approach had exhausted three retries with no pending
+trial. All 12 copper plates were still at the provider.
 
 ## Courier and exchange update times (before 0.1.4)
 
@@ -377,14 +455,15 @@ disposable warm setup hooks only; cold checks use the unmodified ZIP.
 | 2000 | flume-port, quantum-copy |
 | 2600 / 6500 / 10000 / 330 | magnetic-safety / courier-basket / flume-cargo / quantum-rate respectively |
 | 26500 / 550 | courier-range / courier-rules respectively |
-| 6000 | flume-upgrade, biter-rounds, biter-dispatch, biter-stamp, biter-saddle |
+| 6000 | flume-upgrade, biter-rounds, biter-dispatch, biter-stamp |
 
-Review regressions: `biter-return-feed --direct-ticks 79000` checks that a
-worker refuels for the loaded trip back to its loader after the receiver fills.
+The current `biter-saddle` test uses a server save and reload, not the old
+6,000-tick deadline. `biter-return-feed --direct-ticks 79000` checks that a
+worker refuels for the loaded trip back to its supplying station after demand disappears.
 `quantum-planets` checks both wired endpoints on the first sample after
-planetary research is revoked. In the base client, `biter-editor --demo`
-temporarily marks a stop for deconstruction during the second pickup. Turning
-off repeat must retain all six rows and let the accepted round finish once.
+planetary research is revoked. `biter-editor --demo` and `--demo-space-age`
+exercise a shared four-magazine group alongside a wired iron request
+that feeds a gun turret. The worker and saddle must both return.
 
 Additional shared-handler check: start the 40/40 exchange at tick 100 in
 the postal fixture. Both poles reported one success at 298; the pulse was
@@ -534,6 +613,10 @@ The flume bills and four water/lubricant rows below were remeasured on
 in both editions. Earlier compatibility and update-time tables above describe
 their original builds, not the new fleet controls.
 
+The colony bills, 32-tile deliveries and mixed rounds below use the
+separate provider and requester design on Factorio 2.1.25, base and Space Age. Earlier
+rows mentioning troughs or dedicated biter loaders are historical.
+
 Run `python3 -B tools/smoke.py tests/transport-bills.lua --direct-ticks 60`.
 The creation log gives the parts, recipe yields and expanded ingredients.
 These are recipe shares without productivity, not shopping lists rounded
@@ -548,13 +631,15 @@ external inserters. Both editions gave the same bills.
 | Rail, 8 coils, 106 rails, 2 stations, shell | 1,998.2 | 1,327 | 180 | 6,240 | 6,160 | 660 | 0 |
 | Rail, 4 coils, 110 rails, 2 stations, shell | 1,567.4 | 959 | 132 | 4,320 | 3,920 | 420 | 0 |
 | Burner, beetle, 2 docks and 2 arrows | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Nest, trough, loader, saddle and 1 unloader | 479.8 | 281.5 | 52 | 1,100 | 140 | 0 | 0 |
-| Same colony with 3 unloaders | 597.8 | 330.5 | 60 | 1,260 | 140 | 0 | 0 |
+| Nest, saddle, 1 provider and 1 requester | 436.8 | 260.5 | 49 | 1,040 | 140 | 0 | 0 |
+| Same colony with 1 provider and 3 requesters | 554.8 | 309.5 | 57 | 1,200 | 140 | 0 | 0 |
 | Two chambers, no ballast | 806.8 | 480 | 16 | 1,280 | 2,240 | 150 | 0 |
 | 1 robot, 1 port, 2 chests | 520.8 | 263.5 | 49 | 1,040 | 140 | 15 | 0 |
 | 10 robots, 1 port, 4 chests | 843 | 458 | 69 | 1,980 | 1,400 | 150 | 0 |
 | 44 robots, 2 ports, 2 chests | 2,035.2 | 1,327 | 180 | 6,240 | 6,160 | 660 | 0 |
 
+- Each nest also needs two slightly damaged biter eggs, excluded from the
+  material columns. Allow two pellets per hatch and four for a full meal.
 - An unstacked red belt moves 30/s without power. One gear and one plate
   yield two yellow belts; five more gears upgrade one yellow to red. At
   11.5 iron/tile the 48-tile line costs 552 versus 414 for the researched
@@ -601,7 +686,7 @@ part of the run. Both editions produced identical receipt and energy logs.
 | 52-tile lap, 12 plates | 2500→3310 | 4540–208540 | 2,400 | 0.706 | 0 | 21.67 fuel |
 | Same lap, all level 1, 24 plates | 2500→3060 | 4600–144600 | 4,800 | 2.057 | 0 | 10.83 fuel |
 | Same lap, all level 2, 48 plates | 2500→2935 | 4120–112120 | 9,600 | 5.333 | 0 | 5.42 fuel |
-| 32 tiles, 8 magazines every 80 s | 1200→2719 | 15600–54000 | 64 | 0.1 | 0 | 458.33 travel credit |
+| 32 tiles, 8 magazines every 80 s | 1200→2575 | 15600–54000 | 64 | 0.1 | 0 | 373.33 travel credit |
 | 32 tiles, 1 robot | 1200→2187 | 15600–54000 | 64 | 0.1 | 59.90 | 598.96 |
 | 40 tiles, 10 plates each way every 5 s | 1200→1396 | 15600–54000 | 2,560 | 4 | 1,600 | 400 |
 | 40 tiles, 10 robots, two flows | 1200→1620 | 15600–54000 | 2,560 | 4 | 430.96 | 107.74 |
@@ -632,14 +717,16 @@ part of the run. Both editions produced identical receipt and energy logs.
   through level 5 and withdraw two plates each way per second. These are
   dedicated networks. With already-paid ports the corresponding **estimated**
   marginal costs are 98.96, 189.22 and 95.24 kJ/item at 32, 60 and 40 tiles.
-- The 32-tile worker returned empty before each batch. It ate four pellets
-  before the window, then drew none: the trough stayed at 76. Its displayed
-  reserve on arrival home fell from 117,139 to 87,806 kJ across eight rounds
-  (29,333 kJ for 64 magazines). This is travel credit, not grid electricity.
+- The 32-tile test starts with one empty nest, one saddle and six pellets
+  supplied with the first order. First receipt includes hatching and eating.
+  The worker walks 3.5 tiles to pickup and returns 28.5 empty. At each
+  boundary the worker and saddle were back in the nest. The worker's saved
+  reserve fell from 119,040 to 95,146.67 kJ over eight rounds with no refill
+  (23,893.33 kJ for 64 magazines). This is travel credit, not grid electricity.
   One coal, 20 gas and 40 water make five pellets at 32,000 kJ each. In
   `biter-rounds`, feed at tick 2. Automatic drops of 4/6/8 occurred at
-  919/1093/1261, asleep by 1681. Ordered drops of 8/20/10 occurred at
-  931/1099/1267, asleep by 1777. Each used four pellets through its first
+  673/853/1021, asleep by 1435. Mixed drops of 8/20/10 occurred at
+  673/841/1009, asleep by 1423. Each used four pellets through its first
   return, excluding the two hatch pellets. These are not steady rates.
 - The chambers spent 1,024 MJ on 128 swaps in either window. Their 4/s
   run is metered below the old 5/s reference, not a maximum. An 8 MJ pair

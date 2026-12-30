@@ -159,3 +159,11 @@ Post, vehicle and manager windows SHALL use vanilla-style controls with immediat
 - **WHEN** positive green is required and a connected network falls silent, loses the final external wire, then reconnects
 - **THEN** silence blocks a new catch, disconnection hides the circuit group and restores local service, and reconnection restores the saved green requirement and red veto using live signals
 - **AND** power, ghosts and helper connections alone cannot activate the gate, and a wire change never repeats an accepted catch
+
+### Requirement: Postal receive filter slot
+The post window SHALL use a single inserter-style item slot for its optional receive filter. It SHALL preserve item-only matching, without adding a quality restriction, list mode or extra receive slots.
+
+#### Scenario: Restrict and restore receiving
+- **WHEN** a player selects an item, cancels a replacement, reopens the post and clears the slot using the inserter gesture
+- **THEN** the selected item restricts receipt immediately and persists through cancellation and reopening; clearing permits any otherwise eligible item without Apply
+- **AND** neither gesture changes sending behavior, address, rail layer, wiring, route membership or actual stock; closing the picker returns to the same accessible post

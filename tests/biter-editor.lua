@@ -1,69 +1,74 @@
 local scene=require('biter-scene')
-scene.prepare()
-local ammo,iron,feed=scene.ammo,scene.iron,scene.feed
-local function active(panel) return panel.repeat_route.state end
+scene.prepare(36,40)
+local ammo=scene.ammo
+local function shot(p,name)
+  game.take_screenshot{player=p,show_gui=true,path=name..'.png',force_render=true}
+end
+local function route(p,name)
+  game.take_screenshot{surface=p.surface,position={0,0},resolution={992,432},zoom=1,path=name..'.png',
+    show_gui=false,show_entity_info=false,force_render=true,hide_clouds=true}
+end
+local function setup(p)
+  p.teleport({4.5,3.5});p.zoom=1
+  if script.feature_flags.quality then p.force.technologies['quality-module'].researched=true end
+  local n=scene.stamp({{'nest',-9.5,-1.5},{'provider',-4,-1},{'requester',7,-1,{group='Wall supply',requests={scene.request(ammo,1)}}}})
+  storage.n=n;scene.stock(n[2],ammo,4)
+  local function at(name,x,y,d)
+    return assert(p.surface.create_entity{name=name,position={x,y},force=p.force,direction=d or 0})
+  end
+  for x=-12,11 do at('transport-belt',x+.5,-5.5,4) end
+  at('assembling-machine-2',1.5,-1.5);at('gun-turret',10,-1);at('inserter',8.5,-1.5,12)
+  at('substation',12,-3);at('electric-energy-interface',15,-3)
+  storage.turret=p.surface.find_entity('gun-turret',{10,-1})
+  storage.peer=scene.stamp({{'requester',3,35,{group='Wall supply'}}})[1]
+  local red=defines.wire_connector_id.circuit_red
+  local bus=at('constant-combinator',6.5,-4.5)
+  bus.get_or_create_control_behavior().get_section(1).set_slot(1,{value={type='item',name='iron-plate',quality='normal'},min=12})
+  assert(n[3].get_wire_connector(red,true).connect_to(bus.get_wire_connector(red,true)))
+  for _,name in ipairs{'tg-biter-nest','tg-biter-provider','tg-biter-requester','tg-biter-egg','tg-biter-feed','tg-biter-saddle'} do
+    assert(p.insert{name=name,count=1}==1)
+  end
+  storage.start=game.tick
+end
 script.on_event(defines.events.on_tick,function(e)
-  local t=e.tick
   local p=game.connected_players[1]
-  if not p or t<3 then return end
-  if not storage.n then
-    p.teleport({-10,3});p.zoom=1
-    p.force.technologies['tg-biter-capacity'].researched=true
-    local n=scene.line(0,true,false)
-    storage.n=n;scene.stock(n[2],feed,12)
-    p.opened=n[1];return
-  end
-  local n=storage.n
-  local panel=p.gui.relative.tg_colony
-  if panel and not storage.panel then
-    p.print('Enable Repeat these stops. Keep the nest open.')
-    storage.panel=panel;log('TG_PANEL');return
-  end
-  local first=panel and panel.stops.children[1].children[2].elem_value
-  if type(first)=='table' then first=first.name end
-  if panel and (not storage.stage and active(panel) or
-      storage.stage==1 and storage.pick and not storage.edit and first==iron or
-      storage.stage==2 and storage.pick and not storage.disabled and not active(panel)) then
-    log('TG_EDIT '..t..' '..tostring(active(panel)))
-    if not storage.stage then
-      assert(active(panel));storage.stage=1
-      scene.stock(n[3],ammo,36);scene.stock(n[3],iron,40);scene.hatch(n[1],1)
-    elseif storage.stage==1 then
-      assert(active(panel) and storage.pick and first==iron)
-      storage.edit=true
-    else
-      assert(not active(panel) and storage.pick and #panel.stops.children==6)
-      assert(n[6].to_be_deconstructed());n[6].cancel_deconstruction('player')
-      storage.disabled=true
+  if not p or storage.done then return end
+  if not storage.n then setup(p);return end
+  local n,t=storage.n,e.tick-storage.start
+  if t==60 then route(p,'idle') end
+  if t==100 then assert(p.clear_cursor());p.cursor_stack.set_stack{name='tg-biter-requester',count=1} end
+  if t==135 then shot(p,'placement') end
+  if t==160 then p.clear_cursor();p.opened=n[2] end
+  if t==190 then assert(p.opened==n[2]);shot(p,'provider') end
+  if t==215 then p.opened=n[3];log('TG_EDIT') end
+  if t==240 then assert(p.opened==n[3]);shot(p,'requester') end
+  if t<240 then return end
+  if not storage.go then
+    local point=scene.point(n[3]);assert(not point.enabled and not p.gui.relative.tg_colony)
+    local f=(scene.point(storage.peer).filters or {})[1]
+    if not f and not storage.clear then storage.clear=true;log('TG_CLEAR') end
+    if f and f.name==ammo and f.quality=='uncommon' and not storage.quality then
+      storage.quality=true;shot(p,'uncommon');log('TG_QUALITY')
     end
-  end
-  if not storage.stage then return end
-  local u=game.surfaces[1].find_entities_filtered{name='tg-cargo-biter'}[1]
-  if u and scene.bags(ammo)==18 and not storage.pick then
-    assert(scene.bags(iron)==20)
-    -- Make the saved route incomplete until the player turns off repeat.
-    if storage.stage==2 then assert(n[6].order_deconstruction('player')) end
-    p.print(storage.stage==1 and 'Loaded. Move the plate pickup up once.' or 'Loaded again. Disable Repeat these stops.')
-    game.take_screenshot{surface=p.surface,position={-2,0},resolution={992,448},zoom=1,
-      path='loaded-'..storage.stage..'.png',show_gui=false,force_render=true,hide_clouds=true}
-    storage.pick=t;log('TG_LOADED'..storage.stage..' '..t..' '..serpent.line(u.custom_status.label))
-  end
-  local a,b,c=n[4].get_item_count(ammo),n[5].get_item_count(iron),n[6].get_item_count(ammo)
-  if a==8 and not storage.a then assert(b+c==0);storage.a=t end
-  if b==20 and not storage.b then assert(storage.a and c==0);storage.b=t end
-  if c==10 and not storage.c then assert(storage.b);storage.c=t end
-  if storage.c and u and u.position.x< -6 and u.disabled_by_script then storage.trough=true end
-  if storage.c and not u then
-    assert(storage.trough and a==8 and b==20 and c==10)
-    log('TG_ROUND '..storage.stage..' '..storage.a..' '..storage.b..' '..storage.c..' '..t..' pellets='..(12-n[2].get_item_count(feed)))
-    if storage.stage==1 then
-      assert(storage.edit)
-      for i=4,6 do n[i].get_inventory(defines.inventory.chest).clear() end
-      storage.stage=2;storage.a,storage.b,storage.c,storage.pick,storage.trough=nil,nil,nil,nil,nil
-    else
-      assert(storage.disabled and n[3].get_item_count()==0 and n[2].get_item_count(feed)==8)
-      p.print('Both rounds settled. Close Factorio.')
-      log('TG_DELIVERED two ordered rounds');script.on_event(defines.events.on_tick,nil)
+    local wired=false
+    for _,r in ipairs(point.filters or {}) do if r.name=='iron-plate' and r.count==12 then wired=true end end
+    if wired and not storage.wired then storage.wired=true;shot(p,'wired');log('TG_WIRED') end
+    if wired and f and f.name==ammo and f.count==4 and f.quality=='normal' then
+      assert(#point.filters==2 and point.get_section(2).group=='Wall supply')
+      storage.go=t;shot(p,'request');log('TG_REQUEST')
     end
+    return
+  end
+  if t==storage.go+30 then
+    p.opened=nil;scene.stock(n[1],'tg-biter-saddle',1);scene.stock(n[1],scene.feed,6)
+  end
+  local u=p.surface.find_entities_filtered{name='tg-cargo-biter'}[1]
+  if u and not storage.loaded and u.position.x>0 and n[2].get_item_count()==0 then
+    storage.loaded=true;route(p,'working');log('TG_WORKING')
+  end
+  if storage.loaded and not u and storage.turret.get_item_count(ammo)==4 then
+    assert(n[1].get_item_count('tg-biter-worker')==1 and n[1].get_item_count('tg-biter-saddle')==1)
+    assert(n[3].get_item_count()==0 and scene.bags(ammo)==0)
+    storage.done=true;log('TG_DELIVERED four magazines in turret, worker and saddle at home')
   end
 end)

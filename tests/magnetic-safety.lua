@@ -154,14 +154,12 @@ end
 local function inspect(p)
   local gui=p.gui.relative.tg_mag
   if not gui then return end
-  for _,child in pairs(gui.children) do
-    local c=child.caption
-    if type(c)=='table' and c[1]=='tg-mag.prediction' then
-      local key=c[4][1]..':'..c[2]
-      if not storage[key] then
-        log('TG_PREVIEW '..serpent.line(c))
-        storage[key]=true
-      end
+  local c=gui.body.planner.forecast.caption
+  if type(c)=='table' and c[1]=='tg-mag.prediction' then
+    local key=c[4][1]..':'..c[2]
+    if not storage[key] then
+      log('TG_PREVIEW '..serpent.line(c))
+      storage[key]=true
     end
   end
 end

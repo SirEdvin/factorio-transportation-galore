@@ -36,6 +36,13 @@ local function inspect(p)
       end
     end
   end
+  local egg=prototypes.item['tg-biter-egg']
+  ask('item:tg-biter-egg',egg.localised_name)
+  ask('description:tg-biter-egg',egg.localised_description)
+  ask('recipe:tg-biter-egg',p.force.recipes['tg-biter-egg'].localised_name)
+  if not script.feature_flags.spoiling then
+    ask('recipe:tg-biter-discard-egg',p.force.recipes['tg-biter-discard-egg'].localised_name)
+  end
   ask('recipe:tg-beetle-electric',p.force.recipes['tg-beetle-electric'].localised_name)
   assert(#storage.nodes==(age and 20 or 18),serpent.line(storage.nodes))
 end

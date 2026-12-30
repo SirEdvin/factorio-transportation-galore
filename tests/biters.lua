@@ -68,15 +68,12 @@ local function stock()
     log('TG_HAND one fish made ten pellets')
   end
   if storage.ferment then batch(storage.ferment,5) end
-  local nest,trough=storage.nest,storage.trough
+  local nest=storage.nest
   assert(nest.get_item_count('tg-biter-saddle')==1 and nest.remove_item{name=fish,count=2}==2)
-  assert(trough.remove_item{name=fish,count=4}==4)
-  local chest=defines.inventory.chest
-  assert(nest.get_inventory(chest)[2].transfer_stack(pellets,2))
-  local meal=trough.get_inventory(chest)[1]
-  assert(meal.transfer_stack(pellets) and meal.count==8)
+  local meal=nest.get_inventory(defines.inventory.chest)[2]
+  assert(meal.transfer_stack(pellets,2) and pellets.count==8)
   local synthetic=batch(storage.chem,5)
-  assert(meal.transfer_stack(synthetic,4) and meal.count==12 and synthetic.count==1)
+  assert(meal.transfer_stack(synthetic,4) and meal.count==6 and synthetic.count==1)
   log('TG_FEED ten fish pellets, five synthetic, fermentation='..tostring(storage.ferment~=nil))
 end
 local function setup(s)
@@ -91,26 +88,26 @@ local function setup(s)
   if p then assert(p.teleport({4,-4})) end
   prepare_feed(s,f,p)
   local ghosts={}
-  local function stop(role,x,y,index,links,cfg)
-    local name='tg-biter-'..role
+  local function stop(role,x,y)
+    local name='tg-biter-'..({nest='nest',source='provider',receiver='requester'})[role]
     assert(f.recipes[name].enabled)
     ghosts[role]=assert(s.create_entity{name='entity-ghost',inner_name=name,force='player',position={x,y},
-      tags={tg_colony={index=index,links=links,cfg=cfg}},raise_built=true,create_build_effect_smoke=false})
+      raise_built=true,create_build_effect_smoke=false})
   end
-  stop('nest',-5.5,-1.5,1,{2},{target=1})
-  stop('trough',-2,-1,2,{1,3})
-  stop('loader',1,-1,3,{2,4})
-  stop('vent',4.5,-.5,4,{3,5})
-  stop('unloader',7,-1,5,{4},{item={name=ammo,quality='normal'},target=4})
-  for _,role in ipairs{'unloader','trough','vent','nest','loader'} do
+  stop('nest',-5.5,-1.5)
+  stop('source',1,-1)
+  stop('receiver',7,-1)
+  for _,role in ipairs{'receiver','nest','source'} do
     local _,entity=ghosts[role].revive{raise_revive=true}
     storage[role]=assert(entity)
   end
+  local point=storage.receiver.get_logistic_point(defines.logistic_member_index.logistic_container)
+  assert(not point.enabled)
+  point.get_section(1).set_slot(1,{value={type='item',name=ammo,quality='normal'},min=4})
   assert(storage.nest.insert{name='tg-biter-saddle',count=1}==1)
   assert(storage.nest.insert{name=fish,count=2}==2)
-  assert(storage.trough.insert{name=fish,count=4}==4)
-  assert(storage.loader.insert{name=ammo,count=4}==4)
-  assert(storage.unloader.insert{name='copper-plate',count=800}==800)
+  assert(storage.source.insert{name=ammo,count=4}==4)
+  assert(storage.receiver.insert{name='copper-plate',count=800}==800)
   log('TG_ENABLED '..serpent.line(script.active_mods))
 end
 local function carried()
@@ -127,16 +124,16 @@ script.on_event(defines.events.on_tick,function(event)
   if not storage.nest then setup(s) end
   if t<240 then assert(not s.find_entities_filtered{name='tg-cargo-biter'}[1]);return end
   if t==240 then stock() end
-  local src,dst=storage.loader,storage.unloader
+  local src,dst=storage.source,storage.receiver
   local a,m,z=src.get_item_count(ammo),carried(),dst.get_item_count(ammo)
   local block=dst.get_item_count('copper-plate')
   assert(a+m+z==4 and (a==4 or m==4 or z==4),'cargo at '..t..' '..a..'+'..m..'+'..z)
   local units=s.find_entities_filtered{name='tg-cargo-biter'}
   assert(#units<=1)
   local u=units[1]
-  local pellets=storage.trough.get_item_count(feed)
+  local pellets=storage.nest.get_item_count(feed)
   if u and not storage.worker then
-    assert(storage.nest.get_item_count()==0 and pellets==12 and u.force==game.forces.player)
+    assert(storage.nest.get_item_count()==4 and pellets==4 and u.force==game.forces.player)
     storage.worker=u; log('TG_HATCH '..t)
   end
   if storage.returned and not u then storage.rested=true end
@@ -144,12 +141,12 @@ script.on_event(defines.events.on_tick,function(event)
     assert(storage.repaired and not storage.worker.valid);storage.worker=u
   end
   if u then assert(u==storage.worker) end
-  if pellets<12 and not storage.fed then
-    assert(u and math.abs(u.position.x+2)<1 and pellets==8 and a==4)
+  if storage.worker and pellets<4 and not storage.fed then
+    assert(u and math.abs(u.position.x+5.5)<1 and pellets==0 and a==4)
     storage.fed=true; log('TG_FED '..t)
   end
   if cold and not storage.resumed then
-    check(); assert(t==storage.saved+1 and m==4 and u and block==800 and pellets==8)
+    check(); assert(t==storage.saved+1 and m==4 and u and block==800 and pellets==0)
     storage.resumed=true; log('TG_COLD '..t..' load='..m..' x='..u.position.x..' '..serpent.line(script.active_mods))
   end
   if m==4 then
@@ -161,15 +158,14 @@ script.on_event(defines.events.on_tick,function(event)
     if u.position.x>2 and u.position.x<4 and not storage.saved and game.is_multiplayer() then
       storage.saved=t; game.server_save('tg'); log('TG_SAVED '..t..' x='..u.position.x..' load='..m)
     end
-    if math.abs(u.position.x-4.5)<.91 and u.disabled_by_script then storage.via=true end
     if u.position.x>6 and u.disabled_by_script and not storage.full then
-      assert(storage.via and z==0 and block==800)
+      assert(z==0 and block==800)
       storage.full=t; log('TG_ARRIVED '..t..' x='..u.position.x)
     end
   end
   if storage.full then
     for _,obj in pairs(rendering.get_all_objects('transportation-galore')) do
-      if obj.type=='animation' and obj.animation=='tg-biter-unloader' then
+      if obj.type=='animation' and obj.animation=='tg-biter-requester' then
         assert(z==4 and m==0 and obj.target.entity==dst,'grab before acceptance')
         assert(not storage.grip or storage.grip==obj.id,'second grip')
         storage.grip=obj.id
@@ -198,10 +194,11 @@ script.on_event(defines.events.on_tick,function(event)
     log(string.format('TG_FRAME %d %d %d %d %d %d',t,a,m,z,block,pellets))
   end
   if storage.received and not u then
-    assert(not storage.worker.valid and a==0 and m==0 and z==4 and block==700 and pellets==8)
+    assert(not storage.worker.valid and a==0 and m==0 and z==4 and block==700 and pellets==0)
+    assert(storage.nest.get_item_count('tg-biter-saddle')==1 and storage.nest.get_item_count('tg-biter-worker')==1)
     assert(storage.grip,'missing unloading stroke')
     assert(not storage.saved or storage.resumed)
-    storage.done=true; log('TG_DELIVERED '..t..' magazines=0+0+4 copper=700+100 pellets=8 sleeping')
+    storage.done=true; log('TG_DELIVERED '..t..' magazines=0+0+4 copper=700+100 pellets=0 docked')
     if cold then script.finish_test(true) else game.print('Delivery complete. Close Factorio.') end
   end
   assert(t<3500,'trip did not finish: '..serpent.line(u and u.position)..' stock='..a..' bag='..m..' food='..pellets)

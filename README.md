@@ -11,7 +11,7 @@ and blueprints are not converted. While still on the old version, stop inputs,
 empty exchange chambers and collect all courier beetles. A beetle saved in
 motion can prevent the map from loading. Drain and dismantle [brigade lines](#upgrading-an-automatic-line)
 and [dedicated flume stations](#before-upgrading-a-flume-loop) before updating.
-Open a copy first. Rebuild with linked 4×4 arms and Take or Put channels.
+Open a copy first. Rebuild with linked 4×4 arms and ordinary two-bank channels.
 Check circuit timing and [pump supplies](#upgrading-from-012) before restarting.
 To roll back, restore the original save **and** its mods together.
 
@@ -89,11 +89,14 @@ successful transfers. A partly emptied bucket finishes before the next pickup.
 **Use filters** applies one allowlist or denylist to all incoming cargo, not
 to deliveries already in hand. For a wired sorter, connect a constant
 combinator and turn on **Set filters**. Send copper plate = 1 to accept only
-copper. Red and green add together; only positive item and fluid totals count.
+copper. Under **Input**, select **R** or **G** to read just one wire, or
+leave both checked to add them. Hover a letter for its network ID. Every
+positive item or fluid total counts, even beyond five signals.
 No positive signal means no pickup. Turn **Set filters** off to restore the
 manual list. Disconnecting the last wire also restores the manual list and
 suspends the gate. Reconnect to use the saved controls with the new signals.
-Independently, set **Enable/disable** to **A > 0** and send virtual A = 1 to
+Independently, check **Enable/disable** and set **A > 0**. Click the right
+slot to enter the constant or choose another signal. Send virtual A = 1 to
 run. Remove A to pause after the paid stroke. Neither option sets bucket size.
 
 ### Upgrading an automatic line
@@ -172,7 +175,9 @@ post to check its role, spring reset or missing rail.
    Only one post can claim a point per layer. For overlapping tracks, choose
    elevated placement in the manager first, or switch layers at the station.
 4. Open the first station, choose **Send → Wall**. Set the other
-   to **Receive → Wall** and optionally filter for firearm magazines.
+   to **Receive → Wall**. Click **Item filter** to accept only firearm
+   magazines of any quality. Escape cancels a replacement; right-click the
+   slot to accept any parcel addressed to Wall. Sending ignores this slot.
    Feed eight magazines to the sender with an inserter before the train
    passes. Put a copper plate in the receiver to block the first pass. Take
    it out after the wagon clears the post. The stack comes back on the next
@@ -216,8 +221,8 @@ most six tiles center to center. No pad needed. Crossing a three-tile assembler
 costs 40 kJ: 10 kJ per tile including landing, paid once at takeoff. Put a
 stop winder on the landing to recharge even if the jump used the last joule.
 
-The first landing is the only one considered. A reserved landing, closed
-junction gate or busy exit makes the beetle wait. It won't jump a queue,
+The first landing is the only one considered. A reserved landing, missing
+route or busy exit makes the beetle wait. It won't jump a queue,
 water, cliffs, vehicles or route instructions. If the landing is lost in
 flight, look for the folded beetle at takeoff, or for local salvage if both
 ends were blocked. The spent charge isn't refunded.
@@ -233,21 +238,22 @@ unloader, two arrows and a junction. The beetle walks straight until it
 hits an instruction. You only need to mark the turns. The tapered rollers
 on each station point toward the exit, even with **Alt** off. Press **Alt**
 to check turn arrows and filters. Hover over a beetle for its status, cargo
-and range. Open a station to check **Pass through without waiting**.
+and range. Rotate a station with **R** or **Shift+R** and mirror it with
+**H** or **V**. Its physical exit sets departure.
 Try this loop (coordinates in tiles, east is right, south is down):
 
 ```text
-(-7,-2) →            Loader →   Crossing +     Belt ↓    (7,-2) ↓
+(-7,-2) →            Loader →   Junction →     Belt ↓    (7,-2) ↓
                      (-4,-2)     (-2,-2)         x=3
 
 Winder ↑                                                 (7,2) ← Unloader
 (-7,2)
 ```
 
-1. Rotate each piece before placement. Leave the junction in **Protected
-   crossing** mode. Keep both lanes clear except for the belt. Stay out of
+1. Rotate each piece before placement. Face the blank junction east.
+   Keep both lanes clear except for the belt. Stay out of
    the beetle's way: you count as an obstacle too.
-2. Set **Minimum load** to 3 and put three iron plates in the loader, as in
+2. Check **Minimum load**, enter 3 and put three iron plates in the loader, as in
    the clip, or leave the default and supply 12. Place the beetle **on**
    the winder and feed it one coal. The beetle walks north, turns east and
    takes the plates across the belt. The crane lifts them out of the basket.
@@ -261,14 +267,29 @@ Winder ↑                                                 (7,2) ← Unloader
 
 **Controls.** Open a station or hover over it or a junction and press
 **Ctrl+Shift+G**. Both open the same controls. Choices take effect immediately.
-Finish an amount with Enter or select another setting. A stop loader
-takes one item type and quality up to the smaller of one stack and one
-basket. Leave **Minimum load** blank to wait for a full basket as research
-improves it. Enter 1–48 for a fixed minimum, capped by what fits. Older
-saves and plans treat 12 as full; enter 12 again to fix it at 12. An unloader feeds openings until empty;
-its stock target is unlimited at zero. Pass-through takes or gives what fits
-once, then leaves with the balance. Incompatible loads follow the exit without
-service. A supplied load or unload takes one second.
+A loader waits for **Full** by default: one basket or one stack of a single
+item and quality, whichever is smaller. **Full** follows basket upgrades.
+
+Check **Minimum load** to choose a constant or, when wired, a signal.
+Drag the slider or type a whole number and press Enter. Escape cancels.
+Click the slot to change it; uncheck or right-click to restore **Full**.
+
+- **1–48:** Wait for at least that many, capped by what fits. Take more if
+  available. A fixed 12 stays 12 after research. Old default 12 means Full.
+- **Constant 0:** Take what fits once, even if that means leaving empty.
+  This replaces the loader pass-through checkbox, including in old plans.
+- **Signal:** Use its combined red and green value. For example, **B = 5**
+  allows a five-plate load. Missing, zero or negative signals mean **Full**,
+  not empty departure. Disconnecting also means Full; reconnect to resume.
+
+Each cargo station has one item slot. With quality enabled,
+choose a quality and comparison inside the picker, or choose **Any quality**.
+Right-click a slot to clear only that filter. An unloader normally waits
+until empty. Click **Target** and enter zero or right-click it for
+**Unlimited**. Check **Allow partial drop** to deliver what fits
+once and move on. **Allow partial winding** lets a courier take the energy
+available at a winder rather than waiting for a full charge. Incompatible
+loads follow the exit without service. A supplied load or unload takes one second.
 
 **Research.** Choose any of the three upgrade paths independently. The first
 level costs 25 red science packs and the second costs 50 red and green pairs.
@@ -293,28 +314,45 @@ These also work in remote view, without moving any cargo remotely. Hand winding 
 Walking still costs 5 kJ per tile. Retiming may be needed for circuits built
 around the old 3 tiles/s speed. A character, car or passing train holds up
 traffic without draining the spring. Move the obstruction and the upright
-beetle continues on its own. An impassable obstacle, empty spring, head-on pair or missing
-sort rule folds the affected beetles and raises a map alert. Fix the route,
+beetle continues on its own. An impassable obstacle, empty spring or head-on
+pair folds the affected beetles and raises a map alert. Fix the route,
 turn if needed, then wind each fallen beetle. Followers wait on their own.
 Trains can destroy beetles; look for the spilled cargo, not a wreck. Clear
 space at the marked location if a spill has to retry.
 
-**Sorting.** Crossings reserve the exit before entry and take turns between
-clear approaches. Tick **Route by cargo** to sort instead. Try east = **Match
-item** (iron plate), south = **Otherwise**, with a second unloader to the
-south. After circuit network research, wire a positive **A** to the plate
-and check **Gate** on east with A and **> 0** unticked. Iron now goes south
-while A is positive. Gates read red plus green before ranking: exact quality,
-quality comparison, any quality of that item, any load or empty, then Otherwise.
-Equal choices alternate strictly. A blocked winner waits, as do closed gates;
-neither is a reason to take a detour.
+**Junctions.** Press **Ctrl+Shift+G** over the plate. Each side has five
+item slots. The first matching row wins, even if a later row has a more
+specific quality. If nothing matches, including an empty basket, the first
+blank row wins. A fresh junction sends **all** traffic toward its facing.
+Rotate to change the first side. Rows follow the plate around clockwise
+(counterclockwise when mirrored). The junction reserves the chosen exit
+before entry and takes turns between eligible approaches. A busy exit queues
+its courier, rather than diverting it. If no row matches and none is blank,
+the courier waits upright with a **No route** map alert. It keeps its cargo
+and charge and resumes automatically when a route opens.
+
+**Circuit filters.** After circuit network research, wire the junction and
+hover over a direction to see how to override its filters. Send **E = 1024**,
+**iron plate = 1024** and **copper plate = 1024**. East now accepts these
+two items. Send **S = 2048** and **coal = 2048** to route coal south.
+**E**, **S**, **W** and **N** always mean the physical compass sides. Each
+nonzero value selects the first five item signals with that exact count
+(red plus green, ordered by item name then quality). Only the sign and value
+must match, not the wire color. Signal filters match the reported quality.
+The row is read-only while controlled; a group with no items accepts nothing.
+Remove the letter or send zero to restore that side's manual filters.
+
+**Upgrading junctions:** Drain routes first. Old item rules become the first
+slot; old gates, alternation and special rules no longer apply. Check every
+junction, especially former straight-through crossings, and recapture plans.
+A lost route no longer needs hand winding. Previously folded couriers still do.
 
 **Fleet.** Each flywheel stores two full spring charges from chemical
 fuel or, after electronics, the grid. The first slot is for spare beetles.
 Wind services visitors; Deploy spends a spare and a full spring charge at a clear exit;
 Collect stores empty visitors only. Research circuit networks and connect a
-red or green wire for gates, reports and **Circuit commands**. Your manual
-choice stays separate: removing the last wire restores it, ignores gates and
+red or green wire for filters, reports and **Circuit commands**. Your manual
+choice stays separate: removing the last wire restores it and
 stops reporting. With **Circuit commands** checked, positive D deploys,
 positive C collects, both or neither wind. Visitors get priority. Station
 outputs are optional. Use the chest’s own **Read contents** for inventory.
@@ -336,10 +374,10 @@ stock **in that unloader**, not ammunition in the gun.
 The 164-tile round costs 820 kJ even with all stops full. The beetle keeps
 circulating with its 12 magazines. Empty only the last two stops and it
 leaves four at each, returns with four and picks up eight. To hold it after
-loading, add an east-facing junction at (4,0). Select **Route by cargo**,
-make east the only matching exit (**Any cargo**), wire it and set **Gate**
-to **A > 0**. Send A to release, or disconnect the last wire for ordinary
-routing. It doesn't burn range while waiting. This is cheaper to build than
+loading, add an east-facing junction at (4,0). Leave East blank, filter
+all other rows to coal, and send **E = 1024** alone. The courier waits.
+Send **firearm magazine = 1024** or disconnect the wire to release it.
+It doesn't burn range while waiting. This is cheaper to build than
 a long belt for occasional attacks; use a belt for sustained fire. See the
 [measured comparison](docs/transport-balance.md#three-turret-ammunition-round).
 
@@ -348,7 +386,7 @@ unloader facing south at (24,0), arrows west at (24,2) and north at (0,2),
 and a westbound burner winder at (12,2). That costs 36 iron including the
 beetle, like 24 yellow belts, before shared feeders. Feed coal, wait for a
 full flywheel, place the beetle on the winder and keep the loader stocked
-and unloader clear. Leave the minimum blank.
+and unloader clear. Leave the minimum at **Full**.
 
 In both editions, each 200-lap run used 13 coal, including the empty return:
 260 kJ per 52-tile lap. With all paths at the same tier, the starter,
@@ -365,101 +403,95 @@ Restore the backup before switching to a package without courier prototypes.
 ## Domesticated cargo biters
 
 Research **Domesticated cargo biters** with red and green science after oil
-processing, batteries, steel and advanced circuits. No wild nest or robot
-research is needed. For a quick start, select **Make colony pellets from fish**
-by hand or in an assembler. One raw fish makes ten stable pellets. Put two
-in the nest with a saddle and the other eight in the trough. Raw fish itself
-won’t feed a worker. For a steady supply without fishing, a chemical plant
-turns one coal, 20 petroleum gas and 40 water into five of the same pellets.
-Space Age adds **Pellet fermentation** after agriculture: five nutrients
-make five pellets.
+processing, batteries, steel and advanced circuits. No robot research is needed.
+
+To craft a **Culture nest**, collect two **Slightly damaged biter eggs**.
+Your force has an 80% chance to find one when it destroys a wild biter spawner,
+even before research. Spitter spawners and ordinary Space Age eggs won’t work.
+With spoilage enabled, use the eggs within two game hours. Otherwise, discard
+extras with **Discard a slightly damaged biter egg**. Neither produces a biter.
+
+If enemy bases were disabled at map creation, research unlocks synthesis in a
+chemical plant instead: 50 pellets, 200 petroleum gas and 500 water per egg.
+Peaceful mode alone does not unlock synthesis.
+
+### Raise and equip workers
+
+Put **colony pellets** in a new nest. It spends two per hatch and stops
+at **50 workers at home**. From empty that costs 100 pellets, not counting
+meals. Exactly 20 at home is still dormant. At **19**, breeding starts again
+and continues to 50. Animals on jobs don't count. The breeding cutoff isn't a
+housing limit: workers can return above 50 if there is space.
+
+The nest has **64 slots** shared by workers, food and equipment. A returning
+biter needs one free slot and space for its saddle. If both won't fit below
+the inventory bar, it walks to the nearest reachable nest with room in the
+same colony. If none can take it, it waits outside with its saddle and raises
+an alert. Free space in a connected nest and it retries automatically. Inserters
+and **Read contents** see the same inventory you do.
+Saddles stack to **50** and pellets to **200**.
+
+An **armored saddle** equips one working biter at a time. It stays with the
+animal across deliveries and returns to the nest when the animal rests.
+Sleeping workers keep their health and travel credit without consuming food.
+To get a first shipment moving, set up the route and put one saddle and six
+normal pellets in the nest: two for the birth and four for a full meal.
+
+Connect a wire to show **Circuit connection** → **Input** → **Breed if**. For example,
+set **G > 0** to breed only while the signal is positive. Silence is zero.
+Disconnecting the last wire restores automatic breeding without erasing
+the condition. Pausing preserves progress and prepaid food. If a returning animal
+fills the reserve first, the nest refunds both pellets. Dispatch and returns
+continue regardless of the breeding signal.
+
+One raw fish makes ten pellets by hand or in an assembler. Workers won't eat
+raw fish. A chemical plant turns one coal, 20 petroleum gas and 40 water
+into five pellets. Space Age adds **Pellet fermentation** after agriculture:
+five nutrients make five pellets.
 
 ### Supply a wall without wires
 
-1. Place these buildings in a row, with the **south edges aligned**. Leave a
-   tile between each pair and keep the path immediately south of them clear.
-   The dispenser is optional; use it to guide traffic around obstacles.
+1. Place a **Culture nest**, a red **Colony provider station** at the supply
+   and a blue **Colony requester station** at the wall. Leave each south
+   approach clear. Hover a building or hold a station to see coverage. Station
+   centers must be inside a nest's 65×65 square. Overlapping nests of the
+   same force on the same surface join automatically; stations don't extend
+   coverage. Leave a walkable path around machines and walls.
+2. Open the requester. Under **Logistic requests**, click a slot, choose
+   **firearm magazine** (normal), enter **4** as the minimum and press Enter.
+   Click the slot to edit it, Escape to cancel or right-click to clear it.
+3. Put four magazines in the provider. Give the nest one armored saddle
+   and six normal pellets. The worker eats, walks to the stock, takes four
+   magazines to the wall and returns with its saddle.
+4. Pull ammunition from the requester with an inserter. The request stays
+   active, so replenishing the provider starts another trip.
 
-   ```text
-   Culture nest → Feeding trough → Colony loader → Dispenser → Colony unloader
-       3×3             2×2             2×2           1×1             2×2
-   ```
+Each station has eight inventory slots. Only providers offer stock; even
+excess stock in a requester stays there. Workers subtract items in stock
+and already on the way. To feed a remote nest, request pellets next to it
+and move them into the nest with an inserter.
 
-2. Use the **Link colony buildings** shortcut. Select just the nest, then
-   just the trough. Repeat for each adjacent pair. The links work both ways;
-   repeat a pair to remove it. Shift-select one building to inspect its links.
-   The large dot marks the building you inspected, smaller dots mark its
-   neighbors and an × marks a suspended link. Crossing routes do not connect.
-   Leave ground access through walls or gates.
-3. Open the unloader, choose **firearm magazine** (normal), set stock to **4**
-   and press Enter. Put four magazines in the loader under the open hoist
-   and 12 normal pellets in the trough. Give the nest one armored saddle and two
-   normal pellets. With the default target of one it hatches a worker in
-   three seconds. The animal eats at the trough before picking up its load.
-4. Pull ammunition from the ribbed steel unloader with an inserter. Feed the loader
-   and trough from the north so the animal can keep supplying the wall. It
-   can serve another connected loader before returning home. It sleeps with
-   its remaining reserve when there is no work; consumption wakes it again.
+**Request groups:** Use the pencil on a section to name it **Wall supply**.
+Select that group at another requester to share edits. **Add section** lets
+one stop keep extra local requests. For example, six shared magazines at ×2
+plus one local magazine requests thirteen. Untick the shared section at that
+stop to leave just its one local magazine.
 
-### Supply a distant wall
-
-With the original saddle, align the south edges as above and link **nest →
-trough → loader → unloader**. Use center-to-center gaps of **3.5, 4 and
-1,275 tiles** respectively. Leave the walking lane open. Request 12 normal
-firearm magazines at the wall. Put 12 in the loader, 12 pellets in the trough
-and one saddle plus two hatch pellets in the nest. After the first delivery,
-empty the unloader and restock the loader to repeat. No food is needed at the wall.
-
-**40 chunks (1,280 tiles)** is the range from a fully fed pickup, not from
-any nest. At rated weight the outward trip spends 76,800 kJ, leaving exactly
-51,200 kJ for the empty return. That leaves nothing for extra links. In the
-layout above, the four tiles between trough and loader cost another 160 kJ
-each way. The worker reaches the trough with 180 kJ left on its first return
-and can eat there before walking the last 3.5 tiles home.
+**Circuits:** Connect a red or green wire and check **Set requests**. Positive
+item signals add to the manual requests by quality. A signal of two iron
+plates alongside Wall supply requests both items. Switch off **Read contents**
+on the input wire to avoid feeding the chest's own stock back into its order.
+Removing the wire leaves the manual groups intact. Only cargo biters serve
+these stations, even under a roboport; **Request from buffer chests** has no
+effect. The “Logistic requests disabled” tooltip refers to robot service,
+not to biters. No robot research is required.
 
 ### Supply three stops on one round
 
-[Watch automatic and ordered rounds](docs/biters.gif). Research **Reinforced
-panniers** for these two examples. Link the nest to a stocked trough, the
-trough to a loader, and the loader to three unloaders in a chain. Link the
-last unloader back to the trough. Leave four tiles between the centers of
-the loader and each successive unloader and keep the south approaches open.
-Set the targets before adding stock or hatching the worker.
-
-- **Automatic (top):** set normal firearm magazine targets of 4, 6 and 8.
-  Put 18 magazines in the loader. One pickup serves all three without wires.
-- **Ordered (bottom):** set the first wall to 8 magazines, the workshop to
-  20 iron plates and the last wall to 10 magazines. Open the nest, choose a
-  linked building by coordinates and click **Add stop** for each row below.
-  Set the item, quality and amount on each transfer. Use ↑ to reorder and
-  the bin to remove a row. Check **Repeat these stops instead of automatic
-  service**. A balanced list takes effect immediately for the next round.
-  Until the pickups and deliveries match, the nest keeps its last valid list.
-  Closing discards unfinished changes. You can always turn repetition off.
-
-  | Stop | Transfer |
-  | --- | --- |
-  | Loader | Pick up 18 firearm magazines |
-  | Same loader | Pick up 20 iron plates |
-  | First wall | Deliver 8 firearm magazines |
-  | Workshop | Deliver 20 iron plates |
-  | Last wall | Deliver 10 firearm magazines |
-  | Trough | Feed if needed |
-
-Supply the loader, put 12 pellets in the trough and hatch one worker per
-nest. Hover the moving worker to inspect the individual stacks and remaining
-reserve. The saddle shows up to two item icons. In the two runs above,
-**18 and 38 useful items** arrived respectively. Each worker took **four
-pellets** through its first return, excluding the two used to hatch it.
-The mixed load weighed 200 kg. These are first trips, not steady fuel rates:
-with fresh stock and all three targets emptied again, the second mixed round
-used the remaining reserve without another pellet.
-
-Match each pickup to later drops of the same item and quality. Pickups supply
-those drops in order, never above the receiver's current deficit. Other nests
-remain automatic. Editing the list or unchecking repeat affects the next
-round, not cargo already aboard. Blueprint the whole route: an enabled copy
-with missing stops stays inactive with an alert until repaired.
+With **Reinforced panniers**, set three requesters to request 4, 6 and 8 normal
+firearm magazines. Give the provider 18 magazines and the nest a saddle
+and six pellets. A worker can take all three orders in one pickup. Hover the
+worker to inspect each stack and the remaining travel reserve.
 
 ### Capacity, food and controls
 
@@ -467,46 +499,46 @@ with missing stops stays inactive with an alert until repaired.
   and 12 slots. **Reinforced panniers** raises this to 48 items and 240 kg,
   still in 12 slots. Separate deliveries need separate slots. One heavier item can
   ride alone, at a speed and feed penalty. Items whose spoilage triggers
-  world effects (including in nested storage) stay in the loader with an alert.
+  world effects (including in nested storage) stay in the supplying station with an alert.
 - Twelve magazines fill the original saddle. Nominal speed falls from 3 to 2
   tiles/s at rated weight. Each pellet adds **32,000 kJ**. Workers eat whole
-  pellets toward 128,000 kJ and keep the surplus. Upgrading preserves the
-  existing reserve; only newly eaten pellets get the higher value. Add the
-  straight-line distances between linked service points, including approaches.
+  pellets toward 128,000 kJ and keep the surplus. Reinforced panniers
+  increase capacity, not the energy in a pellet. Add the
+  straight-line distances between service points, including approaches.
   Empty and rated legs cost 40 and 60 kJ per tile respectively. Walking around
   obstacles costs time. Allow a second per transfer and 1.5 seconds per meal.
   These are tuning values, not measured throughput. Robots can fly over water
   and machinery; a colony trades that freedom for an earlier start.
-- Put pellets in a linked loader to replenish troughs below four back to 16.
-  Keep a stocked trough within reach. If the colony runs dry, feed one
-  directly. Workers never eat their shipments. A nest houses eight, including
-  paid hatches. Reducing the target does not kill surplus animals.
-- The loader waits up to 10 seconds by default for a full load, unless a
-  smaller batch meets the remaining request. **Rush on positive E** skips
-  that wait only. **Require positive G** gates new hatches, offers or requests
-  at that building. Each enabled condition uses the sum on both wires.
-  A silent wire keeps the gate closed. Disconnect the last wire to suspend
-  both conditions. Manual disable still holds. Reconnect to restore them.
-  Gates do not cancel paid hatches or loaded trips. Troughs expose contents.
+- Feed the nest directly by hand or inserter. Workers never eat their shipments.
+  A fully fed worker has a theoretical 1,280-tile rated outward journey with
+  an empty return of the same length. Include the approach to pickup and
+  the walk home in the budget. A rejected load costs more to return than an
+  empty saddle. The worker can stop for a meal at a stocked nest on the way.
+  Without enough feed, it slows down but keeps its load and saddle.
 
 ### Recovery
 
-A blocked link diverts traffic. After repeated failures, one crossing can
+A blocked path suspends that journey. After repeated failures, one crossing can
 retry after 5, 20 and 80 seconds, then automatic trials stop. Two casualties
-on a link within a minute stop automatic trials immediately. Clear or defend
-the route, open either endpoint and choose **Test link**. A full or missing
+on a path within a minute stop automatic trials immediately. Clear or defend
+the route, open either endpoint and choose **Retry path**. A full or missing
 receiver no longer holds the worker indefinitely. Fill the single-wall
 example's receiver with eight stacks of copper to try it: the worker brings
 the four magazines back. Remove one copper stack to allow a fresh attempt.
 On longer rounds, the worker leaves what fits, finishes the other stops and
-returns leftovers to their own loaders. A failed return leaves an alert and
+returns leftovers to their supplying stations. A failed return leaves an alert and
 the goods with the worker. Within reach, hover a stopped worker and press
-**Ctrl+Shift+B** to collect it and its load. Insert the worker into a nest
-with a free berth. Recover a wreck by hand, inserter or deconstruction; a
+**Ctrl+Shift+B** to collect it and its load. Return the worker and saddle to a nest. Recover a wreck by hand, inserter or deconstruction; a
 damaged saddle can be repaired, but does not replace the animal. If a wreck
 cannot fit, clear space and use the same key over the marked cache.
 
-Back up the save first. Turning off **Domesticated cargo biters** in startup
+**Upgrading from manual routes or combined stations:** back up first and stay on the old version
+while you stop new orders, let workers return, collect stranded animals and
+wrecks, and empty all buildings. Mine the old colony buildings before updating.
+Rebuild nests and stations, set requests again and capture fresh blueprints.
+Combined stations, loaders, unloaders, troughs, dispensers and links are not converted.
+
+Turning off **Domesticated cargo biters** in startup
 settings stops work and packs workers, cargo and paid inputs for local
 recovery. Empty remaining station inventories normally. Re-enable to use the
 remaining assets. Restore your backup before removing the mod or downgrading
@@ -520,6 +552,14 @@ Research **Hydraulic flumes** after Logistics and Fluid handling (50 red and
 green science). One electric pump drives both legs of a closed circuit. Feed
 several smelter banks from the same fleet, or load something else on the way
 home. For a short one-way trip, a belt saves water, power and space.
+
+**Upgrading a channel:** Drain the loop first. Both banks now work on every
+channel, including former pass-through tiles. Check both sides for unintended
+transfers before restarting. A chest between parallel channels can be served by
+both; a condition on one won't stop the other. Existing lateral contacts keep
+their bank. An old **Enable if** becomes the equivalent **Disable if** with
+the opposite comparison. Front/rear contacts get an empty allowlist: move the
+building to a bank, reset the filters and recapture the plan.
 
 ### A loop with a bypass
 
@@ -548,11 +588,13 @@ merge. Hover to check outlets and faults.
    while circulating, even without crates. Keep the pipe connected. Replacing
    a tile costs another four water. The ports never join the two pipe networks.
 2. Put 78 iron ore in a steel chest immediately north of A. With an empty
-   cursor click A, select **Take**, **North**, turn on **Use filters** and
-   choose iron ore. Put a wooden chest north of B. Set B to **Put**, **North**.
-   Changes take effect immediately. **Pass** carries crates without service.
+   cursor click A, turn on **Use filters** and choose iron ore. Put a wooden
+   chest north of B. Close the window and press **H** over B so Put faces
+   left (north). No other settings are needed.
 3. Carry one wooden flume crate. Click P and Shift-click the crate into the
-   reserve. Set **Manual target** to 1 and press Enter. Inserters use the same slots.
+   reserve. Click the number beside **Manual target**, type **1** or move the
+   slider, then press Enter or click **Set constant**. Escape cancels the edit.
+   Inserters use the same slots.
    A new pump starts at zero; a request never creates stock. The first 48 ore
    ride straight through S. The same crate returns for the remaining 30.
    S alternates, so a loaded crate may take the bypass before reaching B.
@@ -583,43 +625,71 @@ spoil into more than a slot can hold stays at the source.
 
 ### Filters and optional flume circuits
 
+By default, a channel takes from the left and puts to the right facing downstream.
+Look for the scoop on the Take side and the rollers on the Put side. Both
+work automatically. With no eligible building, crates just pass by.
 For a west-side copper pickup, put a chest immediately west of a northbound
-channel. Choose **Take → West**, **Use filters → Allowlist**, then copper plate
-in one of the five slots. Leave **Any** checked for any quality where shown.
-Choose **Put → West** at a different channel to unload to its west instead.
-The side rotates with the channel. Filters off accepts any legal cargo; an
+channel. Select **Use filters → Allowlist**, then copper plate
+in one of the five slots. With quality enabled, choose **Any quality** or one
+quality in the picker and confirm with the green check. Right-click a filled
+slot to clear just that filter.
+To unload west at another northbound channel, hover over that channel
+with an empty cursor and use **Flip horizontal** (**H**)
+or **Flip vertical** (**V**). Either swaps the banks without reversing the
+current. Press either again to swap back. Left and right face downstream.
+Both banks rotate with the channel. Filters off accepts any legal cargo; an
 empty allowlist accepts nothing and an empty denylist excludes nothing.
 
-Connect a red or green wire to show the circuit controls. Removing the last
-wire suspends the gate and restores manual filters, so transfers may resume.
+**Exchange on one tile:** On an eastbound channel, put a plate receiver to
+the south and a chest of gears to the north. If filtering, allow both
+plates and gears in the same row. The crate offers
+its plates first, then picks up gears on that visit only if empty. A partial
+delivery leaves the gears untouched. Use separate channels for different
+filters. Draining still allows Put but prevents reloading.
+
+Connect a red or green wire to show the circuit controls. **Input** adds
+**R** and **G** by default. Uncheck a color to ignore its signals. Hover
+the wire control for its network ID. A disconnected color is grayed out.
+With a wire attached but neither input selected, all signals read as zero.
+Removing the last wire suspends both conditions and restores manual filters,
+so transfers may resume.
 Reconnect to use the saved controls with the new network's signals.
 
 **Set filters** replaces those slots with the first five positive item signals
-from red and green combined, sorted by internal name then quality. On a silent
+from the selected inputs, sorted by internal name then quality. On a silent
 wire an allowlist stops transfers. Turn **Set filters** off to
 restore your manual slots and their previous on/off setting. This is separate
-from **Enable/disable**, which compares a signal to a signed number or a second
-signal. A missing signal counts as zero.
+from **Disable Take if** and **Disable Put if**. Check either to reveal its
+condition. While the condition is true, only that operation stops. Hover over
+the channel in the world to see which operation the circuit has disabled.
+Uncheck the condition or disconnect the wire to resume. A missing signal
+counts as zero.
 
-Wire P to A with **one** red wire. On A keep the iron ore filter, check
-**Enable/disable**, pick the iron ore item signal and set **< 48**. The first
-batch loads; another empty skips that pickup while 48 ore are aboard.
-Each arrival reads the last settled sum of red and green once. A condition
-permits a batch, not a reservation: simultaneous pickups can overshoot.
-Give B a separate condition, for example **D > 0** from a green constant
-combinator. Turning off D skips this delivery, not the current or the sluice.
+To try the gate, start with 78 iron ore at A, two wooden crates in P and
+the target at **0**. Wire P to A with **one** red wire. On A keep the iron
+ore filter, check **Disable Take if**, pick iron ore on the left and **≥** in
+the middle. Click the right slot, type **48** and press Enter. The same slot
+can hold a signal instead. Set P's target to **2**. The first crate loads 48;
+the next passes A empty because the loop already carries 48. Once B unloads the
+first batch, the next eligible crate takes the remaining 30.
+Each arrival reads the last settled sum of the selected inputs once. Simultaneous
+pickups can overshoot the threshold. At B, try **Disable Put if D > 0**
+with a green wire to a constant combinator. A positive D skips this delivery
+without stopping the current or the sluice.
 
 On a wired pump, **Read fleet statistics** reports **C** (afloat), **E**
 (empty) and **L** (loaded). **Read cargo contents** reports onboard items by
 quality, including covered and stopped crates but not reserve, chests or salvage.
 Both start on. You can turn either off or change the three statistic signals.
-Connecting both colors to one reader doubles the report. Conflicting pumps
-clear their reports.
+Use **Output** to choose which wires carry reports independently of **Input**.
+Sending both colors to one reader doubles the report. Conflicting pumps clear
+their reports.
 
 Enable **Set target from** and choose a signal (default **T**) to request its
-red and green sum. Missing or negative means zero. Keep active signals distinct;
+sum on the selected inputs. Missing or negative means zero. Keep active signals distinct;
 item signals are reserved while reading cargo. At least one seat stays free.
-Uncheck the override or cut the last wire to return to the manual target.
+The read-only **Circuit target** shows the live request. Uncheck the override
+or cut the last wire to return to the saved **Manual target**.
 
 * **Sluices** accept from behind. Zero or disconnected virtual **S** alternates
   available exits, straight first. Red plus green **S > 0** forces straight
@@ -653,8 +723,9 @@ freight, reclaim the crates, empty both station inventories and dismantle
 the retired stops. Save that prepared factory separately.
 
 Upgrade a copy. Fill each gap with an ordinary channel pointing downstream.
-Place a chest or machine beside it, choose **Take** or **Put**, select the
-side and filter, and stock the pump. Move inventory-reading wires to the
+Place a chest or machine on the appropriate bank and set filters if needed.
+Close the window and press **H** over the channel if it faces the wrong bank.
+Stock the pump. Move inventory-reading wires to the
 chest, not the channel. Check a full trip and return before saving new
 blueprints. To roll back, restore the untouched backup **and** old ZIP;
 don't downgrade a resaved map.
@@ -699,8 +770,9 @@ unlike fills stops the loop until you separate or flush them.
 Build the perimeter of a **103 × 3** rectangle, clockwise. Number columns
 0–102 from the left. Point the pump north in the middle of the left edge and
 connect five pipes to its west side. Use **207 channels** for the rest. On
-the eastbound top row, configure **Take** at 1 and **Put** at 101,
-both facing a chest to the north. Prime all 208 sections with **832 units
+the eastbound top row, place chests north of 1 and 101. Press **V** over 101
+so Take at 1 and Put at 101 both face north.
+Prime all 208 sections with **832 units
 once**, then keep supplying **1 unit/s** (892 total after a minute of flow).
 Stock the pump with **52 wooden crates**, set
 its target to **52**, supply iron ore and keep the receiving chest drained.
@@ -764,7 +836,11 @@ train tracks. [Watch the loaded trip, full receiver and empty return (60 fps)](d
    along its lane. The narrow, copper-banded ends point out. Hover to
    check the direction, then power all four coils.
    Hover over each coil or address switch and press **Ctrl+Shift+M** to
-   set it. Press Enter to finish a speed edit. Leave other addresses unset.
+   see its track. Use the **Boost / Brake** switch and click **Target speed**.
+   Drag the slider or type a whole number and press Enter.
+   Boost accepts 1–120 tiles/s, Brake 0–120. Set a positive speed before
+   switching a stopped brake to Boost. Escape cancels just the edit.
+   Leave other addresses unset.
 
    ```text
    A    Boost 12 → 5 straights → B: Straight → 5 straights → Brake 0    B
@@ -795,11 +871,15 @@ keep settings, not live trips. Empty a berth before changing role or address.
 
 * Open a station for its address and destination. Hover over a guideway
   for its exits or a coil for its direction, mode and target speed.
-  Open the loader. Choose an item and count or use
-  the docked load. Compare **Loaded run** and **Empty return**. The station
-  lists each checkpoint’s coordinates, predicted speed, limit and number
-  of full brake tiles needed to stop. The preview
-  assumes full charge and clear traffic unless you simulate denial at the
+  In **Routing**, a receiver needs only its own address. At a loader,
+  choose a sample under **Trip forecast** and click its count for one item
+  to four stacks. A shell is not cargo. If a smaller stack makes the sample
+  too large, lower the count. Right-click the item to clear it and use the
+  docked load instead. **Loaded run** and **Empty return** are forecasts:
+  they neither launch a shell nor spend charge. Read the speed as predicted
+  speed / limit in tiles/s. **Brakes** counts the full coils needed to stop.
+  Hover over a checkpoint for its coordinates. Forecasts assume full charge
+  and clear traffic. Check **Simulate blockage** to test a stop before the
   first junction or berth. Warnings do **not** prevent launch.
 * Switches route A–H straight or right. Merges accept traffic from behind
   and the left; crossings keep both directions straight. Keep elbows and
@@ -820,7 +900,8 @@ keep settings, not live trips. Empty a berth before changing role or address.
   bank. The station catch absorbs just 32 kJ. Heavier loads need more
   braking at the same speed. Check both legs before raising speeds.
 * **Derailments can hurt friendly players and buildings.** Keep the runout
-  clear. On clear ground press **Ctrl+Shift+M** and select **Retire & collect**
+  clear. Click the shell in the window title, or press **Ctrl+Shift+M** on
+  clear ground, then select **Retire & collect**
   for stopped shells or wrecks. No power needed. Cargo goes to your character
   on that surface or the platform hub. Make space and retry for leftovers.
   A destroyed shell is not refunded.
@@ -875,8 +956,8 @@ Use filtered unloading so the return load doesn't go back into the supply line.
 
 1. Put two normal chambers **nine tiles apart, center to center**. Supply
    1 MW to each. The two grids needn't connect. Open each chamber, enter
-   **0427**, then press Enter. Set **Minimum kg** to **40** and press Enter
-   or select another control. Leave the item blank. No wiring is needed.
+   **0427**, then press Enter. Click **Minimum mass (kg)**, enter **40**
+   and press Enter. Leave the item blank. No wiring is needed.
 2. Load **40 iron plates** on the left and **40 copper plates** on the right.
    The shutters open to show one item from each load. Press **Alt** to see
    each 10 MJ capacitor’s charge bar. Hover over a chamber for its status.
@@ -910,8 +991,8 @@ Mining ends that chamber's wait, not its partner's. Plans copy neither timer.
 **Example: restart a speed module 2 assembler on Vulcanus.**
 
 1. On a free planetary frequency (e.g. **0427**), power both chambers. Set
-   **Minimum kg** to **200** on each. On Nauvis also set **Item ≥** to five
-   processing units. Leave the item condition empty on Vulcanus.
+   **Minimum mass (kg)** to **200** on each. On Nauvis select processing
+   units under **Minimum items**, then click the adjacent count and enter **5**. Leave the item condition empty on Vulcanus.
 2. Put 20 counterweights in each chamber. On Vulcanus, filter a fast inserter
    to processing units only. Feed an assembling machine 2 supplied with four
    speed modules and five advanced circuits per craft. Unload its output.
@@ -954,7 +1035,13 @@ credit; losing or retuning a partner forfeits the excess, not the charge in
 the surviving capacitor. For one-way deliveries, robots avoid paying for a
 return load.
 
-**Controls.** Enabled checks are ANDed: item quantity across qualities,
+**Controls.** Frequency is a four-digit address, not a limit. Type the whole
+address and press Enter. For a limit, click its slot, drag the slider or type
+an exact number, then confirm. Escape keeps the old value. Set mass to zero
+to ignore weight or right-click the item to remove its count requirement.
+The item is a condition, not a cargo filter: the entire inventory trades.
+
+All enabled checks must pass: item quantity across qualities,
 minimum mass and a positive letter signal (sum of red and green). With none
 selected, any nonempty load requests a trade. Cutting the last wire suspends
 signal checks and reports, not the local thresholds. Reconnect to restore
@@ -999,7 +1086,12 @@ For the [window checklist](docs/transport-controls.md), run `python3 -B
 tools/smoke.py tests/transport-windows.lua --demo` and repeat with
 `tests/transport-shortcuts.lua`. Use `--demo-space-age` for Space Age and
 prefix either command with `TG_COMPACT=1` for 75% UI scale. Each run builds
-its own copy of the player ZIP in the printed scratch directory.
+its own copy of the player ZIP in the printed scratch directory. In the
+window test, click each building when prompted and press Escape at `TG_CLOSE`.
+For the final junction, hover over it and press **Ctrl+Shift+G** instead of
+clicking. At `TG_MAIL select`, choose iron plate in the postal receiver. Reopen the chooser,
+press Escape, then close the chest. The fixture reopens it; right-click the
+item to clear it. Wait for `TG_DELIVERED windows`.
 
 Run `python3 -B tools/smoke.py tests/transport-plans.lua --direct-ticks 5000`
 for robot-built wired and unwired plans. `tests/transport-suspension.lua`,
@@ -1026,6 +1118,9 @@ use that current save as the historical input.
 
 Run `python3 -B tools/smoke.py tests/transport-benchmark.lua` without a
 legacy input for disabled, unbuilt, idle and active current-build scenes.
+Prefix it with `TG_WINDOW_BENCH=1` to also replay the active save with a player
+and the filtered channel closed, open, open and closed. Compare those elapsed
+times to each other, not to the playerless update times or graphical FPS.
 For the [historical update-time comparison](docs/transport-balance.md), run
 `python3 -B tools/smoke.py tests/transport-benchmark.lua --legacy DIR` with
 that preserved directory. Keep other clients closed while measuring.
@@ -1055,10 +1150,10 @@ then Shift-click the wood in. Right-click the wood to split it, drag the half
 to the empty slot and Shift-click both stacks back. The two inserters should
 move the steel through the same inventory and moving away should close it.
 On return, rotate the pump four times with **R**. Wait for the robots to
-upgrade it and build the second pump. Open the original and type a target
-of **1** and press Enter. The fixture revokes settings
-access while the window is open. Reopen it: the target must still be **0**.
-Type **2** with access restored, press Enter, Escape and reopen. Marking the pump for deconstruction should close
+upgrade it and build the second pump. Open the original and click the manual
+target. The fixture revokes settings access while the window is open, so the
+panel closes. Reopen it: the target must still be **0**. Click the number,
+type **2** with access restored, press Enter, Escape and reopen. Marking the pump for deconstruction should close
 the panel and return focus. Close the client after `TG_DELIVERED`.
 
 Run `python3 -B tools/smoke.py tests/item-contacts.lua --direct-ticks 150`
@@ -1097,9 +1192,14 @@ private server. Both players open their own arm. The first adds the left
 chest as pickup, presses Escape, then adds the other arm as delivery. Have
 the second player reopen after linking. Click the peer twice more to remove
 and restore the connection, then reopen the receiving arm and turn on Use
-filters. Once the circuit panel appears and disappears, close and reopen
-that arm. Leave the allowlist empty until `TG_WINDOW release`, then turn
-filters off. Expect one delivery of 30 plates and both drives exhausted.
+filters. Search for `signal-A` in the first cargo slot (no results), then
+choose iron plate. Choose water in the second slot and right-click to clear
+only water. Start Add pickup and press Escape. Check Enable/disable, set the
+right slot to `-2147483648`, then replace it with virtual B. Select Denylist,
+check Set filters and reopen the right slot. Losing the wire should dismiss
+the picker and restore the iron denylist. Close and reopen the arm. The
+fixture checks blocked pickup, reconnects six signals and removes A during
+the final stroke. Expect one delivery of 30 plates and both drives exhausted.
 
 Use `python3 -B tools/smoke.py tests/brigade-midpoint.lua` to interrupt a
 paid 12-tile handoff, save with the span blocked and restore the original
@@ -1130,6 +1230,20 @@ then `python3 art/pack-research.py transportation-galore/railway-postal-service/
 Run `python3 -B tools/smoke.py tests/courier-start.lua --direct-ticks 4500`
 for the four-gear unlock, handcrafting and two pre-electric deliveries.
 Replace `--direct-ticks 4500` with `--demo` or `--demo-space-age` to watch.
+Run `python3 -B tools/smoke.py tests/courier-minimum.lua` to check empty
+and partial pickups, interrupted loading, signal fallback and restart.
+For `tests/courier-window.lua --demo`, open the center loader. Check **Minimum
+load**, enter 0, then change the slot to 1, 48 and 17. Shift-click
+the plates into your inventory. Close and reopen with **Ctrl+Shift+G**,
+right-click the minimum and reopen to check **Full**. The fixture connects
+a wire. Check **Minimum load**, choose virtual **B** and reopen. After
+the fixture disconnects and reconnects, uncheck **Minimum load**.
+Select iron plate (at least rare with `--demo-space-age`) and reopen.
+At the unloader to the left, enter 2147483647, reopen and enter zero.
+Use the shortcut on the junction to the right and clear its first item slot;
+South should retain coal. Check that East shows five live filters and then
+restores the manual battery in slot five when disconnected.
+
 For the shorter restart loop run `python3 -B tools/smoke.py tests/couriers.lua`.
 The same trip runs in both profiles. It saves partway out of the junction,
 checks the basket after a cold restart, reads the blocked dock, frees one
@@ -1140,6 +1254,8 @@ and reloads. The latter adds a test-only chemical fuel with a burnt result.
 Run `tests/courier-jump.lua` and `tests/courier-recovery.lua` for a midair
 restart and disable/re-enable. Use `tests/courier-upgrade.lua --legacy DIR`
 with the preserved 0.1.1 smoke directory to upgrade live bookings.
+Run `tests/courier-junction.lua` for a no-route restart, blocked first match,
+combined signal groups and a changed signal after admission.
 Run `tests/courier-queue.lua` for a loaded crossing saved behind a character.
 For a playable traffic check use `tests/courier-drive.lua --demo`. When the
 loaded beetle stops at the character, walk south past **both** lanes. After
@@ -1159,26 +1275,65 @@ For research icons, use a separate empty directory:
 `blender -b -t 2 --python-exit-code 1 -P art/couriers/research.py -- "$research"`
 then `python3 art/pack-research.py transportation-galore/clockwork-couriers/art "$research"/*.png`.
 
+Run `python3 -B tools/smoke.py tests/biter-eggs.lua` to check wild drops,
+peaceful and enemy-free maps, research and the startup switch. It reloads
+before simulating two game hours, then checks expiry or disposal. A separate
+test enables native spoilage without loading Space Age.
+
 For the colony, `python3 -B tools/smoke.py tests/biters.lua` restarts mid-trip,
 checks a refused load, its return and delivery after repair. Add `--demo` to
 watch the handcraft, machine batches and trip without restarting.
 Use `tests/biter-returns.lua` without extra flags
 for a cold restart with identical cargo from two suppliers, a lost origin
-and salvage. Run `tests/biter-rounds.lua`, `tests/biter-saddle.lua`,
+and salvage. Run `python3 -B tools/smoke.py tests/biter-saddle.lua` without
+extra flags for the paid-hatch restart, thresholds and 31 returns split
+between two nests. Use `tests/biter-housing.lua` for inserters, bars and
+saddle stacking, and `tests/biter-docking.lua` to reload a waiting worker,
+fill its alternate nest on approach and reopen the first nest. Run `tests/biter-rounds.lua`,
 `tests/biter-dispatch.lua` and `tests/biter-stamp.lua` with `--direct-ticks 6000`.
 The stamp test invokes the tag writer with fixture settings, then uses real
 construction robots. For range, loaded returns and path repairs, use
 `tests/biter-range.lua --direct-ticks 166000`, `tests/biter-return-feed.lua
---direct-ticks 79000` and `tests/biter-blocked.lua --direct-ticks 7600`.
-Use `tests/biter-upgrade.lua --legacy DIR` with the preserved 0.1.1 smoke
-directory to check live and recovered workers across upgrade and restart.
-For the two-lane demonstration use `tests/biter-rounds.lua
---demo`. For `tests/biter-editor.lua --demo`, keep the prefilled nest open,
-enable the list, move the plate pickup up once on the first loading prompt,
-then disable the list on the second. Watch each round return before closing.
+--direct-ticks 79000` and `tests/biter-blocked.lua --direct-ticks 16100`.
+Run `tests/biter-recovery.lua --direct-ticks 5000` for a dangerous path,
+removing a nest during transport and full salvage storage. Run the same
+fixture with `--demo` or `--demo-space-age` and press **Ctrl+Shift+B**
+over the stranded worker to recover its original gear and ammunition.
+Use `tests/transport-suspension.lua` without extra flags for startup off/on
+on a populated save built by this version, including recovered stock.
+
+Run `python3 -B tools/smoke.py tests/biter-groups.lua` for shared and local
+requests, signals, an order reduced after pickup, robot isolation and reload.
+For the station windows, run `tests/biter-editor.lua --demo` or `--demo-space-age`.
+Under **Wall supply**, edit the magazine count and press Escape. Right-click
+to clear the slot. In Space Age, try three uncommon magazines. Turn off
+**Read contents**, check **Set requests**, then set four normal magazines
+in the shared group. Check the separate 12-plate circuit request, the turret
+refill and the worker's return.
+
+For concurrent edits, host `tests/biter-peers.lua` on a private server with
+two clients. Both open the shared request. The first types 18 without
+confirming; the second confirms 4. Check the first player's window when
+moved out of reach, then verify the restored request and one delivery.
+
+For the nest window run `python3 -B tools/smoke.py tests/biter-nest.lua --demo`
+or use `--demo-space-age`. Once the circuit panel appears, Shift-click the
+iron plates into the nest and back. Check **Breed if** and leave **G > 0**.
+Watch the signal pause and resume breeding. After the delivery, check the
+worker and saddle. In Space Age the test fills the nest during the trip;
+watch the biter wait outside with an alert until two slots open up.
+
+To inspect breeding manually, open a wired nest and enable **Breed if**. Clear G
+mid-hatch, remove the wire, then reconnect. Check that the prepaid hatch
+resumes just once and only live connections expose the controls.
+
 To rebuild the
 hardware and editable scenes, run `blender -b -t 1 --python-exit-code 1 -P art/biters/model.py -- "$frames"`
 then `python3 -B art/biters/pack.py "$frames"` with an empty frame directory.
+For the damaged egg, run `blender -b -t 2 --python-exit-code 1 -P art/biters/egg.py -- "$frames"`
+then `python3 -B art/biters/pack-egg.py "$frames" transportation-galore/domesticated-cargo-biters/art`.
+Keep the shell and fracture aligned. Space Age supplies its own shell; only the
+base-game fallback and the shared fracture are packaged.
 Render the research icons separately with `research=$(mktemp -d)`,
 `blender -b -t 2 --python-exit-code 1 -P art/biters/research.py -- "$research"`
 then `python3 art/pack-research.py transportation-galore/domesticated-cargo-biters/art "$research"/*.png`.
@@ -1212,13 +1367,20 @@ sluice outlets, rotation, merges and a robot-built blueprint. Run
 `python3 -B tools/smoke.py tests/flume-plan.lua --direct-ticks 6000` for
 rotated and mirrored loops that start empty and deliver independently.
 
+Run `python3 -B tools/smoke.py tests/flume-exchange.lua` to check two-bank
+exchange, cargo totals, independent conditions, partial unloading across
+reload, shared filters and draining.
+
 For native controls, run `python3 -B tools/smoke.py tests/flume-turn.lua --demo`
 (or `--demo-space-age`). For each supplied pair, press **R**, place one,
 then **Shift+R** and place the other above it, clear of the lower row.
 Shift-right-click the lone upper-left channel and Shift-left-click the wired
 channel at the left of the lower row. Open the wired channel, check the five
-signal filters after the automatic disconnect and reconnect. Choose **Pass**,
-**Put**, then **Take**. Uncheck **Set filters** and check for a battery in slot five.
+signal filters after the automatic disconnect and reconnect. Check that only
+the circuit panel has operation checkboxes. Close the window. Hover over the same
+channel and press **H**, then **V**. Check that the banks swap and return
+while the channel keeps pointing north. Reopen it.
+Uncheck **Set filters** and check for a battery in slot five.
 Close it. Left to right, turn each of the six lower parts four times forward
 then four times back. Turn the unwired inserter once each way. After the test
 revokes rotation, try both turns on the wired channel; neither should move it.
@@ -1266,7 +1428,14 @@ The former obstructs a slot after a real transfer prefix to test rollback;
 the latter checks robot placement. Add `--demo` instead for the paste test.
 For `tests/quantum-panel.lua`, use `--demo` for the canal or `--demo-space-age`
 for the two planets. The fixture supplies loaded, charged chambers and opens
-each panel in turn. Select Interplanetary first in the two-planet test only.
+each panel in turn. Follow `TG_LIMIT`: set mass to 1000, cancel a replacement,
+set zero, then choose iron plate. Reject zero items, set 2147483647, change to
+1, restore 2147483647 and clear the item. Type 33 kg and wait for `TG_LIMIT confirm`
+before pressing Enter. This revokes settings permission after typing. At
+`TG_LIMIT reach`, type 44 kg without pressing Enter. The test moves the
+character out of reach, checks the picker closes and reopens the chamber
+with neither draft applied. At `TG_PANEL`, select Interplanetary in the two-planet
+test only.
 Set 40 kg and click Frequency. Confirm 11111 to check rejection, then type
 0427 slowly, pausing at 04 and 042 before finishing with Enter. Repeat on
 the second chamber, first picking up the 40 copper and putting them back in

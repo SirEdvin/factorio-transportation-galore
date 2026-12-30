@@ -17,8 +17,10 @@ local function instruction(b,k)
 end
 local function state(b,value,wait)
   if b.state==value and b.wait==wait then return end
+  if b.wait=='unmatched' then display.alert(b,true) end
   net.count(b,value)
   b.wait=wait
+  if wait=='unmatched' then display.alert(b) end
   display.beetle(b)
 end
 local function poll(b,yes)
@@ -149,7 +151,7 @@ local function service(b,elapsed)
       display.tool(n)
     end
     local before=cargo.count(b.slot)
-    local result=cargo.visit(n,b.slot,b.engaged)
+    local result=cargo.visit(n,b.slot,b.engaged,n.role=='loader' and cfg.minimum(n))
     if before~=cargo.count(b.slot) then
       display.beetle(b)
       if n.cfg.cargo then net.update(n) end
@@ -177,6 +179,11 @@ local function temporary(e)
   return e.type=='character' or (e.type=='car' and e.name~='tg-beetle') or e.train~=nil
 end
 
+local function blocked_tile(surface,x,y)
+  local tile=surface.get_tile(x,y)
+  return not tile.valid or tile.collides_with('player')
+end
+
 -- Check the swept footprint, including new obstacles during a leg. Native
 -- car collision layers include ground trains and players but not belts.
 local function clear(b,x,y,landing)
@@ -185,7 +192,7 @@ local function clear(b,x,y,landing)
   local l,r=math.min(x,p.x)-.29,math.max(x,p.x)+.29
   local t,u=math.min(y,p.y)-.29,math.max(y,p.y)+.29
   for tx=math.floor(l),math.floor(r) do for ty=math.floor(t),math.floor(u) do
-    if s.get_tile(tx,ty).collides_with('player') then return false end
+    if blocked_tile(s,tx,ty) then return false end
   end end
   for _,other in pairs(s.find_entities_filtered{area={{l,t},{r,u}},collision_mask={'player','train','car'}}) do
     if other~=e and other.type~='entity-ghost' then return false,temporary(other) end
@@ -193,7 +200,7 @@ local function clear(b,x,y,landing)
   return true
 end
 local function open(e,x,y)
-  return not e.surface.get_tile(x,y).collides_with('player') and
+  return not blocked_tile(e.surface,x,y) and
     e.surface.can_place_entity{name='tg-beetle',position={x+.5,y+.5},force=e.force,
     build_check_type=defines.build_check_type.manual}
 end
@@ -226,7 +233,7 @@ end
 -- Only jump over a continuous row of buildings, never a queue or a route instruction.
 local function obstruction(b,x,y)
   local s=b.entity.surface
-  if s.get_tile(x,y).collides_with('player') then return 'blocked' end
+  if blocked_tile(s,x,y) then return 'blocked' end
   local found=false
   for _,v in pairs(s.find_entities_filtered{area={{x+.21,y+.21},{x+.79,y+.79}},collision_mask={'player','train','car'}}) do
     if v.type~='entity-ghost' then
@@ -243,21 +250,22 @@ end
 local function crossing(n,offers)
   local grid=n.grid
   local winner=grid.owners[n.key]
+  local live=cfg.live(n)
   for turn=1,4 do
     local d=(n.last+turn)%4
     local b=offers[d]
     if b and b.ready then
       if winner and winner~=b then stop(b,'traffic',winner)
       else
-        local out,group=cfg.select(n,b)
+        local out=cfg.select(n,b,live)
         if not out then
-          if group=='unmatched' then collapse(b,group) else stop(b,'gate') end
+          stop(b,'unmatched')
         else
           local ex,ey=ahead(n.x,n.y,out)
           local exit=key(ex,ey)
           local owner=grid.owners[exit]
           if owner==b or (not owner and open(n.entity,ex,ey)) then
-            admit(b,n.x,n.y,{plate=n,dir=out,incoming=d,group=group,exit=exit})
+            admit(b,n.x,n.y,{plate=n,dir=out,incoming=d,exit=exit})
             winner=b
           elseif not owner and obstruction(b,ex,ey)=='yield' then stop(b,'yield')
           else stop(b,'exit') end
@@ -305,7 +313,6 @@ local function arrive(b,x,y)
   if ticket and ticket.plate.entity.valid then
     local n=ticket.plate
     n.last=ticket.incoming
-    if ticket.group then n.turns[ticket.group]=ticket.dir end
   end
   b.leaving=nil
   local n=instruction(b,b.key)
@@ -444,6 +451,7 @@ end
 function traffic.free(b) return not b.grid.owners[key(b.x,b.y)] end
 
 function traffic.resume(b)
+  if b.wait=='unmatched' then display.alert(b,not live(b)) end
   if not live(b) then
     storage.couriers.active[b.id]=nil
     poll(b,false)

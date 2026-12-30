@@ -1,11 +1,12 @@
 -- Expand actual one-product recipes at normal quality. Share intermediate yields.
 local check=require('profile')
 local plates={brigade={410,0},['red-48']={552,0},['tg-flume-pump']={345,18},['tg-flume-advanced-pump']={375,44},
-  ['mag-4']={1567.4,959},['mag-8']={1998.2,1327},courier={36,0},['colony-1']={479.8,281.5},
-  ['colony-3']={597.8,330.5},pair={806.8,480},port={405,225},['robots-1']={520.8,263.5},
+  ['mag-4']={1567.4,959},['mag-8']={1998.2,1327},courier={36,0},['colony-1']={436.8,260.5},
+  ['colony-3']={554.8,309.5},['colony-defense']={826.8,489.5},handling={56,6},
+  pair={806.8,480},port={405,225},['robots-1']={520.8,263.5},
   ['robots-10']={843,458},['robots-44']={2035.2,1327}}
 local function bill(id,parts)
-  local raw={['iron-plate']=0,['copper-plate']=0,wood=0,water=0,coal=0,lubricant=0,['petroleum-gas']=0,stone=0}
+  local raw={['tg-biter-egg']=0,['iron-plate']=0,['copper-plate']=0,wood=0,water=0,coal=0,lubricant=0,['petroleum-gas']=0,stone=0}
   local function expand(name,n)
     if raw[name] then raw[name]=raw[name]+n;return end
     local r=assert(game.forces.player.recipes[name],name)
@@ -47,8 +48,13 @@ script.on_init(function()
   end
   bill('courier',{['tg-beetle']=1,['tg-beetle-arrow']=2,['tg-beetle-loader']=1,['tg-beetle-unloader']=1,['tg-beetle-burner']=1})
   for _,n in ipairs{1,3} do
-    bill('colony-'..n,{['tg-biter-nest']=1,['tg-biter-loader']=1,['tg-biter-unloader']=n,['tg-biter-trough']=1,['tg-biter-saddle']=1})
+    local colony=bill('colony-'..n,{['tg-biter-nest']=1,['tg-biter-provider']=1,['tg-biter-requester']=n,['tg-biter-saddle']=1})
+    assert(colony['tg-biter-egg']==2)
   end
+  local defense=bill('colony-defense',{['tg-biter-nest']=2,['tg-biter-provider']=1,['tg-biter-requester']=3,['tg-biter-saddle']=1})
+  assert(defense['tg-biter-egg']==4)
+  assert(bill('belt-defense',{['transport-belt']=82})['iron-plate']==123)
+  bill('handling',{inserter=4,['steel-chest']=1})
   bill('pair',{['tg-quantum-exchange-chamber']=2})
   bill('port',{roboport=1})
   for _,n in ipairs{1,10,44} do

@@ -54,9 +54,9 @@ local function setup(s)
   storage.a=crane(4,24,{f=-4.5,r=.5},{f=12,r=0,peer=true})
   storage.b=crane(16,24,{f=-12,r=0,peer=true},{f=4.5,r=.5})
   storage.b.drive.energy=10000
-  local n=scene.stamp({{'nest',-31.5,-17.5,{2}},{'trough',-28,-17,{1,3}},
-    {'loader',-24,-17,{2,4}},{'unloader',26,-17,{3},{item=scene.item(scene.ammo),target=6}}})
-  scene.stock(n[3],scene.ammo,6);scene.stock(n[2],scene.feed,4);scene.hatch(n[1],1)
+  local n=scene.stamp({{'nest',-31.5,-17.5},{'provider',-24,-17},
+    {'requester',26,-17,{requests={scene.request(scene.ammo,6)}}},{'nest',17.5,-21.5}})
+  scene.stock(n[2],scene.ammo,6);scene.stock(n[1],scene.feed,4);scene.hatch(n[1],1)
 end
 
 local function ledger(s)

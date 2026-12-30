@@ -27,10 +27,10 @@ local function setup(r)
     r.rack=remote.call('tg-postal-test','fit',r.car)
     r.direction=1
   elseif case.method=='biters' then
-    local n=colony.stamp{{'nest',.5,.5,{2},{target=1}},{'trough',4,1,{1,3}},
-      {'loader',10,1,{2,4},{wait=0}},{'unloader',16,1,{3},{item=colony.item(iron),target=20}}}
-    colony.hatch(n[1],1);colony.stock(n[2],colony.feed,60)
-    r.nest,r.src,r.dst=n[1],n[3],n[4]
+    local n=colony.stamp{{'nest',.5,.5},{'provider',10,1},
+      {'requester',16,1,{requests={colony.request(iron,20)}}}}
+    colony.hatch(n[1],1);colony.stock(n[1],colony.feed,4)
+    r.nest,r.src,r.dst=n[1],n[2],n[3]
   elseif case.method=='magnetic' then
     f.technologies['tg-magnetic-freight-rails'].researched=true
     put('electric-energy-interface',-5,6)
@@ -144,7 +144,9 @@ script.on_event(defines.events.on_tick,function(event)
     assert((r.received>0)==case.active,case.method..' '..r.received)
     -- A sleeping worker lives in the nest, not on the surface.
     if r.nest then
-      assert(r.nest.get_item_count()==0 and colony.bags('tg-biter-saddle')==0)
+      for _,name in ipairs{'tg-biter-saddle','tg-biter-worker'} do
+        assert(r.nest.get_item_count(name)+colony.bags(name)==1)
+      end
       assert(r.src.get_item_count(iron)+r.dst.get_item_count(iron)+colony.bags(iron)==(case.active and 20 or 0))
     end
     log('TG_BENCH_OK '..case.method..' received='..r.received)

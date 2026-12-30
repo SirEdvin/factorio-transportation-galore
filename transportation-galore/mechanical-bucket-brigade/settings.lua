@@ -1,3 +1,4 @@
+local selector=require('circuit-selector')
 local cfg = {capacity=75, roles={'take','put'}, opposite={take='put',put='take'},
   crane='tg-brigade-crane',ops={'<','≤','=','≠','≥','>'}}
 
@@ -57,10 +58,11 @@ end
 local function crane(tag,flip)
   local c={version=1,take={},put={},filters={}}
   if type(tag)~='table' or tag.version~=1 then return c end
-  for _,key in ipairs{'use_filters','deny','enabled','set_filters'} do
+  for _,key in ipairs{'use_filters','deny','enabled','set_filters','input_red','input_green'} do
     if tag[key]~=nil and type(tag[key])~='boolean' then return end
     c[key]=tag[key]==true
   end
+  c.input_red,c.input_green=tag.input_red,tag.input_green
   for _,key in ipairs(cfg.roles) do
     if type(tag[key] or {})~='table' then return end
     for _,v in ipairs(tag[key] or {}) do
@@ -103,7 +105,7 @@ local function connected(n)
   local red,green=cfg.networks(n)
   return red or green
 end
-local function read(n,s) return n.entity.get_signal(s,wire.circuit_red,wire.circuit_green) end
+local read=selector.read
 function cfg.permits(n)
   local g=n.cfg.condition
   return not n.cfg.enabled or not connected(n) or cfg.valid(g.signal) and (not g.right or cfg.valid(g.right))
