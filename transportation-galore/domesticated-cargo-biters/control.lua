@@ -1,6 +1,7 @@
 local net=require('domesticated-cargo-biters.network')
 local plans=require('domesticated-cargo-biters.plans')
 local workers=require('domesticated-cargo-biters.workers')
+local commands=require('on-command-completed')
 local cargo=require('domesticated-cargo-biters.custody')
 local ui=require('domesticated-cargo-biters.gui')
 local enabled=settings.startup['tg-enable-cargo-biters'].value
@@ -53,7 +54,7 @@ local function arrived(event)
   workers.arrived(event)
   listen()
 end
-local polling,orders,alerts
+local polling,alerts
 listen=function()
   local c=storage.colony
   if not c then return end
@@ -61,7 +62,7 @@ listen=function()
   local move=enabled and next(c.moving)~=nil
   local warn=next(c.alerts)~=nil
   if polling~=poll then polling=poll; script.on_nth_tick(6,poll and tick or nil) end
-  if orders~=move then orders=move; script.on_event(ev.on_ai_command_completed,move and arrived or nil) end
+  commands.listen('biters',move and arrived or nil)
   if alerts~=warn then alerts=warn; script.on_nth_tick(173,warn and maintain or nil) end
 end
 local function build(event)

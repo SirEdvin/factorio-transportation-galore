@@ -44,7 +44,7 @@ local function inspect(p)
     ask('recipe:tg-biter-discard-egg',p.force.recipes['tg-biter-discard-egg'].localised_name)
   end
   ask('recipe:tg-beetle-electric',p.force.recipes['tg-beetle-electric'].localised_name)
-  assert(#storage.nodes==(age and 20 or 18),serpent.line(storage.nodes))
+  assert(tech['tg-cargo-mimics'] and #storage.nodes==(age and 21 or 19),serpent.line(storage.nodes))
 end
 script.on_event(defines.events.on_string_translated,function(e)
   local q=storage.pending and storage.pending[e.id]

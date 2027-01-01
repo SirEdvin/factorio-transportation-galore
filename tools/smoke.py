@@ -33,6 +33,14 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
             raise ValueError('Route fixtures use the current ZIP in headless mode')
         warm_setup = ('railway-postal-service', 'postal-setup.lua')
     benchmark = fixture.name == 'transport-benchmark.lua'
+    mimic_bench = fixture.name == 'mimic-benchmark.lua'
+    mimic_factory = fixture.name == 'mimic-factory.lua'
+    fleets = fixture.name == 'mimic-fleets.lua'
+    mimic_resume = fixture.name == 'mimic-resume.lua'
+    mimic_windows = fixture.name == 'mimic-windows.lua'
+    mimic_driver = fleets or mimic_resume or mimic_windows or fixture.name in ('mimic-route.lua', 'mimic-logic.lua', 'mimic-wires.lua',
+                                              'mimic-path.lua', 'mimic-plans.lua', 'mimic-recovery.lua',
+                                              'mimic-rate.lua') or mimic_bench or mimic_factory
     transfer = fixture.name == 'flume-transfer.lua'
     released = legacy and legacy.is_file()
     if transfer and ((legacy and not released) or demo or direct_ticks):
@@ -55,6 +63,15 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
             'd38f669a7f42aba60f5d25afdb96b84626353e82571b2a687f9f35b279f8f144',  # Portal
             '6761e9fdb6cfb4c1036c01b990401c407c9a2ffb9886802567ff1cab9e7c41e6')
         shutil.copyfile(archive, mods / archive.name)
+    elif mimic_driver:
+        if (demo and not (mimic_windows or mimic_factory)) or (fleets or mimic_resume or mimic_bench or mimic_factory) and direct_ticks:
+            raise ValueError('Use headless snapshots for Mimic fleet, suspension and benchmark fixtures')
+        with ZipFile(archive) as package:
+            package.extractall(mods)
+        with (mods / archive.stem / 'control.lua').open('a') as controller:
+            controller.write('\n' + (ROOT / 'tests/mimic-driver.lua').read_text())
+            if mimic_windows:
+                controller.write('\n' + (ROOT / 'tests/mimic-window-driver.lua').read_text())
     elif warm_setup:
         # A playerless server cannot click. Instrument only the disposable warm copy.
         with ZipFile(archive) as package:
@@ -68,27 +85,34 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         with ZipFile(archive) as package:
             package.extractall(mods)
         with (mods / archive.stem / 'control.lua').open('a') as controller:
-            controller.write('''
-remote.add_interface('tg-plan-test',{export=function(plan,map)
-  local indices={}
-  for i,e in pairs(map) do indices[e.unit_number]=i end
-  for i,e in pairs(map) do
-    for _,method in ipairs(methods) do method.blueprint(e,plan,i,indices) end
-  end
-end})
-''')
+            controller.write("\nremote.add_interface('tg-plan-test',{export=write_blueprint})\n")
     else:
         shutil.copyfile(archive, mods / archive.name)
     shutil.copyfile(fixture, probe / 'control.lua')
+    if fixture.name == 'mimic-unlock.lua':
+        (probe / 'settings-final-fixes.lua').write_text('''
+for name,s in pairs(data.raw['bool-setting']) do
+  if name:match('^tg%-enable%-') and name~='tg-enable-cargo-mimics' then
+    s.hidden,s.forced_value=true,false
+  end
+end''')
+    mimic_custody = fixture.name == 'mimic-custody.lua'
+    if fixture.name == 'mimic-probe.lua' or mimic_custody:
+        shutil.copyfile(ROOT / 'tests/mimic-probe-data.lua', probe / 'data.lua')
+        shutil.copyfile(ROOT / 'tests/courier-scene.lua', probe / 'courier-scene.lua')
+    if mimic_custody:
+        (probe / 'settings.lua').write_text(
+            "data:extend{{type='bool-setting',name='tg-enable-mimic-probe',setting_type='startup',default_value=true}}")
     if suspension:
         shutil.copyfile(ROOT / 'tests/transport-routes.lua', probe / 'transport-routes.lua')
     automation = fixture.name == 'biter-legacy-automation.lua'
     if fixture.name.startswith('flume') or automation:
         shutil.copyfile(ROOT / 'tests/flume-scene.lua', probe / 'flume-scene.lua')
-    if routes or fixture.name.startswith('biter-') or fixture.name == 'courier-defense.lua':
+    if routes or fleets or mimic_resume or fixture.name.startswith('biter-') or fixture.name == 'courier-defense.lua':
         shutil.copyfile(ROOT / 'tests/biter-scene.lua', probe / 'biter-scene.lua')
     windows = fixture.name in ('transport-windows.lua', 'transport-shortcuts.lua')
-    if routes or benchmark or windows or fixture.name == 'transport-plans.lua' or fixture.name.startswith('courier-'):
+    references = fixture.name == 'mimic-references.lua'
+    if routes or benchmark or windows or references or mimic_driver or fixture.name == 'transport-plans.lua' or fixture.name.startswith('courier-'):
         shutil.copyfile(ROOT / 'tests/courier-scene.lua', probe / 'courier-scene.lua')
     if fixture.name == 'flume-cargo.lua':
         shutil.copyfile(ROOT / 'tests/flume-spoil.lua', probe / 'data.lua')
@@ -123,11 +147,11 @@ end})
     config.write_text(f'[path]\nread-data={engine}/data\nwrite-data={case}\n'
                       '[other]\ncheck-updates=false\nautosave-interval=0\n'
                       '[graphics]\ncache-sprite-atlas=false\n')
-    interactive = windows or fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua')
+    interactive = windows or references or mimic_windows or fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua', 'mimic-probe.lua')
     if interactive and demo:
         with config.open('a') as out:
             out.write('[interface]\n')
-            if fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua'):
+            if mimic_windows or fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua'):
                 out.write('hide-achievement-popups=true\nshow-tips-and-tricks-notifications=false\n')
             out.write('ui-scale-mode=manual-pixels\ncustom-ui-scale=' +
                       ('0.75' if os.getenv('TG_COMPACT') == '1' else '1') + '\n')
@@ -154,7 +178,7 @@ end})
                     proc.wait(timeout=20)
                 else:
                     long_walk = fixture.name in ('biter-range.lua', 'biter-return-feed.lua') and '--test-save' in args
-                    proc.wait(timeout=600 if long_walk else 300 if interactive and demo else 180)
+                    proc.wait(timeout=600 if long_walk or mimic_factory and demo else 300 if interactive and demo else 180)
             finally:
                 if proc.poll() is None:
                     proc.kill()
@@ -315,6 +339,20 @@ end})
                                       '--test-ticks', '12500'], 'TG_DRAINED')
         return
 
+    if mimic_bench:
+        for state in ('disabled', 'absent', 'manual', 'automatic', 'blocked', 'active', 'baseline'):
+            startup('cargo-mimics', state not in ('disabled', 'baseline'))
+            (probe / 'case.lua').write_text(f"return '{state}'")
+            scene = case / f'{state}.zip'
+            phase(state + '-map', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+            text = measure(state, scene)
+            counts = [line.split('TG_BENCH_OK ')[1] for line in text.splitlines() if 'TG_BENCH_OK ' in line]
+            assert len(set(counts)) == 1, counts
+            print(mode, counts[0], flush=True)
+            if state in ('active', 'blocked', 'manual'):
+                phase(state + '-remove', ['--test-save', scene, '--test-arg', 'remove', '--test-ticks', '9320'], 'TG_DRAINED')
+        return
+
     if benchmark:
         profile = probe / 'profile.lua'
         current = profile.read_text()
@@ -323,6 +361,7 @@ end})
         states = ['disabled', 'empty', 'idle', 'active', *('off-' + m for m in methods)]
         if not legacy:
             source = None
+            methods = (*methods, 'cargo-mimics')
             states = ['disabled', 'empty', 'idle', 'active']
         elif released:
             states = ['disabled', 'empty', 'idle', 'circulating', 'active', 'off-hydraulic-flumes', 'off-mechanical-bucket-brigade']
@@ -428,6 +467,19 @@ end})
             phase('spoil-only', ['--test-save', case / 'peaceful.zip', '--test-arg', 'spoil-only',
                                  '--test-ticks', '100'], 'TG_DELIVERED')
         return
+    if fleets:
+        for first in ('biters', 'mimics'):
+            (probe / 'case.lua').write_text(f"return '{first}'")
+            scene = case / f'{first}.zip'
+            phase(first + '-create', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+            snapshot(first + '-warm')
+            saved = cold.rename(case / f'{first}-both.zip')
+            with ZipFile(saved) as save:
+                assert save.testzip() is None
+            text = phase(first + '-cold', ['--test-save', saved, '--test-arg', mode,
+                                           '--test-ticks', '4500'], 'TG_DELIVERED ' + first)
+            assert text.count('TG_BOTH ') == text.count('TG_FIRST ' + first) == 1
+        return
     layout = []
     if fixture.name in ('biter-range.lua', 'biter-return-feed.lua'):
         # Avoid simulating expanding wild colonies along the entire measured corridor.
@@ -436,6 +488,21 @@ end})
             autoplace_controls={'enemy-base': dict(frequency=1, size=0)})))
         layout = ['--map-gen-settings', settings]
     phase('create', ['--create', scene, '--map-gen-seed', '1', *layout], 'TG_SCENE_READY')
+    if mimic_custody:
+        if demo or direct_ticks or legacy:
+            raise ValueError('Mimic custody requires headless snapshots with the current package')
+        for label in ('partial', 'walking', 'disabled'):
+            if label == 'disabled':
+                startup('mimic-probe', False)
+            snapshot(label)
+            with ZipFile(cold) as save:
+                assert save.testzip() is None
+            saved = cold.rename(cold.with_name(label + '.zip'))
+            scene = case / f'{label}-copy.zip'
+            shutil.copyfile(saved, scene)
+        startup('mimic-probe', True)
+        phase('resumed', ['--test-save', scene, '--test-arg', mode, '--test-ticks', '600'], 'TG_DELIVERED')
+        return
     if direct_ticks is not None:
         phase('cold', ['--test-save', scene, '--test-arg', mode, '--test-ticks', str(direct_ticks)], 'TG_DELIVERED')
         return
@@ -473,6 +540,28 @@ end})
             raise RuntimeError('No graphical frames')
         return
     warm = snapshot()
+    if mimic_resume:
+        def samples(text):
+            return [line.split('TG_TRACE ')[1] for line in text.splitlines() if 'TG_TRACE ' in line]
+
+        reference = samples(warm)
+        for label in ('waiting', 'blocked', 'recovery', 'partial', 'claimed'):
+            saved = cold.with_name(label + '.zip')
+            with ZipFile(saved) as save:
+                assert save.testzip() is None
+            replay = phase(label, ['--test-save', saved, '--test-arg', label, '--test-ticks', '4000'], 'TG_DELIVERED')
+            trace = samples(replay)
+            assert trace and trace == reference[-len(trace):], f'{mode} {label} diverged after reload'
+        scene = case / 'populated.zip'
+        shutil.copyfile(saved, scene)
+        cold.rename(case / 'continuous.zip')
+        startup('cargo-mimics', False)
+        snapshot('disabled')
+        with ZipFile(cold) as save:
+            assert save.testzip() is None
+        startup('cargo-mimics', True)
+        phase('resumed', ['--test-save', cold, '--test-arg', 'resumed', '--test-ticks', '2100'], 'TG_DELIVERED')
+        return
     if fixture.name == 'flumes.lua':
         for tick in (229, 259, 289):
             name = f'partial{tick}'
@@ -519,7 +608,8 @@ end})
     if fixture.name == 'quantum-planets.lua' and mode == 'space-age':
         phase('after', ['--test-save', cold.with_name('after.zip'), '--test-arg', mode,
                         '--test-ticks', '19500'], 'TG_DELIVERED')
-    ticks = {'quantum-planets.lua': '19500', 'courier-power.lua': '2600', 'courier-queue.lua': '2800', 'flumes.lua': '2500', 'flume-fleet.lua': '3900',
+    ticks = {'mimic-path.lua': '2500', 'mimic-plans.lua': '4000', 'mimic-factory.lua': '180000',
+             'quantum-planets.lua': '19500', 'courier-power.lua': '2600', 'courier-queue.lua': '2800', 'flumes.lua': '2500', 'flume-fleet.lua': '3900',
              'flume-wires.lua': '2900', 'biter-saddle.lua': '24500', 'biter-docking.lua': '3200',
              'biters.lua': '3500', 'biter-returns.lua': '4000', 'biter-groups.lua': '3800'}.get(fixture.name, '800')
     replay = phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')

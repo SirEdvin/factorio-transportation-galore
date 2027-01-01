@@ -1075,6 +1075,49 @@ stops exchanges, power draw and outputs. Remove cargo and mine existing chambers
 normally. After re-enabling, let each request go low before loading again.
 Restore the pre-upgrade save rather than uninstalling or downgrading in place.
 
+## Cargo Mimics (development build)
+
+This feature is in the development build, not the published 0.2.0 ZIP. [Watch the circuit workshop stop and restart (38 seconds)](docs/cargo-mimics.mp4).
+
+A Mimic carries its whole inventory through an aisle. Use a belt for a steady stream of plates; a Mimic is useful when several machines share an aisle and you want to redirect a batch without rebuilding it.
+
+Research **Cargo Mimics** after Steel processing, Advanced circuit and Circuit network (100 automation and logistic science packs each). Craft two **Mimic resting bays** (each costs four steel plates, ten electronic circuits and two advanced circuits) and one **Cargo Mimic** (five steel chests, 100 electronic circuits and 50 advanced circuits).
+
+Place the bays on the same surface with a walkable approach. Leave the right-hand terminal exposed for wires. Place the Mimic on a free bay, not on the ground. It starts in Manual. Load the chest directly or with an inserter. The red bar limits automatic insertion; it doesn't discard stacks behind it. The bay itself never stores cargo.
+
+**Controls:** Click a bay or its parked chest. Use the pencil beside the bay name, type the new name and press Enter. On a parked chest, the panel beside the inventory belongs to that visitor. **Send to…** filters destinations as you type. Click a name or press Enter to send it to the first result. **Cancel order** stops a pending Manual trip before departure. Click a walking Mimic within reach with an empty cursor to change its mode without opening the travelling inventory. Switching to Manual in transit stops it after this delivery.
+
+For an unwired gear line, name one bay **Plates** and another **Gears**. Point an inserter from an iron supply into Plates and one from Gears into a gear assembler. Take finished gears out with a third inserter. Start the Mimic at Plates and enter these instructions in order:
+
+1. Iron plate ≥ 20 → Gears
+2. Iron plate = 0 → Plates
+
+In Manual, choose **+ Add instruction**, select the destination, then click the empty slot beside **+ Signal** and choose iron plate. Confirm a count with Enter, then choose the comparison. Click the right operand again to use another signal instead. Escape cancels an unfinished selection. **First match** previews what would win in Manual. In Automatic, each completed edit takes effect immediately, even while the chest is open.
+
+**+ Station** adds a location test; click **At** to invert it. Click **AND** to switch to **OR**. AND binds first. The arrows beside a destination move the whole instruction. The arrows beside a condition move only that test, leaving AND and OR in place. To delete a rule, click its trash can and confirm **Remove**.
+
+Switch to **Automatic**. The first true instruction wins. If it names the current stop the Mimic stays. With neither condition true it also stays, so a partially unloaded chest doesn't turn around. The threshold is not a pickup limit: inserters can keep filling a waiting chest. In **Manual**, use **Send to** and select a name for one trip, without changing the instructions.
+
+For a circuit workshop, start at **Iron**. Load iron plates there and copper cable at **Cable**. At **Circuits**, use two filtered inserters to empty the chest into separate buffers feeding the same assembler. Limit the loading arms to one item per swing for these batch sizes:
+
+1. At Iron **AND** iron plate ≥ 100 → Cable
+2. At Cable **AND** copper cable ≥ 300 → Circuits
+3. Iron plate = 0 **AND** copper cable = 0 → Iron
+
+The last rule waits for both ingredients to leave, whichever unloads first. Rename the empty Circuits bay to pause the next delivery; restore the name to resume it. For steady production, [compare the measured belt and Mimic lines](docs/transport-balance.md#cargo-mimics-when-the-aisle-matters-more-than-throughput).
+
+Bays with the same name share traffic. The nearest available bay is booked before the chest moves. A busy first choice doesn't let a lower instruction win. If every bay is occupied, add a spare bay with the requested name to let one visitor leave. A missing name needs a matching bay; **No path** needs a clear approach. Opening a passage lets a stranded visitor retry automatically.
+
+For two consumers, name both bays **Gears**. Wire each to its own gear output chest. In **Circuit connection**, turn on **Read contents** at both bays and set **Enable if** to iron gear wheels < 50. On a narrow screen, open the circuit section below the parked visitor's instructions. The nearest open bay wins; if both have enough gears the loaded Mimic waits at Plates. Closing a gate doesn't recall an incoming trip. On a wired bay the program reads the circuit, even when silent. Without **Read contents**, the return rule would see zero iron before unloading. **Read stopped Mimic** sends its stable ID separately. Disconnect the last wire to restore local inventory comparisons and open admission.
+
+Blueprint a parked Mimic together with its bay. Construction robots place the bay first, then spend a separate Mimic item. A copy starts empty in Manual with its own instructions and ID. Walking visitors aren't copied. Copied names **share traffic** with the originals on the same surface and force; rename the copies and change their destinations before switching to Automatic if you want an independent line. Shift-right-click a parked visitor and Shift-left-click another to copy instructions without moving stock.
+
+To dismantle a route, switch to Manual and let the current leg finish. Cancel outstanding construction ghosts. Empty and mine the visitor before its bay. A full inventory can prevent mining; make room and try again. A bay with an incoming visitor is reserved, not free to remove.
+
+If the path is blocked, open the aisle to let the Mimic retry, or mine the stopped Mimic to cancel the trip. Mining returns the carrier and leaves its load in **Recovered Mimic cargo** at that spot. If a walker is destroyed, only the load survives. When the ground is too crowded, clear space for the drops or open the recovery chest yourself. Opening it stops automatic drops.
+
+Back up the save before changing startup settings. Turning off **Cargo Mimics** stops new production, dispatch and reporting, frees bookings and freezes walkers. Drain parked visitors normally, or mine stopped ones and collect their recovery chests. Re-enabling lets surviving trips find a free bay of the original name. Disabling is **not** uninstalling: before rollback, also remove the empty bays and equipment, clear ghosts and save separately. Restore the backup if you can't drain the factory safely.
+
 ## Local testing
 
 Run `python3 -B tools/build.py` and place the resulting versioned ZIP in a
@@ -1089,6 +1132,8 @@ a loopback-only server to save before contact, then opens the save in a new
 process, checks every bucket and releases the jam. No player saves are used.
 With a graphical installation under `base/`, add `--demo` to capture the
 same scene without the reload. Close the client after delivery.
+
+Run `python3 -B tools/smoke.py tests/mimic-factory.lua` to restart the three-stop workshop in transit and check both unloading orders. Add `--demo` for the base-client recording instead. Wait for `TG_DELIVERED` before closing. The raw autosave is a test scene, not a standalone player save. For the matched 90-tile comparison use `tests/mimic-rate.lua --direct-ticks 121000`; for update costs use `tests/mimic-benchmark.lua` without extra flags.
 
 For the [window checklist](docs/transport-controls.md), run `python3 -B
 tools/smoke.py tests/transport-windows.lua --demo` and repeat with
