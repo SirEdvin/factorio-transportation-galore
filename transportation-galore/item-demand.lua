@@ -21,7 +21,8 @@ return function(machine,input,stack,recipe,quality)
   end
   for i,ing in ipairs(recipe.ingredients) do
     if ing.type=='item' and ing.name==name and p.get_ingredient_quality(i,quality).name==grade then
-      return input.get_item_count{name=name,quality=grade}<crafts*ing.amount
+      local shortfall=crafts*ing.amount-input.get_item_count{name=name,quality=grade}
+      return shortfall>0,shortfall
     end
   end
   return false

@@ -5,6 +5,7 @@ local function tick(event)
   if handlers.postal then handlers.postal(event) end
   if handlers.quantum then handlers.quantum(event) end
   if handlers.magnetic then handlers.magnetic(event) end
+  if handlers.organism then handlers.organism(event) end
 end
 return function(key,fn)
   handlers[key]=fn

@@ -6,6 +6,7 @@ local methods = {
   require('hydraulic-flumes.control'),
   require('magnetic-freight-rails.control'),
   require('quantum-exchange.control'),
+  require('factory-organism.control'),
 }
 
 for _,method in ipairs(methods) do if method.register then method.register() end end

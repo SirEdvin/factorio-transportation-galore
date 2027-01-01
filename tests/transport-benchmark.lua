@@ -7,6 +7,7 @@ local old=script.active_mods['transportation-galore']=='0.1.1'
 local built=case=='idle' or case=='active' or case=='circulating'
 local active=case=='active'
 local names={'mechanical-bucket-brigade','railway-postal-service','clockwork-couriers','cargo-biters','hydraulic-flumes','magnetic-freight-rails','quantum-exchange-chambers'}
+if settings.startup['tg-enable-factory-organism'] then names[#names+1]='factory-organism' end
 courier.prepare(44,40)
 local function put(name,x,y,d,tag)
   local s=game.surfaces[1];local spec={name=name,force='player',position={x,y},direction=d or 0,raise_built=true,create_build_effect_smoke=false}

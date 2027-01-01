@@ -33,6 +33,15 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
             raise ValueError('Route fixtures use the current ZIP in headless mode')
         warm_setup = ('railway-postal-service', 'postal-setup.lua')
     benchmark = fixture.name == 'transport-benchmark.lua'
+    roots = fixture.name == 'organism-benchmark.lua'
+    if roots and (legacy or demo or direct_ticks):
+        raise ValueError('Organism benchmark requires the current ZIP in headless mode')
+    organism_scene = fixture.name in ('organism-dispatch.lua', 'organism-rate.lua', 'organism-loop.lua',
+                                      'organism-pulse.lua', 'organism-circuit.lua', 'organism-plan.lua',
+                                      'organism-undo.lua', 'organism-suspension.lua', 'organism-resume.lua',
+                                      'organism-growth.lua', 'organism-locality.lua')
+    plan_export = fixture.name in ('transport-plans.lua', 'organism-plan.lua') or (
+        fixture.name == 'quantum-copy.lua' and direct_ticks and mode == 'space-age')
     transfer = fixture.name == 'flume-transfer.lua'
     released = legacy and legacy.is_file()
     if transfer and ((legacy and not released) or demo or direct_ticks):
@@ -64,11 +73,15 @@ def run(root, engine, fixture, archive, mode, demo, direct_ticks=None, legacy=No
         source, end = controller.read_text().rsplit('\nreturn ', 1)
         setup = (ROOT / 'tests' / setup_file).read_text()
         controller.write_text(f'{source}\n{setup}\nreturn {end}')
-    elif fixture.name == 'transport-plans.lua' or (fixture.name == 'quantum-copy.lua' and direct_ticks and mode == 'space-age'):
+    elif organism_scene or fixture.name == 'organism-territory.lua' or plan_export:
+        # Inspect claims and run blueprint writers only in the disposable copy.
         with ZipFile(archive) as package:
             package.extractall(mods)
         with (mods / archive.stem / 'control.lua').open('a') as controller:
-            controller.write('''
+            if organism_scene or fixture.name == 'organism-territory.lua':
+                controller.write('\n' + (ROOT / 'tests/organism-inspect.lua').read_text())
+            if plan_export:
+                controller.write('''
 remote.add_interface('tg-plan-test',{export=function(plan,map)
   local indices={}
   for i,e in pairs(map) do indices[e.unit_number]=i end
@@ -88,7 +101,7 @@ end})
     if routes or fixture.name.startswith('biter-') or fixture.name == 'courier-defense.lua':
         shutil.copyfile(ROOT / 'tests/biter-scene.lua', probe / 'biter-scene.lua')
     windows = fixture.name in ('transport-windows.lua', 'transport-shortcuts.lua')
-    if routes or benchmark or windows or fixture.name == 'transport-plans.lua' or fixture.name.startswith('courier-'):
+    if routes or benchmark or windows or fixture.name in ('transport-plans.lua', 'organism-suspension.lua') or fixture.name.startswith('courier-'):
         shutil.copyfile(ROOT / 'tests/courier-scene.lua', probe / 'courier-scene.lua')
     if fixture.name == 'flume-cargo.lua':
         shutil.copyfile(ROOT / 'tests/flume-spoil.lua', probe / 'data.lua')
@@ -99,8 +112,12 @@ end})
     if fixture.name in ('brigade-direct.lua', 'brigade-sort.lua', 'brigade-recovery.lua',
                         'item-contacts.lua', 'flume-fleet.lua'):
         shutil.copyfile(ROOT / 'tests/brigade-fluid-data.lua', probe / 'data.lua')
-    if fixture.name in ('flume-pump.lua', 'brigade-fluid.lua'):
+    if fixture.name in ('flume-pump.lua', 'brigade-fluid.lua', 'organism-handoff.lua'):
         shutil.copyfile(fixture.with_name(fixture.stem + '-data.lua'), probe / 'data.lua')
+    if organism_scene or roots or fixture.name == 'organism-factory.lua':
+        shutil.copyfile(ROOT / 'tests/organism-scene.lua', probe / 'organism-scene.lua')
+    if fixture.name in ('organism-dispatch.lua', 'organism-rate.lua', 'organism-pulse.lua'):
+        shutil.copyfile(ROOT / 'tests/organism-handoff-data.lua', probe / 'data.lua')
     (probe / 'info.json').write_text(json.dumps(dict(name='tg-smoke', title='TG smoke',
         author='TG', version='0.0.1', factorio_version=INFO['factorio_version'],
         dependencies=[INFO['name']])))
@@ -123,11 +140,11 @@ end})
     config.write_text(f'[path]\nread-data={engine}/data\nwrite-data={case}\n'
                       '[other]\ncheck-updates=false\nautosave-interval=0\n'
                       '[graphics]\ncache-sprite-atlas=false\n')
-    interactive = windows or fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua')
+    interactive = windows or fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua', 'organism-wires.lua')
     if interactive and demo:
         with config.open('a') as out:
             out.write('[interface]\n')
-            if fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua'):
+            if fixture.name in ('quantum-panel.lua', 'magnetic-panel.lua', 'organism-wires.lua'):
                 out.write('hide-achievement-popups=true\nshow-tips-and-tricks-notifications=false\n')
             out.write('ui-scale-mode=manual-pixels\ncustom-ui-scale=' +
                       ('0.75' if os.getenv('TG_COMPACT') == '1' else '1') + '\n')
@@ -232,16 +249,73 @@ end})
             phase(method + '-restart', ['--test-save', saved, '--test-arg', 'resume', '--test-ticks', '1500'], 'TG_DELIVERED')
         return
 
-    def measure(label, save):
-        text = phase(label, ['--benchmark', save, '--benchmark-ticks', '9001',
-                            '--benchmark-runs', '3', '--benchmark-verbose', 'wholeUpdate'],
+    def measure(label, save, warmup=3000):
+        ticks = warmup + 6001
+        metrics = 'wholeUpdate,scriptUpdate,controlBehaviorUpdate' if roots else 'wholeUpdate'
+        text = phase(label, ['--benchmark', save, '--benchmark-ticks', str(ticks),
+                            '--benchmark-runs', '3', '--benchmark-verbose', metrics],
                      'TG_BENCH_OK', expected=3)
         samples = [line.split(',') for line in text.splitlines() if line.startswith('t') and line[1:2].isdigit()]
-        assert [row[0] for row in samples] == [f't{i}' for i in range(9001)] * 3
-        times = [sum(int(row[1]) for row in samples[i+3001:i+9001]) / 6000 / 1e6
-                 for i in range(0, len(samples), 9001)]
+        assert [row[0] for row in samples] == [f't{i}' for i in range(ticks)] * 3
+        runs = [[int(row[1]) for row in samples[i+warmup+1:i+ticks]] for i in range(0, len(samples), ticks)]
+        times = [sum(run) / 6000 / 1e6 for run in runs]
         print(mode, label, 'ms/tick', *times, flush=True)
+        if roots:
+            print(mode, label, 'peak ms', *(max(run) / 1e6 for run in runs), flush=True)
+            header = next(line.split(',') for line in text.splitlines() if line.startswith('tick,'))
+            assert header[1] == 'wholeUpdate'
+            for name in ('scriptUpdate', 'controlBehaviorUpdate'):
+                col = header.index(name)
+                total = sum(int(row[col]) for row in samples if int(row[0][1:]) > warmup)
+                print(mode, label, name, total / 18000 / 1e6, flush=True)
+            return sum(times) / len(times)
         return text
+
+    if roots:
+        def colony(state, interval, inspect=False):
+            (probe / 'case.lua').write_text(
+                f"return {{name='{state}', interval={interval}, inspect={str(inspect).lower()}}}")
+
+        def world(enabled, interval):
+            startup('factory-organism', enabled)
+            # Discard the previous launch's remembered interval in this
+            # disposable profile only. Defaults don't override saved values.
+            (mods / 'mod-settings.dat').unlink(missing_ok=True)
+            # Only the owning mod may write a live setting. Pin the default in
+            # the companion before map creation, leaving the player ZIP intact.
+            with (probe / 'settings-final-fixes.lua').open('a') as data:
+                data.write(f"\ndata.raw['int-setting']['tg-organism-interval'].default_value={interval}\n")
+            return case / f"{'enabled' if enabled else 'disabled'}-{interval}.zip"
+
+        # One save per startup configuration. Allow all reinforcement to finish
+        # before timing; the separate untimed replay checks the actual queue.
+        means = {1: {}, 5: {}}
+        for interval, group in means.items():
+            for enabled in (False, True):
+                scene = world(enabled, interval)
+                colony('idle' if enabled else 'disabled', interval)
+                phase(scene.stem + '-map', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+                for state in (('settled', 'idle', 'blocked', 'active') if enabled else ('disabled',)):
+                    colony(state, interval)
+                    group[state] = measure(f'{state}-{interval}', scene, warmup=6000)
+        (mods / archive.name).rename(case / archive.name)
+        with ZipFile(archive) as package:
+            package.extractall(mods)
+        with (mods / archive.stem / 'control.lua').open('a') as controller:
+            for name in ('organism-inspect.lua', 'organism-drain.lua'):
+                controller.write('\n' + (ROOT / 'tests' / name).read_text())
+        failures = []
+        for interval, group in means.items():
+            scene = world(True, interval)
+            for state in ('idle', 'active'):
+                colony(state, interval, True)
+                phase(f'{state}-{interval}-drain', ['--test-save', scene, '--test-ticks', '7300'], 'TG_DRAINED')
+            delta = group['idle'] - group['disabled']
+            print(mode, interval, 'settled core overhead ms/tick', group['settled'] - group['disabled'], flush=True)
+            print(mode, interval, 'idle (no core) overhead ms/tick', delta, flush=True)
+            if delta > .01:
+                failures.append((mode, interval, delta, group))
+        return failures
 
     if suspension:
         switches = {'postal': 'railway-postal-service', 'biters': 'cargo-biters',
@@ -329,7 +403,9 @@ end})
         for state in states:
             (probe / 'settings-final-fixes.lua').write_text('\n'.join(
                 f"do local s=data.raw['bool-setting']['tg-enable-{m}'];s.hidden=true;"
-                f"s.forced_value={str(state not in ('disabled', 'off-' + m)).lower()} end" for m in methods))
+                f"s.forced_value={str(state not in ('disabled', 'off-' + m)).lower()} end" for m in methods) +
+                "\nlocal core=data.raw['bool-setting']['tg-enable-factory-organism'];"
+                f"if core then core.hidden=true;core.forced_value={str(state != 'disabled').lower()} end")
             for package in ((source, archive) if legacy else (archive,)):
                 (probe / 'case.lua').write_text(
                     f"return {{name='{state}', direct={str(bool(released or not legacy)).lower()}, matched={str(bool(legacy)).lower()}, legacy={str(package == source).lower()}}}")
@@ -435,11 +511,25 @@ end})
         settings.write_text(json.dumps(dict(width=2688, height=160,
             autoplace_controls={'enemy-base': dict(frequency=1, size=0)})))
         layout = ['--map-gen-settings', settings]
+    if fixture.name in ('organism-unlock.lua', 'organism-suspension.lua'):
+        for label, enabled in [('disabled', False), ('enabled', True), ('suspended', False), ('restored', True)]:
+            startup('factory-organism', enabled)
+            if label in ('disabled', 'enabled'):
+                phase(label + '-map', ['--create', scene, '--map-gen-seed', '1'], 'TG_SCENE_READY')
+            else:
+                scene = cold.rename(case / (label + '.zip'))
+            if label in ('enabled', 'suspended'):
+                snapshot(label)
+            else:
+                phase(label, ['--test-save', scene, '--test-arg', label, '--test-ticks', '1500'], 'TG_DELIVERED')
+        return
     phase('create', ['--create', scene, '--map-gen-seed', '1', *layout], 'TG_SCENE_READY')
     if direct_ticks is not None:
         phase('cold', ['--test-save', scene, '--test-arg', mode, '--test-ticks', str(direct_ticks)], 'TG_DELIVERED')
         return
     if demo:
+        if fixture.name == 'organism-undo.lua':
+            print('Press Ctrl+Z once at TG_UNDO_READY after the construction robot mines the core.', flush=True)
         if changeover:
             print('Open the mixed pump, cancel then confirm the flush, select lubricant and close after autosave.')
             args = ['--disable-audio', '--window-size', '1280x720']
@@ -494,6 +584,7 @@ end})
             phase(name, ['--test-save', cold, '--test-arg', name, '--test-ticks', '120'], 'TG_DELIVERED')
         return
     checkpoints = {ROOT / 'tests/courier-jump.lua': (('flight',), '400'),
+                   ROOT / 'tests/organism-resume.lua': (('before', 'after'), '180'),
                    ROOT / 'tests/brigade-direct.lua': (('before', 'after'), '720'),
                    ROOT / 'tests/magnetic.lua': (('send', 'coast', 'catch'), '800'),
                    ROOT / 'tests/flume-corners.lua': (('enter', 'leave', 'queue'), '1150')}.get(fixture.resolve())
@@ -521,7 +612,8 @@ end})
                         '--test-ticks', '19500'], 'TG_DELIVERED')
     ticks = {'quantum-planets.lua': '19500', 'courier-power.lua': '2600', 'courier-queue.lua': '2800', 'flumes.lua': '2500', 'flume-fleet.lua': '3900',
              'flume-wires.lua': '2900', 'biter-saddle.lua': '24500', 'biter-docking.lua': '3200',
-             'biters.lua': '3500', 'biter-returns.lua': '4000', 'biter-groups.lua': '3800'}.get(fixture.name, '800')
+             'biters.lua': '3500', 'biter-returns.lua': '4000', 'biter-groups.lua': '3800',
+             'organism-factory.lua': '19000'}.get(fixture.name, '800')
     replay = phase('cold', ['--test-save', cold, '--test-arg', mode, '--test-ticks', ticks], 'TG_DELIVERED')
     if fixture.name == 'quantum-planets.lua' and mode == 'space-age':
         scene = case / 'cooling.zip'
@@ -557,9 +649,14 @@ def main():
     archive = build(root)
     demo = args.demo or args.demo_space_age
     profiles = ['space-age' if args.demo_space_age else 'base'] if demo else ['base', 'space-age']
+    failures = []
     for mode in profiles:
         engine = args.engines.resolve() / (mode if demo else 'headless')
-        run(root, engine, args.fixture, archive, mode, demo, args.direct_ticks, args.legacy)
+        result = run(root, engine, args.fixture, archive, mode, demo, args.direct_ticks, args.legacy)
+        if args.fixture.name == 'organism-benchmark.lua':
+            failures.extend(result)
+    if failures:
+        raise AssertionError(('idle (no core) overhead exceeds 0.01 ms/tick', failures))
 
 
 if __name__ == '__main__':

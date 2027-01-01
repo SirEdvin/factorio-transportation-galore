@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Let players cultivate a living supply network through existing storage and production buildings. The factory's own productive work pays for further expansion and ingredient delivery.
+Let players cultivate a living supply network through existing storage and production buildings. Moving finished products directly into other machines pays for expansion and further deliveries.
 
 ## ADDED Requirements
 
@@ -12,7 +12,7 @@ The method SHALL be enabled by default and independently switchable at startup i
 #### Scenario: Establish without a grid
 - **WHEN** a player crafts and places an unwired core near an ordinary plate chest and a gear assembler with its recipe selected but no electricity
 - **THEN** the core can grow and supply requested ingredients from its initial balances without a new port, route, request, wire or power connection
-- **AND** the stationary assembler provides no income until it works
+- **AND** delivering plates from storage costs points and earns none, even if the assembler later crafts gears
 
 #### Scenario: Disable before starting a game
 - **WHEN** the method alone is disabled on a fresh game in either edition
@@ -32,7 +32,7 @@ An organism SHALL grow continuously toward one new building at a time, starting 
 - **AND** the player can see the shortage and sacrifice the core to start elsewhere
 
 #### Scenario: Resume a paid tip
-- **WHEN** growth runs out of points with a working member, or growth is paused mid-span and later permitted
+- **WHEN** a stalled core earns growth through a direct machine handoff, or growth is paused mid-span and later permitted
 - **THEN** earned points and permission allow the same valid tip to continue from paid progress without another charge for that progress
 - **AND** if either endpoint has disappeared or been claimed elsewhere, no stale tip completes and a fresh choice does not inherit spent points
 
@@ -51,34 +51,51 @@ Each eligible building SHALL belong to at most one core of its own force and sur
 
 #### Scenario: Change identity or authority
 - **WHEN** a member moves out of range, changes force, is replaced, or its surface is cleared
-- **THEN** old rights and production history cannot transfer to a replacement or be used across forces or surfaces
+- **THEN** old service rights cannot transfer to a replacement or be used across forces or surfaces
 
-### Requirement: Income from connected production
-Each connected machine SHALL earn one growth point per second of actual work while the core is enabled. Every completed recipe SHALL earn 110% of its full ingredient transfer cost, including externally supplied inputs. The core SHALL cap growth at 200 points and transfers at 10,000 points, discarding excess. It SHALL retain fractional earnings and partial working seconds without paying twice for productivity outputs.
+### Requirement: Income from direct machine handoffs
+Only accepted direct deliveries from machine outputs to another member’s current recipe SHALL earn points. Exclude quantities marked `ignored_by_stats` at either end. Pay 4.4 transfer points gross and one growth point per eligible item or 100 eligible fluid units. Charge all traffic, require reserves for any net cost and credit no storage delivery. Settle once, retain fractions, cap growth at 200 and transfers at 10,000 and discard excess.
 
-#### Scenario: Feed the entire factory conventionally
-- **WHEN** a connected chemical plant completes a battery using one iron plate, one copper plate and 20 sulfuric acid from belts and a pipe
-- **THEN** the core spends nothing and earns 2.42 transfer points below the cap, even from zero, allowing affordable transfers to resume
-- **AND** supplying the same craft entirely through the organism costs 2.2 points and earns the same 2.42, a net gain of 0.22 before capping
+#### Scenario: Sustain a science cell
+- **WHEN** the organism delivers two iron plates and one copper plate from chests and one gear directly from the gear assembler to the science assembler
+- **THEN** the four items spend four points of bandwidth and four transfer points, and only the gear earns 4.4 transfer points and one growth point, netting 0.4 transfer points below the cap
+- **AND** extracting science by inserter, crafting extra gears or moving stock outside the organism earns nothing
 
-#### Scenario: Distinguish work, completion and output quantity
-- **WHEN** a machine works for part of a second, stalls during a power failure, resumes, completes several crafts and produces bonus items
-- **THEN** only actual working time accumulates toward growth, each finished recipe pays once, and neither idle time, bonus items, output removal nor an aborted craft earns a completion payment
+#### Scenario: Restart from empty reserves
+- **WHEN** a core has no transfer points but a connected machine has fully eligible finished output another machine needs
+- **THEN** the organism can transfer that output within its available rate, even if produced from external inputs, and spend the settled income on later storage deliveries
+- **AND** without such a handoff, storage service stays starved and merely operating the machines restores neither balance
 
-#### Scenario: Change recipe or reach a cap
-- **WHEN** production changes recipe between deliveries, a new machine joins with an existing production history, or a full balance later falls below its cap
-- **THEN** each eligible completion uses the recipe actually finished, previous production is not imported and discarded income never reappears
+#### Scenario: Circulate one water barrel
+- **WHEN** the organism returns a barrel, 50 water and the refilled barrel between the vanilla emptying and filling machines
+- **THEN** the round trip spends 2.5 bandwidth and transfer points and earns neither kind of point
+- **AND** at zero reserve the machines retain their outputs until the organism can afford a delivery
+
+#### Scenario: Deliver a partly excluded product
+- **WHEN** a product counts three quarters of its quantity and the receiver counts half
+- **THEN** only half the accepted quantity earns income, whether delivered together or in parts, and the full accepted quantity consumes bandwidth and transfer points
+- **AND** a fully ignored product or ingredient earns nothing without suppressing a different product of the same recipe
+
+#### Scenario: Deliver a partial fluid quantity
+- **WHEN** a plant accepts only 20 of 50 fluid units offered directly from another plant
+- **THEN** the organism spends 0.2 rate and transfer points and earns 0.88 transfer and 0.2 growth points; the returned 30 earn and cost nothing
+- **AND** the same accepted 20 from a tank cost 0.2 and earn nothing
+
+#### Scenario: Count goods only when accepted
+- **WHEN** a machine has existing or bonus output, changes recipe, or its output is moved to storage before dispatch
+- **THEN** only the eligible share actually delivered from a live machine output earns points, regardless of when or how it was made; neither crafting, a later storage withdrawal nor a refusal earns a reward
+- **AND** a partial delivery settles once, and spending after a cap or reloading never recovers discarded overflow
 
 ### Requirement: Shared throughput and delivery interval
 Every member SHALL share its core's researched transfer rate. One accepted item costs 1 transfer point and 100 accepted fluid units cost 1 transfer point, proportionally for smaller amounts. The global runtime interval SHALL default to one simulation second and permit longer intervals but never more frequent delivery. Apply the rate over elapsed enabled time once per pass without an additional batch ceiling or banking unused rate between passes.
 
 #### Scenario: Change batching but not bandwidth
 - **WHEN** fully stocked consumers with sufficient demand and capacity run at a constant researched rate and the interval changes from one to five seconds
-- **THEN** a full five-second pass can spend five seconds of rate across all consumers combined, limited by available points, not five independent allowances per machine
-- **AND** no settings edit causes a duplicate pass, deliveries less than one second apart, a change to growth or earnings, or a burst funded by prior idle passes
+- **THEN** a full five-second pass can spend five seconds of rate across all consumers combined, limited by available points for storage withdrawals, not five independent allowances per machine
+- **AND** no settings edit causes a duplicate pass, deliveries less than one second apart, a change to unit rewards or tip speed, or a burst funded by prior idle passes
 
 #### Scenario: Share payment across cargo types
-- **WHEN** the remaining allowance or balance will cover only one item and 20 fluid units
+- **WHEN** the remaining rate allowance or storage budget will cover only one item and 20 fluid units from storage
 - **THEN** accepting both spends exactly 1.2 points, never overdraws either limit and refuses further unaffordable cargo without rounding a small pour to zero cost
 
 ### Requirement: Live direct ingredient service
@@ -104,7 +121,7 @@ The organism SHALL supply only current recipe inputs from public chest stock, st
 - **THEN** the organism does not top up unnecessary or stale ingredients; newly eligible demand resumes even when total stock counts have not changed
 
 ### Requirement: Fair turns with output preference
-The organism SHALL rotate among eligible consumers, remembering the next turn across passes. Each turn SHALL offer at most one craft's quantity of each needed ingredient across all sources, never exceeding current shortfall. Compatible machine outputs SHALL take precedence over storage, rotating among equivalent sources. Skip blocked choices, allow partial sets, and repeat rounds while useful work and both budgets remain.
+The organism SHALL rotate among eligible consumers, remembering the next turn across passes. Each turn SHALL offer at most one craft's quantity of each needed ingredient across all sources, never exceeding current shortfall. Compatible machine outputs SHALL take precedence over storage, rotating among equivalent sources. Skip blocked choices, allow partial sets, and repeat rounds while useful work and available rate remain.
 
 #### Scenario: Compete for scarce ingredients
 - **WHEN** supply runs out during a round and the next consumer lacks a different ingredient needed to finish its craft
@@ -137,62 +154,79 @@ A delivery SHALL recheck live identity, membership, permissions, recipe, source 
 - **THEN** only compatible volume enters the correct input with native thermal mixing and the balance stays at the output at its original temperature
 - **AND** a wrong temperature, incompatible filter or identical physical fluid system causes no transfer or charge; restoring compatibility allows automatic retry
 
-### Requirement: Two manual controls
-The core window SHALL default Enable core and Allow growth to on. Pausing growth alone SHALL stop new and ongoing expansion and visual reinforcement but preserve service and income. Disabling the core SHALL stop growth, transfers and income while retaining valid territory, both balances, unfinished progress and turns. No exclusions, per-building protection, ingredient filters, routing instructions or priority controls SHALL be offered.
+### Requirement: Automatic operation and circuit-only stops
+The core SHALL run and grow automatically without wires. Only circuits SHALL let players pause it. A growth pause SHALL stop expansion and reinforcement but preserve deliveries and income. A core stop SHALL halt growth, transfers and income while retaining territory, balances, progress and turns. The window SHALL offer no exclusions, per-building protection, ingredient filters, routing instructions or priorities.
 
 #### Scenario: Contain expansion without protecting stock
-- **WHEN** the player turns off Allow growth with a partially grown tip and a claimed chest
-- **THEN** the tip freezes, the chest remains a usable source, production still earns both kinds of points and a new neighboring building cannot join
+- **WHEN** the Grow if condition fails with a partially grown tip and a claimed chest
+- **THEN** the tip freezes, the chest remains a usable source, eligible direct machine deliveries still earn both kinds of points and a new neighboring building cannot join
 
 #### Scenario: Put the organism to sleep
-- **WHEN** Enable core is cleared while conventional production continues and later restored
-- **THEN** existing valid members remain exclusive, no sleep-time income or throughput is granted and the saved growth choice still applies
+- **WHEN** the Enable if condition fails while conventional production continues and later passes
+- **THEN** existing valid members remain exclusive, no sleep-time income or throughput is granted and growth follows the current circuit signal
 - **AND** ordinary building inventories and machines remain independently usable
 
 #### Scenario: Read and operate the core
 - **WHEN** a player opens an unwired core and then a wired one at normal or compact scale
-- **THEN** settings, balances, membership counts, current growth and reasons for stopping are distinguishable; placement warns about automatic claims and mining loss
+- **THEN** neither core has manual switches; only the wired core shows circuit settings. Both show balances, membership counts, current growth and reasons for stopping; placement warns about automatic claims and mining loss
 - **AND** completed edits apply immediately, Escape cancels only an unfinished picker and stale or unauthorized edits cannot change the core
 
 ### Requirement: Optional circuit restrictions and readouts
-Only a real external wire SHALL expose or activate optional circuit controls. Independent enable and growth conditions SHALL restrict but never override manual permission. The core SHALL offer distinct readings for growth points, transfer points, connected machines, connected storage buildings and currently working machines. Loss of the final wire SHALL restore manual control without losing saved circuit choices.
+Only a real external wire SHALL expose or activate optional circuit controls. Both conditions SHALL be opt-in. Growth SHALL require an active core. The core SHALL offer distinct readings for growth points, transfer points, connected machines, connected storage buildings and distinct machines served last pass. Loss of the final wire SHALL restore automatic operation without losing saved circuit choices.
 
 #### Scenario: Restrict the active core
-- **WHEN** the enable condition passes but growth fails, then enable fails, then both pass with manual growth off
-- **THEN** the organism first transfers without growing, then sleeps, then transfers without growing; a true condition never overrides a manual stop
+- **WHEN** the enable condition passes but growth fails, then enable fails, then both pass
+- **THEN** the organism first transfers without growing, then sleeps, then resumes both transfers and growth
 
 #### Scenario: Silence and disconnect
 - **WHEN** an input signal disappears on an attached network and then the last wire is removed and reattached
-- **THEN** the wired condition sees zero for the missing signal, the disconnected core immediately follows manual settings and reconnection evaluates current signals rather than cached values
+- **THEN** the wired condition sees zero for the missing signal, the disconnected core immediately resumes automatic delivery and growth and reconnection evaluates current signals rather than cached values
 
 #### Scenario: Observe a mixed territory
-- **WHEN** reporting is enabled with a chest, tank, one working machine and one idle machine connected
-- **THEN** the selected network reports two storage buildings, two machines, one working machine and the two whole-point balances without losing internal fractions or counting ports as buildings
+- **WHEN** a chest, tank and two machines are connected and one machine receives several deliveries in a pass
+- **THEN** the selected network reports two storage buildings, two machines, one served receiver and both whole-point balances without losing internal fractions or counting ports as buildings
+- **AND** refused attempts and source-only machines do not count; the served count starts at zero, survives reload and returns to zero after an empty pass or suspension
 
 ### Requirement: Independent force upgrades
-Separate Accelerated metabolism and Accelerated growth research branches SHALL raise shared points per second and tip speed respectively. Neither SHALL alter the reach, number of active tips, costs, caps or production reward formula. Research and its effects SHALL be discoverable in English with distinct hardware imagery.
+Separate Accelerated metabolism and Accelerated growth research branches SHALL raise shared points per second and tip speed respectively. Neither SHALL alter the reach, number of active tips, costs, caps or delivery reward formula. Research and its effects SHALL be discoverable in English with distinct hardware imagery.
 
 #### Scenario: Upgrade during service
 - **WHEN** one force researches each branch during an unfinished span and ongoing transfers
 - **THEN** only its corresponding future rate changes, paid progress and service turns survive, no prior time is repriced and another force remains at its own levels
 
 ### Requirement: Living surface artwork
-The core SHALL look like an organ in worn industrial restraints. Curved ground tendrils SHALL pass beneath existing infrastructure without collision or obstacle routing, visibly grip buildings and distinguish growth, item contractions, liquid pulses, dormancy and severance. Redundant tendrils SHALL grow when no expansion is available and be purely visual, with no cost, bonus or dependency for service.
+The core SHALL look like an organ in worn industrial restraints. Curved ground tendrils SHALL vary in shape, visibly grip buildings with branching contact marks and pass beneath infrastructure without collision or obstacle routing. Redundant tendrils SHALL grow when no expansion is available and be purely visual, with no cost, bonus or dependency for service.
+
+#### Scenario: Grow in place
+- **WHEN** a paid connection or a thin reinforcing vein develops
+- **THEN** fine fibres appear progressively in their final positions, branch and thicken without sliding or stretching across the ground
+- **AND** growth advances at one tile per second before research, two after Accelerated growth 1 and four after level 2, without changing reach or point cost
 
 #### Scenario: Watch the factory without overlays
 - **WHEN** the player watches an idle and working installation among belts, pipes, machines and characters at normal zoom with Alt off
-- **THEN** growth and accepted item and fluid deliveries are legible, stopped tissue quiets and severed tissue retracts without concealing machine identity or blocking walking or building
+- **THEN** neighboring connections use several distinct silhouettes and fine rootlets around foundations, with stable shapes through reload and activity changes
+- **AND** growth and severance remain distinct without concealing machine identity or blocking walking or building
 - **AND** placement and selection show reach or membership without permanent arrows, text, IDs or glyphs in the world
+
+#### Scenario: Read activity without tracking shipments
+- **WHEN** some branches serve items or fluids while others are idle
+- **THEN** working tendrils pulse in place at a steady rate regardless of delivery frequency, quantity or cargo, and idle tendrils remain still
+- **AND** no cargo icons, traveling waves, directional highlights or other shipment indicators appear
+
+#### Scenario: Distinguish starvation from idleness
+- **WHEN** depleted reserves prevent service that would otherwise succeed
+- **THEN** affected tendrils stop pulsing and slowly turn from red to rotten black without losing opacity, changing shape or releasing their buildings
+- **AND** renewed service restores the red color and pulse; full inputs and lack of demand alone leave idle tissue red and still
 
 #### Scenario: Return from visual reinforcement to expansion
 - **WHEN** a new reachable target appears while a redundant connection is developing
 - **THEN** real expansion takes precedence and service is identical before, during and after the cosmetic link, including if its drawing is interrupted
 
 ### Requirement: Destructive removal and fresh construction
-Mining a core SHALL kill the organism, release all claims and return only partial inorganic salvage, never a reusable core, organic ingredients or stored points. Destruction SHALL likewise end ownership. Blueprints and settings copies SHALL preserve manual and circuit configuration and applicable wires, never living state. New construction SHALL require a fresh core.
+Mining a core SHALL kill the organism, release all claims and return only partial inorganic salvage, never a reusable core, organic ingredients or stored points. Destruction SHALL likewise end ownership. Blueprints and settings copies SHALL preserve circuit configuration and applicable wires, never living state. New construction SHALL require a fresh core.
 
 #### Scenario: Remove with a player or robot
-- **WHEN** a core is marked, unmarked and then mined during growth or a transfer animation by a player or construction robot
+- **WHEN** a core is marked, unmarked and then mined during growth or a working pulse by a player or construction robot
 - **THEN** marking suspends service, cancellation permits safe resumption and mining releases all buildings with their real contents intact and salvage paid exactly once
 - **AND** neither destruction nor undo allows a free restart or recovery of an old balance
 
@@ -204,7 +238,7 @@ Mining a core SHALL kill the organism, release all claims and return only partia
 Cold reload SHALL preserve ownership, paid growth, partial earnings, turns and delivery timing without replay. Disabling the method on a populated save SHALL suspend its simulation and circuit effects without confiscating building contents or disrupting other methods. Re-enabling SHALL reconcile surviving territory without credit for disabled time.
 
 #### Scenario: Restart during a busy cycle
-- **WHEN** the game is saved and reopened during growth, after a partial handoff, near a recipe completion or while blocked
+- **WHEN** the game is saved and reopened during growth, after a partial handoff, either side of a dispatch or while blocked
 - **THEN** the next turn, growth debit, accepted amounts and income match uninterrupted play with the same inputs, including after a multiplayer join
 
 #### Scenario: Disable on a populated save
@@ -212,12 +246,14 @@ Cold reload SHALL preserve ownership, paid growth, partial earnings, turns and d
 - **THEN** no organism transfer or payment occurs while disabled, normal logistics still work and only the surviving connected component can resume without retroactive payments or stale claims
 
 ### Requirement: Local simulation cost
-The enabled method SHALL have negligible update-time impact when unbuilt or settled idle against a matched disabled baseline. Active work SHALL follow affected territories, productive machines and due transfers, not repeated world scans. No unrelated idle population SHALL require a cargo visit for another core's delivery.
+The enabled method SHALL run no recurring simulation without cores. Active work SHALL follow affected territories and due deliveries, without repeated world scans or polling machine production for income or signals. No unrelated idle population SHALL require a cargo visit for another core’s delivery.
 
-#### Scenario: Compare idle and unbuilt factories
-- **WHEN** the same factory runs disabled, enabled without cores, with settled idle cores and with blocked endpoints
-- **THEN** no recurring organism simulation runs without cores, idle update time remains within baseline variation and relevant local changes still wake blocked service
+#### Scenario: Compare idle and placed factories
+- **WHEN** the same 32-machine factory runs disabled, enabled without cores (idle), with a settled core without stock and with blocked endpoints
+- **THEN** no recurring organism simulation runs without cores and relevant local changes still wake blocked service
+- **AND** with the method enabled but no core placed, mean whole-update time increases by at most 0.01 ms/tick over the matched disabled factory in each edition at both tested delivery intervals
+- **AND** report the cost of a placed but inactive core separately from the no-core limit
 
 #### Scenario: Operate a small mixed installation
 - **WHEN** an item and fluid chain runs alongside sleeping territories and the global interval increases
-- **THEN** dispatch becomes less frequent without waking unrelated networks or losing production credit, and measured useful deliveries respect the shared rate and live demand
+- **THEN** dispatch becomes less frequent without waking unrelated networks or losing credit for eligible accepted output, and measured useful deliveries respect the shared rate and live demand

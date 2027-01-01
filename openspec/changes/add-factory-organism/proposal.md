@@ -7,11 +7,11 @@ A crowded mall often has enough materials and machines but no convenient route f
 ## What Changes
 
 - Add one craftable Factory organism core made with raw fish, wood and industrial parts. It needs no electricity. One visible tendril at a time grows to nearby storage first, then machines. Each new member extends the reach of this organism and excludes rivals.
-- Supply current recipe inputs directly from machine outputs, chests and tanks. Share throughput across the whole organism. All connected production sustains it, even a line fed entirely by belts or pipes.
-- Offer **Enable core** and **Allow growth**, optional circuit restrictions and five readings. No per-building exceptions: pausing growth contains the territory but does not protect already claimed stock. Mining sacrifices the core and its reserves for partial inorganic salvage.
+- Supply current recipe inputs from public storage and finished machine outputs. All deliveries share one rate and cost points. Only products the organism moves directly between machines earn transfer and growth points, in proportion to what the receiver accepts and both recipes count in production statistics. Storage service and barrel loops spend reserves without replenishing them.
+- Run and grow automatically. Only wired **Enable if** and **Grow if** conditions may restrict operation. Show five readings even without wires. No per-building exceptions: pausing growth contains the territory but does not protect already claimed stock. Mining sacrifices the core and its reserves for partial inorganic salvage.
 - Add separate metabolism and growth research, a global delivery interval for simulation cost, independent startup availability, original industrial-parasite artwork and English controls and research.
 
-**First installation.** Place a core near an iron chest and powered gear assembler. Select gears and extract them with an ordinary inserter. No wires, requests or route selection. Add a copper chest and an automation science assembler: the organism can now take gears directly from the first assembler and copper from storage. Move the output inserter to the science machine if all gears should go to science. The player still chooses recipes and where to take final products.
+**First installation.** Place a core near iron and copper chests and two powered assemblers. Select gears and automation science. Let the organism move the gears directly between machines and use an ordinary inserter to extract science. No wires, requests or route selection. Taking all the gears by inserter instead cuts off the income even if the machines keep working.
 
 **Why not belts?** At automation and logistic science, a short belt plus inserters and direct insertion between neighbors starts immediately and isolates the plate supply. It wins on an orderly dedicated line. The core earns its space when machines share ingredients across crowded aisles or change recipes frequently. Adding another consumer then needs no new lane, but it competes for the same capacity. A warehouse can exhaust the initial growth reserve before the first machine joins. This is a placement risk, not a condition the game corrects for the player.
 
@@ -19,7 +19,7 @@ A crowded mall often has enough materials and machines but no convenient route f
 
 ### New Capabilities
 
-- `factory-organism`: Exclusive living territories, production-funded growth and direct item and fluid distribution, controls, presentation and recovery.
+- `factory-organism`: Exclusive living territories, growth funded by direct machine handoffs, item and fluid distribution, controls, presentation and recovery.
 
 ### Modified Capabilities
 

@@ -29,7 +29,16 @@ local function setup(r)
   elseif case.method=='biters' then
     local n=colony.stamp{{'nest',.5,.5},{'provider',10,1},
       {'requester',16,1,{requests={colony.request(iron,20)}}}}
-    colony.hatch(n[1],1);colony.stock(n[1],colony.feed,4)
+    if case.suspend then
+      colony.hatch(n[1],1);colony.stock(n[1],colony.feed,4)
+    else
+      -- An idle nest spends spare meal pellets on more births. Start both
+      -- timing runs with the same fed worker, not six uncommitted pellets.
+      local slot=n[1].get_inventory(defines.inventory.chest)[1]
+      assert(slot.set_stack{name='tg-biter-worker',count=1})
+      slot.tags={hp=180,energy=128000}
+      colony.stock(n[1],'tg-biter-saddle',1)
+    end
     r.nest,r.src,r.dst=n[1],n[2],n[3]
   elseif case.method=='magnetic' then
     f.technologies['tg-magnetic-freight-rails'].researched=true
