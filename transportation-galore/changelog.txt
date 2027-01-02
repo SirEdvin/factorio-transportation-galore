@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2027-01-02
+  Features:
+    - Cargo Mimics are walking steel chests. Send a load to a named resting bay or set automatic orders based on location, inventory or circuit signals. A blocked trip keeps its cargo and retries.
+    - Plant a Factory organism to supply nearby machines with items and fluids. Direct deliveries between machines feed the roots. Use circuits to pause growth without stopping deliveries.
+  Info:
+    - Back up your save and matching mods together. Try the update on a copy. To roll back, restore both backups. If you are coming from a version before 0.2.0, follow the earlier drain and rebuild instructions first.
+---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-12-30
   Info:

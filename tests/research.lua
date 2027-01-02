@@ -1,7 +1,8 @@
 -- Run in English with --demo or --demo-space-age. Check resolved engine text,
 -- not just the presence of keys in the locale files.
 local check=require('profile')
-local benefits={basket={'24','48'},winding={'160','320'},range={'640','1,280'}}
+local benefits={basket={'24','48'},winding={'160','320'},range={'640','1,280'},
+  metabolism={'60','120','240'},growth={'2','4'}}
 script.on_init(function()
   check()
   remote.call('freeplay','set_skip_intro',true)
@@ -24,6 +25,7 @@ local function inspect(p)
       ask('name:'..name,t.localised_name)
       ask('description:'..name,t.localised_description)
       local kind,level=name:match('^tg%-beetle%-(%a+)%-(%d+)$')
+      if not kind then kind,level=name:match('^tg%-organism%-(%a+)%-(%d+)$') end
       local effects=t.prototype.effects
       assert(#effects>0,name)
       for _,effect in pairs(effects) do
@@ -44,7 +46,10 @@ local function inspect(p)
     ask('recipe:tg-biter-discard-egg',p.force.recipes['tg-biter-discard-egg'].localised_name)
   end
   ask('recipe:tg-beetle-electric',p.force.recipes['tg-beetle-electric'].localised_name)
-  assert(tech['tg-cargo-mimics'] and #storage.nodes==(age and 21 or 19),serpent.line(storage.nodes))
+  local core=prototypes.item['tg-factory-organism']
+  ask('item:tg-factory-organism',core.localised_name)
+  ask('description:tg-factory-organism',core.localised_description)
+  assert(tech['tg-cargo-mimics'] and #storage.nodes==(age and 27 or 25),serpent.line(storage.nodes))
 end
 script.on_event(defines.events.on_string_translated,function(e)
   local q=storage.pending and storage.pending[e.id]
@@ -58,6 +63,7 @@ script.on_event(defines.events.on_string_translated,function(e)
     assert(s:find(' '..speed..' tiles/s',1,true) and s:find(' '..(2*speed)..' tiles/s',1,true),s)
   end
   local level=q.key:match('^name:tg%-beetle%-%a+%-(%d+)$')
+    or q.key:match('^name:tg%-organism%-%a+%-(%d+)$')
   if level then assert(s:match('^%D+ '..level..'$'),s) end
   log('TG_TEXT '..q.key..' '..s)
   storage.pending[e.id]=nil

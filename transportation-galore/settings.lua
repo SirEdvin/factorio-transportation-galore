@@ -22,4 +22,10 @@ data:extend{{
 }, {
   type = 'bool-setting', name = 'tg-enable-cargo-mimics',
   setting_type = 'startup', default_value = true,
+}, {
+  type = 'bool-setting', name = 'tg-enable-factory-organism',
+  setting_type = 'startup', default_value = true,
+}, {
+  type = 'int-setting', name = 'tg-organism-interval',
+  setting_type = 'runtime-global', default_value = 1, minimum_value = 1,
 }}

@@ -1,9 +1,9 @@
 {
   "name": "transportation-galore",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "title": "Transportation Galore",
   "author": "siredvin",
   "factorio_version": "2.1",
   "dependencies": ["base"],
-  "description": "Eight ways to move items and fluids, from walking chests to mailbags on passing trains."
+  "description": "Nine ways to move items and fluids, including walking chests, mailbags on passing trains and a living factory supply network."
 }

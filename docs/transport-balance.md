@@ -737,6 +737,144 @@ part of the run. Both editions produced identical receipt and energy logs.
   plates, **2,400 kJ/plate**, not counting the 18 counterweights. The three
   seconds of synchronization exclude charging and waiting for rearm.
 
+## Factory organism: development benchmark
+
+**Idle means enabled with no core placed.** Factorio 2.1.25 build 88022, Linux headless,
+`python3 -B tools/smoke.py tests/organism-benchmark.lua`, player ZIP
+`387ed9a9af97527bb6a6433383efec6da5974bd63591cd451ffbea7a4f5501e1`.
+Each state uses the same seed, 32 unpowered tier-two assemblers set to gears
+and one steel chest. Disabled and idle have no core. The other
+cases add one core and let all 33 claims and spare veins finish. Instead of
+crafting, the active case recirculates six iron plates through each of four
+machine inputs per pass. The other 28 are full.
+The blocked case has plates but no available input. Settled has no stock.
+
+Mean / peak **whole-update ms per tick**, three runs of ticks 6,001–12,000
+after a 6,000-tick warm-up. The range is for the three disabled run means.
+Only **idle − disabled** is limited to **+0.010000** for each row. The last
+two columns show components of settled time, not deductions. Negative
+differences reflect timing variation, not a speedup from enabling the method.
+
+| Edition | Seconds | Disabled | Idle | Settled | Blocked | Active | Idle − disabled | Settled − disabled | Disabled range | Native control | Script |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| base | 1 | 0.123778 / 3.934 | 0.122297 / 4.575 | 0.158284 / 1.973 | 0.290499 / 13.243 | 0.407529 / 30.855 | −0.001481 | +0.034507 | 0.118639–0.132499 | 0.030776 | 0.011155 |
+| base | 5 | 0.127106 / 7.679 | 0.125253 / 6.109 | 0.179217 / 3.011 | 0.186329 / 6.252 | 0.217086 / 8.764 | −0.001852 | +0.052111 | 0.126985–0.127269 | 0.033709 | 0.012272 |
+| Space Age | 1 | 0.119150 / 1.803 | 0.125824 / 2.913 | 0.164049 / 2.492 | 0.216266 / 5.010 | 0.357333 / 12.101 | +0.006674 | +0.044899 | 0.114857–0.124756 | 0.031009 | 0.011944 |
+| Space Age | 5 | 0.123297 / 13.972 | 0.117145 / 2.431 | 0.163978 / 2.705 | 0.182759 / 2.432 | 0.219786 / 11.127 | −0.006152 | +0.040681 | 0.111095–0.131173 | 0.030278 | 0.011066 |
+
+The active cases received 2,400 and 480 plates per run respectively. This
+measures fixed demand **per pass**, not a fivefold change in maximum rate.
+Separate untimed replays verified settlement, no registered tick handler
+before first placement or after last removal, no dispatch while asleep and
+resumption. All four no-core comparisons in this run were within the limit.
+The original harness called these cases `empty` and applied its threshold to
+the placed `idle` core instead. Those four placed comparisons exceeded it.
+
+The renamed benchmark on the same ZIP passed three comparisons but failed
+Space Age at five seconds (+0.082950 ms/tick) while other clients were running.
+Repeating that pair alone in both orders gave −0.002103 and −0.004349 ms/tick.
+These are separate repeats, not corrections to the table above.
+
+**Isolated repeat.** Another unpinned run failed base at one second
+(+0.018363; see the change's `probes.md` for all outcomes). For a full
+repeat we pinned every state, including disabled, to the same CPU with
+`taskset -c 3 python3 -B tools/smoke.py tests/organism-benchmark.lua`.
+No additional Factorio process was detected at half-second checks. Same
+ZIP, scenarios, warm-up, sample sizes and hard limit. The command exited 0.
+These are separate whole-update means / peaks in ms, not pooled timings.
+
+| Edition | Seconds | Disabled | Idle | Settled | Blocked | Active | Idle − disabled | Settled − disabled | Disabled range |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Base | 1 | 0.077491 / 3.088 | 0.083486 / 3.040 | 0.110392 / 3.172 | 0.155491 / 3.669 | 0.264378 / 14.552 | +0.005995 | +0.032901 | 0.076098–0.079291 |
+| Base | 5 | 0.080346 / 3.191 | 0.080793 / 2.589 | 0.112273 / 2.924 | 0.120069 / 3.128 | 0.155814 / 8.973 | +0.000447 | +0.031927 | 0.078659–0.082473 |
+| Space Age | 1 | 0.090219 / 3.075 | 0.083870 / 3.165 | 0.116116 / 3.432 | 0.165466 / 4.527 | 0.285626 / 11.270 | −0.006349 | +0.025897 | 0.087340–0.095697 |
+| Space Age | 5 | 0.083315 / 3.142 | 0.081494 / 3.242 | 0.113520 / 3.215 | 0.125224 / 4.619 | 0.167964 / 11.045 | −0.001821 | +0.030205 | 0.081366–0.084596 |
+
+All eight untimed checks passed again. A separate mixed test counted ten
+cargo passes in ten seconds, then two at the longer interval. Two sleeping
+territories saw no cargo passes. Removing the stop wire woke just one of them.
+These counts exclude local safety checks, which continue for placed cores.
+
+**First circuit device control.** Replayed the base one-second enabled-unbuilt
+save with no core, adding only one unwired vanilla arithmetic combinator at
+the reserved core position in the middle trial. Whole-update means were
+0.123953, 0.145320 and 0.117383 ms/tick without, with and without that
+combinator. The native `controlBehaviorUpdate` component went from zero to
+0.030639 and back to zero. This isolates a cost of introducing the first
+circuit device on this host. It does not measure the cost of each additional
+core or imply that an already-wired factory would pass.
+
+A shorter diagnostic sampled 6,000 settled ticks per variant. An unwired
+decider or selector also started native control updates (0.031920 and
+0.029585 ms/tick respectively). A constant combinator did not, but has
+only one pair of red/green connectors. Substituting it would join the
+separate input and output terminals used by existing circuit plans. These
+are engine controls, not passing organism measurements.
+
+## Factory organism: production comparisons
+
+**Use a core to avoid routing more ingredients through a crowded district.**
+It won't make the machines faster. A clear aisle favors pipes and a compact
+line favors direct insertion. A core wins back space when it can reuse an
+existing territory instead of adding another line for every recipe.
+
+`python3 -B tools/smoke.py tests/organism-factory.lua` on the ZIP above gave
+identical results in base and Space Age. Each cell has its own grid. We saved
+70 seconds after placement, cold-loaded and measured seconds 100–160. The
+first two times below run from placement to the first observed gear or acid
+at the final machine (or the craft starting), then to the first product in
+its output chest. Power includes production and all arms. It is the energy
+lost from the finite supply and device buffers divided by 60 seconds. Energy
+per product uses actual chest deliveries. No modules or growth/rate upgrades.
+
+| Supply | Input (s) | Chest (s) | Products/min | Grid kW | kJ/product |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Science, core | 28.00 | 38.60 | 6 | 88.590 | 885.90 |
+| Science, belt | 6.58 | 17.17 | 6 | 94.424 | 944.24 |
+| Science, compact insertion | 3.63 | 14.22 | 6 | 92.550 | 925.50 |
+| Battery, tank and core | 18.00 | 22.62 | 15 | 230.918 | 923.67 |
+| Battery, tank and pipes | 0.02 | 15.37 | 15 | 231.355 | 925.42 |
+
+**Science.** Both fixed layouts use three steel chests (iron at 0,0; copper
+at 17,0; output at 14,3), two assembling machine 1s (gears at 10,0 and packs
+at 14,0) and one output arm at 14,2. The core at 4,3 costs 10 fish, 20 wood,
+10 circuits and five gears (20 iron and 15 copper plates before productivity,
+plus the organics). The alternative is six yellow belts at x=2…7 and four
+yellow arms at x=1,8,12,16 on y=0: 25 iron and six copper. The compact line
+moves iron to x=7 and keeps just the last three arms (12 iron, 4.5 copper
+amortized). The belt and compact cells drew 5.834 and 3.960 kW more than
+the core cell, or 58.34 and 39.60 kJ more per pack. The core itself uses no
+electricity. The smaller mixed-chest README example delivered its first pack
+at 27.60 s and exactly five from ten iron and five copper, then stopped.
+
+**Batteries.** A full tank at 0,0 serves a chemical plant at 2,10 through
+seven pipes (x=1, y=2…8; seven iron) or a core at 0,5. Both use two remote
+plate chests, two 19-belt feeds, four feed arms, an output arm and a chest.
+Neither pipes nor roots draw transport power. The 0.437 kW difference in
+whole-cell load includes arm timing and is not a pipe power cost. A new
+core costs the full bill above. An existing territory needs no new hardware
+but spends 0.2 points per battery from tank stock. In the separate README
+layout, supplying the acid producer at 100 s let ten more batteries finish
+from 120–160 s while the tank stayed at 24,540. Direct acid earned credit;
+the tank did not.
+
+**Interruption.** All continuous cells finished the minute with no backlog.
+At 160 s we removed the source copper from science or marked the battery
+plant's copper arm for deconstruction. Each line delivered three more products
+from its buffers. Neither crafts nor receipts advanced between 220 and 250 s.
+Restoring the copper or cancelling the order produced three more packs or
+nine more batteries in the following 40 seconds without resetting a route.
+
+**Contention.** Six tier-one assemblers making steel chests can demand 48
+plates/s. Each had its own fast output arm and chest. With 4,320 steel on each
+side, one core and one supply chest moved 1,800 plates in the measured minute
+and delivered **225 chests** (334.951 kW, 89.32 kJ/chest). Three fast input
+arms and three supply chests per assembler moved 2,700 plates and delivered
+**336 chests** (930.248 kW, 166.12 kJ/chest). These totals count actual
+extraction, not theoretical output or unfinished work. Both still had steel.
+The shared core hit 30 points/s. Give a busy recipe a dedicated lane or
+research metabolism; accelerating growth won't raise that limit.
+
 ## Cargo Mimics: when the aisle matters more than throughput
 
 One chest can serve several destinations without a permanent line across the floor. For continuous gears, build the yellow belt. It cost less and fed almost three times as many plates to the assembler. For a small intermittent order, leave room to unload: the assembler can keep a half-empty Mimic away from its next pickup.

@@ -2,11 +2,16 @@
 
 A Factorio 2.1 mod exploring new ways to move items, fluids and players.
 
-Install **0.2.0** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
-or put [transportation-galore_0.2.0.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.2.0/transportation-galore_0.2.0.zip)
+Install **0.3.0** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
+or put [transportation-galore_0.3.0.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.3.0/transportation-galore_0.3.0.zip)
 in your `mods` folder without extracting it.
 
-**Breaking update to 0.2.0.** Back up your save and matching mods together.
+**New in 0.3.0:** Send a [Cargo Mimic](#cargo-mimics) across a shared aisle
+or plant a [Factory organism](#factory-organism) to supply a cluster of machines.
+Back up your save and matching mods together. Try the update on a copy.
+To roll back, restore both backups.
+
+**Coming from before 0.2.0?** Follow these steps before updating.
 Old colony orders and blueprints are not converted.
 
 1. **On the old version**, stop inputs and orders. Let workers return, collect
@@ -1075,9 +1080,112 @@ stops exchanges, power draw and outputs. Remove cargo and mine existing chambers
 normally. After re-enabling, let each request go low before loading again.
 Restore the pre-upgrade save rather than uninstalling or downgrading in place.
 
-## Cargo Mimics (development build)
+## Factory organism
 
-This feature is in the development build, not the published 0.2.0 ZIP. [Watch the circuit workshop stop and restart (38 seconds)](docs/cargo-mimics.mp4).
+[Watch the science workshop stop and restart (38 seconds)](docs/factory-organism.mp4).
+
+**Choose the site before planting.** A core automatically claims public chests
+and tanks before machines, even when a machine is closer. Measure 16 tiles
+center to center from the core **or any claimed building**. Leave a wider gap
+around storage that must stay out of reach. There is no protected-chest toggle.
+
+Roots grow at **one tile per second**. Accelerated growth raises this to two,
+then four tiles per second. It doesn't change reach, cost or delivery rate.
+Hover over a member to see which buildings belong to the same core. Thin veins
+between members grow in spare time and never cost points or delay a new claim.
+
+**Control it with wires.** An unwired core runs and grows automatically. Open
+it to see its reserves, territory and growth target. Connect a circuit wire to
+reveal two optional conditions. If **Enable if** fails, the whole core sleeps
+without losing its territory or paid growth. If only **Grow if** fails, it
+keeps delivering and earning points but stops expanding. A missing signal on
+a connected network counts as zero. Removing the last external wire resumes
+automatic operation; reconnecting uses the saved conditions and live signals.
+
+For example, set **Grow if** to `B > 0` and send B from a constant combinator.
+Switch off the combinator, leaving the wire in place, to hold the current
+boundary. Select **Read core statistics** to send growth points (G), transfer
+points (T), connected machines (M), storage buildings (S) and distinct machines
+served last pass (R). The two point signals round down without spending the
+fraction. Both the input and output terminals accept red and green wires.
+Choose either or both colors independently for each terminal. Keep the two
+networks separate if you don't want reports to feed back into conditions.
+
+Each new core starts with 100 growth points and 5,000 transfer points. Starting
+a tile costs one growth point. Six chests spaced 16 tiles apart in a line from
+the core leave just four points. A seventh span then stalls after four tiles.
+Waiting doesn't refill it. The organism needs to deliver a finished product
+directly into another machine to earn points. Neither crafting alone nor
+feeding machines from storage pays it back.
+
+Barrel loops don't feed the organism. Moving the empty barrel, 50 units of
+water and the refilled barrel costs 2.5 transfer points and earns nothing.
+For recipes that ignore only part of a product or ingredient in production
+statistics, the smaller counted fraction determines the reward. The whole
+delivery still uses capacity.
+
+**Mining kills the organism.** You get five gears, not a reusable core. Another
+planting costs 10 raw fish, 20 wood, 10 electronic circuits and five gears.
+Ordinary stock stays in the buildings. In Space Age, use the fish before they
+spoil; the crafted core keeps.
+
+Blueprints copy the circuit settings and included wires, not the organism's
+territory, reserves or unfinished growth. Robots need a fresh core even after
+Undo. If they plant it before connecting the wires, it can start growing right
+away. Wire the site first if the boundary matters.
+
+To retire a core, leave a wire connected and make **Enable if** false. Drain
+the buildings with ordinary logistics before mining if you need their contents
+elsewhere. Turning off **Factory organism** in startup settings instead suspends
+all cores. On return they resume with surviving connections and no credit for
+the time off. Back up the save and matching mod ZIP together before changing
+versions. Restore both together to roll back.
+
+**Try an unwired science cell.** Count tile centers relative to the core at
+(0, 0). Put a chest with ten iron plates and five copper plates at (−4, 0), a
+gear assembler at (0, −4) and an automation science assembler at (4, 0).
+At (4, 2), point an inserter from science into an empty chest at (4, 3).
+Power the assemblers and inserter. Don't put an inserter on the gears. The
+organism delivers them directly, earning enough to pay for the next plates.
+Each pack costs four transfers. Its one direct gear delivery earns 4.4 transfer
+points and one growth point, leaving 0.4 extra transfer points per pack.
+
+**Try a battery plant.** In another clearing, put an acid tank four tiles west
+of a new core and a powered chemical plant making batteries four tiles east.
+Keep the plant's acid inlet clear of pipes. Supply iron and copper plates and
+remove batteries by inserter. Each 20 units of sulfuric acid from the tank
+costs 0.2 points. Add a working acid plant five tiles south of the core and
+leave its output for the organism. Those same 20 units delivered directly now
+earn 0.88 transfer points before cost and 0.2 growth points. The plant's
+output takes priority over the tank. To test it, supply the acid plant with
+water, sulfur and iron. Keep the plate chests beyond the reach of **every**
+member and run belts to the battery plant if you want to isolate acid delivery.
+
+**When to keep a belt or pipe.** With tier-one assemblers, the ten iron and
+five copper above produced exactly five packs. On a longer continuous line,
+roots and a belt both sustained six packs a minute, but the first pack reached
+the chest after 38.6 seconds with roots versus 17.2 with a belt. Seven pipes
+matched a new core's 15 batteries a minute for just seven iron plates. Plant
+where one core can serve several recipes across a crowded floor; give a busy
+line its own supply if other machines compete for the same capacity.
+See [factory comparisons](docs/transport-balance.md#factory-organism-production-comparisons).
+
+**Read the tendrils.** A steady pulse means the building took part in the last
+delivery pass. Still red tissue is idle. If the organism has stock and a willing
+receiver but can't afford the delivery, the affected tendrils turn black over
+four seconds. They stay attached. A direct machine delivery can restart service
+even at zero reserve if it earns enough to pay for itself.
+
+**Factory organism delivery interval** is a map setting in seconds. At the
+initial rate, one second allows 30 items or 3,000 fluid units across the whole
+territory. Five seconds allows 150 items or 15,000 units in one pass. Longer
+intervals check fewer inventories, but a small input buffer can run dry before
+the next pass. Unused capacity expires. Accelerated metabolism raises the rate
+to 60, 120 and 240 points per second without speeding up growth.
+
+## Cargo Mimics
+
+[Watch the circuit workshop stop and restart (38 seconds)](docs/cargo-mimics.mp4).
 
 A Mimic carries its whole inventory through an aisle. Use a belt for a steady stream of plates; a Mimic is useful when several machines share an aisle and you want to redirect a batch without rebuilding it.
 
@@ -1132,6 +1240,17 @@ a loopback-only server to save before contact, then opens the save in a new
 process, checks every bucket and releases the jam. No player saves are used.
 With a graphical installation under `base/`, add `--demo` to capture the
 same scene without the reload. Close the client after delivery.
+
+For the factory organism, `python3 -B tools/smoke.py tests/organism-colors.lua
+--direct-ticks 310` checks each wire color alone and both together, using the
+same signal for conditions and reports on separate terminals.
+`python3 -B tools/smoke.py tests/organism-growth.lua`
+restarts with a paid root and a reinforcing vein paused. Add `--direct-ticks
+1150` for the uninterrupted run. Use `tests/organism-benchmark.lua` without
+extra flags to measure 32 machines at both delivery intervals. Idle means the
+method is enabled with no core placed. Only that comparison against disabled
+has a +0.01 ms/tick limit. A settled core without stock, blocked inputs and
+active deliveries are timed separately. Run it without a busy renderer.
 
 Run `python3 -B tools/smoke.py tests/mimic-factory.lua` to restart the three-stop workshop in transit and check both unloading orders. Add `--demo` for the base-client recording instead. Wait for `TG_DELIVERED` before closing. The raw autosave is a test scene, not a standalone player save. For the matched 90-tile comparison use `tests/mimic-rate.lua --direct-ticks 121000`; for update costs use `tests/mimic-benchmark.lua` without extra flags.
 
