@@ -5,5 +5,5 @@
   "author": "siredvin",
   "factorio_version": "2.1",
   "dependencies": ["base"],
-  "description": "Seven ways to move items and fluids, from clockwork beetles to mailbags on passing trains."
+  "description": "Eight ways to move items and fluids, from walking chests to mailbags on passing trains."
 }

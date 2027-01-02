@@ -1,6 +1,7 @@
 -- Appended only to the disposable diagnostic copy, never to the timed package.
 local workers=require('domesticated-cargo-biters.workers')
 local housing=require('domesticated-cargo-biters.housing')
+local commands=require('on-command-completed')
 local calls={}
 local function count(module,key)
   local fn=module[key];calls[key]=0
@@ -24,11 +25,12 @@ remote.add_interface('tg-drain',{
     end
   end,
   listening=function(method)
-    local event=method=='biters' and defines.events.on_ai_command_completed or defines.events.on_tick
-    return script.get_event_handler(event)~=nil
+    if method=='biters' then return commands.listening('biters') end
+    return script.get_event_handler(defines.events.on_tick)~=nil
   end,
   settled=function(method,id)
     if method=='biters' then
+      assert(not script.get_event_handler(defines.events.on_ai_command_completed))
       local n=assert(storage.colony.nodes[id])
       assert(n.inside==1 and n.saddles==1 and not next(n.away) and not next(storage.colony.moving))
     elseif method=='postal' then assert(not next(storage.postal.active))

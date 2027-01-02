@@ -736,3 +736,37 @@ part of the run. Both editions produced identical receipt and energy logs.
   the cold save resumed at 331 and traded at 442: 24 MJ for ten useful
   plates, **2,400 kJ/plate**, not counting the 18 counterweights. The three
   seconds of synchronization exclude charging and waiting for rearm.
+
+## Cargo Mimics: when the aisle matters more than throughput
+
+One chest can serve several destinations without a permanent line across the floor. For continuous gears, build the yellow belt. It cost less and fed almost three times as many plates to the assembler. For a small intermittent order, leave room to unload: the assembler can keep a half-empty Mimic away from its next pickup.
+
+`python3 -B tools/smoke.py tests/mimic-rate.lua --direct-ticks 121000` gave identical results in Factorio 2.1.25 base and Space Age. The two transfer tiles are 90 tiles apart. Each setup starts with 20 plates in an iron chest and two yellow inserters limited to one plate per hand. At 1,600 ticks the source gets another 2,000 plates. No upgrades or productivity. Time starts when the first stock becomes available, not when the Mimic sets off. First receipt is at the gear assembler; return is the first empty docking at Plates.
+
+| Installation | Fixed tiles | Iron / copper / plastic | First plate (s) | First return (s), clear / paced |
+| --- | ---: | ---: | ---: | ---: |
+| Two bays and a Mimic | 5 | 484 / 453 / 108 | 33.98–34.00 | 66.18 / 84.80 |
+| Same, receiving chest and third arm | 7 | 496 / 454.5 / 108 | 34.60 | 66.20 / 66.22 |
+| 91 yellow belts | 94 | 154 / 3 / 0 | 48.88 | — |
+| 91 fast belts | 94 | 1,064 / 3 / 0 | 25.03 | — |
+
+Plate equivalents include the source and both arms (16 iron, 3 copper); steel costs five iron, plastic stops at the bar. The extra iron chest costs eight iron and the extra arm four iron and 1.5 copper. Yellow belts require 46 crafts with one spare; fast belts upgrade 91 pieces with five gears each. The walking aisle must stay passable but isn't dedicated infrastructure. Both ends have existing power coverage. Exclude the common assembler, power supply and output drain. There is no separate power or fuel charge for walking.
+
+After 24,000 warm-up ticks, count finished gears for 96,000 ticks (1,600 seconds). Useful plates are twice that output, not plates picked from the source. The paced assembler is allowed one craft every eight seconds. Energy is the decrease in isolated, non-generating supplies plus inserter buffers over the same window, including idle draw. The fixture powers the assembler separately and removes its products. A filling belt or chest can draw more stock than the assembler consumes: these are window costs, not ideal marginal prices.
+
+| Demand | Route | Gears | Plates/s | Arm kW | kJ/useful plate | Longest gear gap (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Continuous | Mimic | 240 | 0.300 | 4.98 | 16.61 | 45.18 |
+| Continuous | Buffered Mimic | 240 | 0.300 | 7.45 | 24.84 | 45.18 |
+| Continuous | Yellow belt | 685 | 0.856 | 13.18 | 15.39 | 2.33 |
+| Continuous | Fast belt | 686 | 0.858 | 12.45 | 14.52 | 2.33 |
+| Paced | Mimic | 182 | 0.228 | 3.92 | 17.24 | 15.93 |
+| Paced | Buffered Mimic | 200 | 0.250 | 7.05 | 28.22 | 8.00 |
+| Paced | Yellow belt | 200 | 0.250 | 4.88 | 19.53 | 8.00 |
+| Paced | Fast belt | 200 | 0.250 | 4.91 | 19.63 | 8.00 |
+
+The direct Mimic missed 18 paced crafts. Its lower power is not a saving at equal service. One open slot in a receiving chest let the Mimic leave while the assembler worked. It restored the requested pace, not the continuous belt rate. This comparison uses ordinary building choices, not a balance change or an upgrade tier.
+
+### Mixed delivery and interruption
+
+`python3 -B tools/smoke.py tests/mimic-factory.lua` runs a separate, shorter demonstration. In both editions the server saved at tick 9,731 between Cable and Circuits carrying 100 plates and 300 freshly wound cable. The cold process unloaded iron first on the first visit and cable first on the second. The other ingredient remained aboard until its filtered arm started. With Circuits renamed, the next full load waited at Cable. Output stayed at 100 circuits for 900 ticks while the belt-fed gear line advanced. Restoring the name released the order without a mode change. The third load used both unloaders together. At tick 57,086 the output chest held 300 circuits; the two 24-tile gear lines had made 180 gears by Mimic and 401 by belt. These counts include startup and are not the 90-tile rates above.

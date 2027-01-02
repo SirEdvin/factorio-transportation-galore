@@ -2,6 +2,7 @@
 local check=require('profile')
 local case=require('case')
 local colony=require('biter-scene')
+local cargo=require('__transportation-galore__.domesticated-cargo-biters.custody')
 local iron,copper,mail,ore='iron-plate','copper-plate','firearm-magazine','iron-ore'
 local cold
 require('courier-scene').prepare(70,32)
@@ -27,9 +28,15 @@ local function setup(r)
     r.rack=remote.call('tg-postal-test','fit',r.car)
     r.direction=1
   elseif case.method=='biters' then
-    local n=colony.stamp{{'nest',.5,.5},{'provider',10,1},
+    local n=colony.stamp{{'nest',.5,.5,{breed={enabled=true}}},{'provider',10,1},
       {'requester',16,1,{requests={colony.request(iron,20)}}}}
-    colony.hatch(n[1],1);colony.stock(n[1],colony.feed,4)
+    -- Unwired nests spend spare meals on additional residents, even when idle.
+    -- Keep one worker and the original four meals for the route in both runs.
+    local red=defines.wire_connector_id.circuit_red
+    local bus=put('constant-combinator',.5,-2.5)
+    assert(n[1].get_wire_connector(red,true).connect_to(bus.get_wire_connector(red,true)))
+    cargo.worker(n[1].get_inventory(defines.inventory.chest),180,0)
+    colony.stock(n[1],'tg-biter-saddle',1);colony.stock(n[1],colony.feed,4)
     r.nest,r.src,r.dst=n[1],n[2],n[3]
   elseif case.method=='magnetic' then
     f.technologies['tg-magnetic-freight-rails'].researched=true
