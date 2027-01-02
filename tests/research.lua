@@ -49,7 +49,7 @@ local function inspect(p)
   local core=prototypes.item['tg-factory-organism']
   ask('item:tg-factory-organism',core.localised_name)
   ask('description:tg-factory-organism',core.localised_description)
-  assert(#storage.nodes==(age and 26 or 24),serpent.line(storage.nodes))
+  assert(tech['tg-cargo-mimics'] and #storage.nodes==(age and 27 or 25),serpent.line(storage.nodes))
 end
 script.on_event(defines.events.on_string_translated,function(e)
   local q=storage.pending and storage.pending[e.id]
