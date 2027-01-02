@@ -8,37 +8,60 @@
 4. Test delivery and an unavailable destination in Factorio. Check for lost or duplicated cargo or stranded players. Test save and reload if a trip stores state.
 5. Document a working example in `README.md` and attach a short in-game demonstration to the PR. Show production that depends on the deliveries, or a useful player journey, not just a transfer between test chests.
 
-Start only on request. Do not schedule work or make up skipped weeks.
+Start only on request. Do not schedule work or make up skipped weeks. Merge or release only when explicitly requested.
 
 ## Designing for players
 
 - Before implementation, compare the method with its best vanilla alternative. Explain when the advantage is worth the trade-off and when it is not. Choose the challenge to fit the mechanic, not a prescribed type of constraint.
 - Distinguish complex decisions from confusing controls. Designing a routing policy can be the challenge; finding the settings or understanding why a route stopped should not be.
-- Inspect the closest vanilla interaction first, such as an inserter for transfers or a roboport for fleet management. Prefer direct connections, sensible defaults and one configurable machine over several specialized variants.
-- Use normal rotation and placement controls, show reach while building and use real inventory slots for player-accessible stock. Show circuit controls only when wired. Apply valid edits immediately; confirm destructive actions.
-- Exercise the affected interactions in the graphical client as a player. Build and configure the route, interrupt it and watch it recover. Check related methods when changing a shared convention.
+- Make the ordinary case work on placement without opening a window or connecting wires whenever practical. Circuits should extend or restrict normal operation.
+- Keep only meaningful decisions. Infer settings from orientation, connections, stock or supplied signals where possible. Do not add a toggle for a choice the player has already made.
+- Prefer direct connections to existing buildings and one configurable machine over specialized variants. Before adding an entity, explain why existing equipment cannot do the job.
+- Use `docs/transport-balance.md` for examples of complete factory comparisons, not fixed pricing targets.
+
+## Controls and windows
+
+- Follow `docs/transport-controls.md`. Inspect the closest vanilla interaction in the graphical client first. Match gestures, layout, feedback and keyboard behavior, not just colors.
+- Use arithmetic combinator operands for limits, inserter slots for filters, requester sections for item requests and roboport conventions for fleets. Add only controls the mechanic needs.
+- Use native placement, rotation and flip shortcuts instead of duplicate orientation controls. Show reach while building and use real inventory slots for player-accessible stock.
+- Show circuit controls only when wired. Separate settings, live status and predictions. Put explanations in tooltips and operating faults in entity status or native alerts.
+- Apply each selection or confirmed value immediately, never a partial number. Escape cancels the picker without losing unrelated work. Avoid machine-wide Apply buttons. Confirm destructive actions.
+- Before a shared redesign, capture all affected windows, including shortcut-only panels, beside vanilla equivalents. Compare terminology, spacing, previews, inventory access and circuit behavior across methods.
+- Show populated before-and-after windows at normal UI scale. Check compact layouts separately. As a player, build and configure a route, interrupt it and watch it recover.
 
 ## Implementation
 
 - Prefer native Factorio simulation over Lua. Use filtered events where possible, avoid repeated world scans and stop tick handlers when they have no work.
 - Prefix new prototype names with `tg-`. Group each method's code and assets together. Share code only when methods actually need it.
-- During early development, document intentional breaking changes and what players must rebuild rather than keeping obsolete machinery solely for compatibility. Revisit this policy around 0.5.0. Preserve cargo and player safety in supported saves.
+- Unless requested, skip legacy save, machinery and blueprint compatibility, migrations and historical upgrade tests. Document breaks, draining, rebuilding and safe rollback. Revisit this policy around 0.5.0.
+- Protect cargo and players in the current version through save/reload, blueprint use, deconstruction and disabling or re-enabling a method.
+
+## Interruption and recovery
+
+- Track who owns cargo, carriers and reservations throughout the trip. Revalidate the destination and permissions at handoff. A failed transfer must leave each remainder recoverable with exactly one owner.
+- Identify what wakes each wait. Test recovery after relevant changes to power, research, wiring, inventory, equipment or network topology, including changes that leave item counts unchanged.
+- Let ordinary congestion clear automatically without alert spam. Make genuine faults visible and actionable. Do not hide blocked deliveries in invisible overflow storage.
 
 ## Visual design and review
 
 - Create original industrial artwork in Blender. Keep editable sources outside the mod package. Match nearby vanilla machines in scale, lighting, shadows and wear.
-- Give each method a distinct silhouette and working mechanism, not a recolor of the same chassis. Show direction through intake and outlet shapes, motion and visible cargo. Keep repeated route tiles quieter than the carrier.
-- Avoid permanent arrow trails and per-tile chevrons. If direction is otherwise invisible, use a small cue on the empty model. Show routing aids during placement, on selection or in Alt-mode. Keep statistics in the UI or tooltips, not floating text, even in Alt-mode. Use native alerts for faults. Never rely on color alone.
-- Watch a full pickup, travel, delivery and return cycle where applicable. Check handoffs, turns, congestion, orientation and character layering for gaps, clipping or disappearing cargo. Inspect changed windows and icons at normal UI scale.
+- Give each method a distinct silhouette and working mechanism. Distinguish roles and upgrades by hardware, never color alone. Show orientation and direction through intakes, outlets, motion and visible cargo without opening a window.
+- Keep repeated route tiles quieter than the carrier. Avoid permanent arrow trails and per-tile chevrons. If needed, put a small direction cue on the empty model. Show routing aids during placement, on selection or in Alt-mode.
+- Never draw text, IDs, statistics or text-like glyphs in the world, even in previews or Alt-mode. Use windows and tooltips instead.
+- Watch pickup, travel, delivery and return in real time. Check acceleration, handoffs, turns, congestion, orientation and character layering for jitter, gaps, clipping or disappearing cargo.
 - Before integrating each design, show the user uncaptioned in-game views of an idle and a working route beside vanilla equipment at normal zoom, with Alt-mode off. Check that the carrier and cargo stand out without overlays. Verify routing cues separately, then get visual approval. A passing smoke test is not visual approval.
+- Get separate approval for models and interfaces. Approval covers only the design or batch shown. Inspect icons at normal UI scale and verify approved artwork in the final ZIP, including how the game combines icon layers.
 
-## Verification tools
+## Verification and delivery
 
+- Track implementation, functional checks and visual approval separately. Before declaring work missing, compare the checklist with source, merged changes and later specs. Record superseded requirements and never count deferred tests as passed.
 - Use focused smoke tests for narrow changes. Expand coverage for shared transfer or persistence changes. Keep the full safety and benchmark checks for new methods; reuse results only when the relevant build and setup are unchanged.
-- Build the versioned ZIP from `transportation-galore/` using the name and version in `info.json`. Include the root `LICENSE` in the packaged mod directory.
-- Use a reusable headless test harness with isolated saves and mod directories for the base game and Space Age.
+- Check sibling methods and their regression fixtures when changing shared behavior. Use `tools/smoke.py` for isolated headless tests in the base game and Space Age. See `README.md` under Local testing.
+- Build the versioned ZIP from `transportation-galore/` using `tools/build.py`, the name and version in `info.json` and the root `LICENSE` inside the packaged mod directory. Before a PR, verify a clean checkout reproduces the tested package.
 - Reuse the same benchmark setup for the baseline, no units built, idle units and a small active installation. Report the engine version, unit counts and update time.
-- Use the graphical client to check visuals and record the gameplay demonstration.
+- Record demonstrations in the graphical client. Where practical, carry intermediates between production stages. Verify that production depends on deliveries and continues after reload.
+- Choose Alt-mode to suit the showcase, keep captions player-facing and inspect the encoded video for jitter, dropped frames and readability.
+- Keep temporary saves, renders, recordings and test runs outside the repo. Remove only your own temporary outputs when no longer needed. Preserve editable art, requested deliverables, playable demo saves, pending review evidence and other sessions' worktrees.
 
 ## RepoWise
 
