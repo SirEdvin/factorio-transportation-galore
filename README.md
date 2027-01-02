@@ -2,11 +2,16 @@
 
 A Factorio 2.1 mod exploring new ways to move items, fluids and players.
 
-Install **0.2.0** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
-or put [transportation-galore_0.2.0.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.2.0/transportation-galore_0.2.0.zip)
+Install **0.3.0** from the [Mod Portal](https://mods.factorio.com/mod/transportation-galore)
+or put [transportation-galore_0.3.0.zip](https://github.com/SirEdvin/factorio-transportation-galore/releases/download/0.3.0/transportation-galore_0.3.0.zip)
 in your `mods` folder without extracting it.
 
-**Breaking update to 0.2.0.** Back up your save and matching mods together.
+**New in 0.3.0:** Send a [Cargo Mimic](#cargo-mimics) across a shared aisle
+or plant a [Factory organism](#factory-organism) to supply a cluster of machines.
+Back up your save and matching mods together. Try the update on a copy.
+To roll back, restore both backups.
+
+**Coming from before 0.2.0?** Follow these steps before updating.
 Old colony orders and blueprints are not converted.
 
 1. **On the old version**, stop inputs and orders. Let workers return, collect
@@ -1075,11 +1080,9 @@ stops exchanges, power draw and outputs. Remove cargo and mine existing chambers
 normally. After re-enabling, let each request go low before loading again.
 Restore the pre-upgrade save rather than uninstalling or downgrading in place.
 
-## Factory organism (development branch)
+## Factory organism
 
-This method is in the development build, **not** the published 0.2.0 ZIP.
-Build this branch as described under [Local testing](#local-testing) and use
-a separate mod profile: the development ZIP has the same filename.
+[Watch the science workshop stop and restart (38 seconds)](docs/factory-organism.mp4).
 
 **Choose the site before planting.** A core automatically claims public chests
 and tanks before machines, even when a machine is closer. Measure 16 tiles
@@ -1180,9 +1183,9 @@ intervals check fewer inventories, but a small input buffer can run dry before
 the next pass. Unused capacity expires. Accelerated metabolism raises the rate
 to 60, 120 and 240 points per second without speeding up growth.
 
-## Cargo Mimics (development build)
+## Cargo Mimics
 
-This feature is in the development build, not the published 0.2.0 ZIP. [Watch the circuit workshop stop and restart (38 seconds)](docs/cargo-mimics.mp4).
+[Watch the circuit workshop stop and restart (38 seconds)](docs/cargo-mimics.mp4).
 
 A Mimic carries its whole inventory through an aisle. Use a belt for a steady stream of plates; a Mimic is useful when several machines share an aisle and you want to redirect a batch without rebuilding it.
 
